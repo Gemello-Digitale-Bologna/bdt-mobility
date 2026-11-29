@@ -68,7 +68,12 @@ def _log_manifest(project, module_name: str, names, entity_labels) -> None:
     """Log the list of runtime-named outputs of a dynamic step.
 
     restore.py reads it back to restore/download those outputs. It is logged
-    last, so its presence means every output of the step was logged.
+    last, so within a run its presence means every output of the step was logged.
+
+    NOTE: this guarantee does not hold across runs. If a later run dies while
+    logging, the latest manifest is still the one of the earlier run, while some
+    outputs already have a newer version: restore.py may then mix versions coming
+    from different runs.
     """
     import json
     import tempfile

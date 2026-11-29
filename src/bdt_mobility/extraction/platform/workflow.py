@@ -12,6 +12,10 @@ from hera.workflows.models import Backoff
 _FINGERPRINT = "b09d3987cc0abe1b"
 
 # Retry a step whose pod dies (eviction, node loss, OOM...) before failing the workflow.
+# NOTE: retry_policy="Always" also retries deterministic failures (bugs in a step),
+# so a broken step runs 3 times (+3 min of backoff) before the workflow fails; on long
+# steps this is costly. "Always" is kept because an OOM kill is reported as a Failure,
+# not an Error. TODO: revisit (e.g. retry only on OOM / pod-level errors).
 RETRY_STRATEGY = RetryStrategy(
     limit="2",
     retry_policy="Always",

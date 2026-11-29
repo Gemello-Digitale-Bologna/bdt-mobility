@@ -15,6 +15,11 @@ Dynamic steps (``DynamicPlatformOutputs``) log their outputs under names known
 only at runtime. Alongside them they log a *manifest* artifact (see
 ``manifest_name``) listing ``[name, path relative to PathRegistry.DATA]``; it is
 read back here to restore those outputs too.
+
+NOTE: the latest labelled version is chosen independently for each output, so
+the restored set is not guaranteed to come from a single run. If a run died
+half-way through a step (some outputs re-logged, others not), outputs of that
+step, and its manifest, may come from different runs.
 """
 
 from __future__ import annotations

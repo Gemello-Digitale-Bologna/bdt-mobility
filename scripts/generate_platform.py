@@ -30,7 +30,6 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 from bdt_mobility.extraction.pipeline import PIPELINE
 from bdt_mobility.extraction.platform.outputs import DynamicPlatformOutputs, PlatformOutput
 from bdt_mobility.utils.paths import PathRegistry
-from bdt_mobility.utils.config import DATA_TAG
 
 PLATFORM_DIR = Path("src/bdt_mobility/extraction/platform")
 DH_STEP_PREFIX = "data-ingestion-step"
@@ -167,7 +166,12 @@ def _gen_handlers(pipeline, fp: str) -> str:
         '    """Log the list of runtime-named outputs of a dynamic step.',
         "",
         "    restore.py reads it back to restore/download those outputs. It is logged",
-        "    last, so its presence means every output of the step was logged.",
+        "    last, so within a run its presence means every output of the step was logged.",
+        "",
+        "    NOTE: this guarantee does not hold across runs. If a later run dies while",
+        "    logging, the latest manifest is still the one of the earlier run, while some",
+        "    outputs already have a newer version: restore.py may then mix versions coming",
+        "    from different runs.",
         '    """',
         "    import json",
         "    import tempfile",
@@ -298,6 +302,10 @@ def _gen_workflow(pipeline, fp: str) -> str:
         f'_FINGERPRINT = "{fp}"',
         "",
         "# Retry a step whose pod dies (eviction, node loss, OOM...) before failing the workflow.",
+        "# NOTE: retry_policy=\"Always\" also retries deterministic failures (bugs in a step),",
+        "# so a broken step runs 3 times (+3 min of backoff) before the workflow fails; on long",
+        "# steps this is costly. \"Always\" is kept because an OOM kill is reported as a Failure,",
+        "# not an Error. TODO: revisit (e.g. retry only on OOM / pod-level errors).",
         "RETRY_STRATEGY = RetryStrategy(",
         '    limit="2",',
         '    retry_policy="Always",',
@@ -374,8 +382,11 @@ def _gen_ingest(pipeline, fp: str) -> str:
         "from pathlib import Path",
         "import digitalhub as dh",
         "from bdt_mobility.extraction.config import PROJECT_NAME, TAG_GITHUB",
+        "# Data label of the run (env var BDT_DATA_TAG, read at run time): it labels every",
+        "# ingested entity and selects the data/<tag>/ directory in each pod.",
+        "from bdt_mobility.utils.config import DATA_TAG",
         "",
-        "# Resume after a crash: BDT_START_STEP=N skips steps 1..N-1 (data on the shared volume is reused).",
+        "# Resume after a crash: BDT_START_STEP=N skips steps 1..N-1 (step 0 restores their labelled outputs from the platform).",
         'START_STEP = int(os.environ.get("BDT_START_STEP", "0"))',
         f"if not 0 <= START_STEP < {len(pipeline)}:",
         f'    raise ValueError(f"BDT_START_STEP must be in [0, {len(pipeline) - 1}], got {{START_STEP}}")',
@@ -439,7 +450,7 @@ def _gen_ingest(pipeline, fp: str) -> str:
         "    ],",
         '    secrets=["GIT_TOKEN"],',
         "    wait=True,",
-        f'    parameters={{"labels": {DATA_TAG!r}, "start_step": str(START_STEP)}},',
+        '    parameters={"labels": DATA_TAG, "start_step": str(START_STEP)},',
         ")",
         "",
     ]
