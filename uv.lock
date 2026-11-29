@@ -41,6 +41,15 @@ wheels = [
 ]
 
 [[package]]
+name = "annotated-doc"
+version = "0.0.6"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/0f/6e/a61e86e43bb6039b31a33a8f5fba76fe1cdacf3661e7b9756d4ff1b28cdc/annotated_doc-0.0.6.tar.gz", hash = "sha256:7969bb69912085b2285849c0dcac0b4b374fd180c13cf10a87f284ffcf347bbf", size = 10767, upload-time = "2026-11-10T18:17:11.28Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/cd/f5/3dd85d583e55be76cd02b1fc9bbec771b12d63124b01661d9535ccf8721f/annotated_doc-0.0.6-py3-none-any.whl", hash = "sha256:361ca0950cc7082f53fa69e9328409f40a62c61e57e0a47e1825a08078a58a53", size = 5293, upload-time = "2026-11-10T18:17:10.249Z" },
+]
+
+[[package]]
 name = "annotated-types"
 version = "0.7.0"
 source = { registry = "https://pypi.org/simple" }
@@ -166,12 +175,14 @@ dependencies = [
     { name = "digitalhub-runtime-python" },
     { name = "dsf-suite" },
     { name = "fast-traffic-simulator" },
+    { name = "fastapi" },
     { name = "fastexcel" },
     { name = "folium" },
     { name = "geopandas" },
     { name = "h3" },
     { name = "hera" },
     { name = "holidays" },
+    { name = "httpx" },
     { name = "lxml" },
     { name = "neatnet" },
     { name = "notebook" },
@@ -183,6 +194,7 @@ dependencies = [
     { name = "polars" },
     { name = "seaborn" },
     { name = "streamlit" },
+    { name = "uvicorn" },
     { name = "uxsim" },
 ]
 
@@ -202,12 +214,14 @@ requires-dist = [
     { name = "digitalhub-runtime-python", specifier = ">=0.15.2" },
     { name = "dsf-suite", specifier = ">=6.0.3" },
     { name = "fast-traffic-simulator", specifier = ">=0.2,<0.3" },
+    { name = "fastapi", specifier = ">=0.162.4" },
     { name = "fastexcel", specifier = ">=0.19.0" },
     { name = "folium", specifier = ">=0.20.0" },
     { name = "geopandas", specifier = ">=1.1.1" },
     { name = "h3", specifier = ">=4.4.2" },
     { name = "hera", specifier = ">=7.2.0" },
     { name = "holidays", specifier = ">=0.87" },
+    { name = "httpx", specifier = ">=0.28.1" },
     { name = "lxml", specifier = ">=6.0.2" },
     { name = "neatnet", specifier = ">=0.1.5" },
     { name = "notebook", specifier = ">=7.5.0" },
@@ -219,6 +233,7 @@ requires-dist = [
     { name = "polars", specifier = ">=1.35.2" },
     { name = "seaborn", specifier = ">=0.13.2" },
     { name = "streamlit", specifier = ">=1.51.0" },
+    { name = "uvicorn", specifier = ">=0.46.0" },
     { name = "uxsim", specifier = ">=1.14.2" },
 ]
 
@@ -720,6 +735,24 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/b0/96/bd53107ab76cda27ca4a27320a41bf6c9d0c0e00c549e25acc5d42967015/fast_traffic_simulator-0.2.0.tar.gz", hash = "sha256:92defca34248fb4c9ceda6a069444403e45498aa17ecab3b9c920d19415b5784", size = 23996, upload-time = "2026-07-16T16:55:57.609Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/7c/dd/c7a152a5582783583c23959732f969106503f3759cdac62c90534298c79d/fast_traffic_simulator-0.2.0-py3-none-any.whl", hash = "sha256:e979ad7393e5c19e22003c218c0550c7f72ba6ff02a4d4fef89bcd1d6c6e2cd3", size = 17730, upload-time = "2026-07-16T16:55:56.455Z" },
+]
+
+[[package]]
+name = "fastapi"
+version = "0.162.4"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "annotated-doc" },
+    { name = "anyio" },
+    { name = "opentelemetry-api" },
+    { name = "pydantic" },
+    { name = "starlette" },
+    { name = "typing-extensions" },
+    { name = "typing-inspection" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/60/39/7435269dcabb3c1b4ce1b9b03b40dae919415c258e1caa27160c22f55b9a/fastapi-0.162.4.tar.gz", hash = "sha256:4abdb1ef367090678d8bc664631df432ae7a1bfe7709c37547d3606e667650e3", size = 529374, upload-time = "2026-11-10T17:51:17.96Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/3f/6b/0537ac682ac728dbe91f75c16683a985d11812f9930f21a35b756d6df629/fastapi-0.162.4-py3-none-any.whl", hash = "sha256:f093bc306d3958278d30ffd14f3834ca3d9b144fbb898ab5c9b652cf6e75f869", size = 151685, upload-time = "2026-11-10T17:51:16.562Z" },
 ]
 
 [[package]]
@@ -1748,6 +1781,18 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/3d/f9/88d94a75de065ea32619465d2f77b29a0469500e99012523b91cc4141cd1/openpyxl-3.1.5.tar.gz", hash = "sha256:cf0e3cf56142039133628b5acffe8ef0c12bc902d2aadd3e0fe5878dc08d1050", size = 186464, upload-time = "2024-06-28T14:03:44.161Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c0/da/977ded879c29cbd04de313843e76868e6e13408a94ed6b987245dc7c8506/openpyxl-3.1.5-py2.py3-none-any.whl", hash = "sha256:5282c12b107bffeef825f4617dc029afaf41d0ea60823bbb665ef3079dc79de2", size = 250910, upload-time = "2024-06-28T14:03:41.161Z" },
+]
+
+[[package]]
+name = "opentelemetry-api"
+version = "1.45.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/19/14/cf3a6b6448849656e1e5f4e2101f3988dc6789724050096aba1bc5ccf592/opentelemetry_api-1.45.2.tar.gz", hash = "sha256:d7b0008e21e5fd61cbe7a7f34ca3b6905a78ab677d9bc395e299359c75cda6b4", size = 73277, upload-time = "2026-10-29T17:29:37.888Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a9/2d/610db864d7513158cebb8f36cc88e67e73bd6c7aa1905ef18d89e1281c81/opentelemetry_api-1.45.2-py3-none-any.whl", hash = "sha256:2cbd737377e710ee740d261c94e93fa0f08e6d037c18f17513cc0a2d94479a34", size = 60335, upload-time = "2026-10-29T17:29:06.955Z" },
 ]
 
 [[package]]

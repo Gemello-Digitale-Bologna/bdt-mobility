@@ -1,4 +1,4 @@
-"""Italian translations (default language)."""
+"""Italian translations (default language) — dashboard and API labels."""
 
 # ===========================================================================
 # Dashboard
@@ -8,6 +8,17 @@ scenario_current = "SCENARIO ATTUALE"
 scenario_example = "Politica di esempio"
 scenario_header = 'Scenario: "{}"'
 scenario_header_modified = 'Scenario: modifica di "{}"'
+
+# ===========================================================================
+# Model loading and errors
+# ===========================================================================
+spinner_loading_model = "Caricamento del modello…"
+spinner_evaluating = "Calcolo dello scenario…"
+error_invalid_parameters = "Parametri non validi: {}"
+error_service = (
+    "Il servizio di simulazione non è disponibile o ha restituito un errore. "
+    "Riprova tra poco."
+)
 
 # ===========================================================================
 # Buttons
