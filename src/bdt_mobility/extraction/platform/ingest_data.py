@@ -3,11 +3,20 @@
 Registers per-step DigitalHub functions and runs the data-ingestion Hera workflow.
 Run from the platform/ directory (reads local req.txt).
 
-Fingerprint: 9305f3e882598257
+Fingerprint: b09d3987cc0abe1b
 """
+import os
 from pathlib import Path
 import digitalhub as dh
 from bdt_mobility.extraction.config import PROJECT_NAME, TAG_GITHUB
+# Data label of the run (env var BDT_DATA_TAG, read at run time): it labels every
+# ingested entity and selects the data/<tag>/ directory in each pod.
+from bdt_mobility.utils.config import DATA_TAG
+
+# Resume after a crash: BDT_START_STEP=N skips steps 1..N-1 (step 0 restores their labelled outputs from the platform).
+START_STEP = int(os.environ.get("BDT_START_STEP", "0"))
+if not 0 <= START_STEP < 35:
+    raise ValueError(f"BDT_START_STEP must be in [0, 34], got {START_STEP}")
 
 project = dh.get_project(PROJECT_NAME)
 
@@ -97,5 +106,5 @@ workflow.run(
     ],
     secrets=["GIT_TOKEN"],
     wait=True,
-    parameters={"labels": "data-ingestion"},
+    parameters={"labels": DATA_TAG, "start_step": str(START_STEP)},
 )
