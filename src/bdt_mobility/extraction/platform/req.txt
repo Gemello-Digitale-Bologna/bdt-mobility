@@ -57,6 +57,7 @@ gitpython==3.1.50
 greenlet==3.5.0
 h11==0.16.0
 h3==4.4.2
+hera==7.2.0
 holidays==0.96
 httpcore==1.0.9
 httptools==0.7.1
