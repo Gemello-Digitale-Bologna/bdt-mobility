@@ -16,7 +16,7 @@ import pytest
 pytestmark = pytest.mark.integration
 
 _REPO_ROOT = Path(__file__).parents[2]
-_DATA_TAG = os.environ.get("BDT_DATA_TAG", "san_felice")
+_DATA_TAG = os.environ.get("BDT_DATA_TAG", "saragozza")
 _SOURCE_DATA = Path(os.environ.get("BDT_DATA_ROOT", str(_REPO_ROOT))) / "data" / _DATA_TAG
 
 from bdt_mobility.extraction.pipeline import PIPELINE
