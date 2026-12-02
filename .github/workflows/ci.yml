@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      # --locked fails if uv.lock is out of date with pyproject.toml.
+      - name: Sync environment
+        run: uv sync --group dev --locked
+
+      - name: Platform dependency snapshot (req.txt) is current
+        run: |
+          {
+            uv pip freeze | grep -v "^-e file"
+            echo "bdt-mobility @ git+https://github.com/Gemello-Digitale-Bologna/bdt-mobility.git"
+          } > /tmp/req.txt
+          if ! diff -u src/bdt_mobility/extraction/platform/req.txt /tmp/req.txt; then
+            echo "::error file=src/bdt_mobility/extraction/platform/req.txt::req.txt is stale. Regenerate it as described in README.md ('Before merging to main')."
+            exit 1
+          fi
+
+      - name: Platform workflow files are current (fingerprint)
+        run: |
+          uv run python scripts/generate_platform.py
+          if ! git diff --exit-code -- src/bdt_mobility/extraction/platform/; then
+            echo "::error::Generated platform files are stale. Run 'uv run python scripts/generate_platform.py' and commit the result."
+            exit 1
+          fi
+
+      - name: TAG_GITHUB points to main (or a commit SHA)
+        run: |
+          status=0
+          for f in src/bdt_mobility/extraction/config.py src/bdt_mobility/preparation/config.py; do
+            tag=$(sed -nE 's/^TAG_GITHUB *= *"([^"]*)".*/\1/p' "$f")
+            if [ "$tag" != "main" ] && ! [[ "$tag" =~ ^[0-9a-f]{7,40}$ ]]; then
+              echo "::error file=$f::TAG_GITHUB is '$tag'; set it to 'main' (or a commit SHA) before merging."
+              status=1
+            fi
+          done
+          exit $status
+
+      - name: Unit tests
+        run: uv run pytest -m unit
