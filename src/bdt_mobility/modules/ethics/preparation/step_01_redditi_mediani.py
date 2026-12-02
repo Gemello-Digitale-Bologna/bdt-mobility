@@ -7,11 +7,11 @@ each territory to progressively more general demographic categories.
 Column names stay Italian: they are the `redditi_mediani_aree` schema read by
 modules/ethics/extraction/step_07_redditi.
 """
-import pandas as pd
 import digitalhub as dh
+import pandas as pd
 
-from bdt_mobility.utils.config import DATA_PATH, logging, logging_level
 from bdt_mobility.preparation.config import PROJECT_NAME as PROJECT
+from bdt_mobility.utils.config import DATA_PATH, logging, logging_level
 
 REDDITI_PATH = DATA_PATH / 'preparation' / 'redditi'
 REDDITI_PATH.mkdir(parents=True, exist_ok=True)

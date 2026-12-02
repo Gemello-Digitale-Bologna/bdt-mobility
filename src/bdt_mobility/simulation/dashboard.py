@@ -16,8 +16,10 @@ import streamlit.components.v1 as components
 
 from bdt_mobility.model import MobilityModel, compute_kpis, evaluate_model
 from bdt_mobility.model.axis import ZoneInTimeseriesIndex
+from bdt_mobility.modules.ethics.model import CASES
+from bdt_mobility.model.axis import POPULATION
 from bdt_mobility.simulation.utils import to_number, to_time
-from bdt_mobility.simulation.view import plot_flow, plot_traffic, plot_emissions, set_map
+from bdt_mobility.simulation.view import plot_flow, plot_traffic, plot_emissions, plot_ethical_delta, set_map
 from bdt_mobility.simulation.i18n import t, get_lang
 from bdt_mobility.model.config_vars import behavioral_params, policy_params, config_params, ENSEMBLE_SIZE, ETHICAL_YEAR
 
@@ -669,37 +671,47 @@ if st.session_state['__selected__'] == "Simulazione":
 #################### ETHICAL VISUALISATION #############################
 
         if config_params["enable_ethics"]:
-            from bdt_mobility.modules.ethics.model.viz import plot_mpi_map
-
             # selection to navigate the cases
-            ETHICAL_CASE_LABELS = {"elderly": t("ethical_case_elderly"), "minors": t("ethical_case_minors"), "income": t("ethical_case_income")}
-            ETHICAL_GENDER_LABELS = {"None": t("ethical_gender_aggregate"), "female": t("ethical_gender_female"), "male": t("ethical_gender_male")}
-            ec1, ec2 = st.columns(2)
-            with ec1:
+            ETHICAL_CASE_LABELS = {case_id: t(f"ethical_case_{case_id}") for case_id in CASES}
+            # One selector per axis; TOTAL is the total.
+            ETHICAL_AXIS_LABELS = {
+                axis.name: {g: t(f"ethical_{axis.name}_{g.name.lower()}") for g in group}
+                for axis, group in POPULATION.items()
+            }
+            ethical_columns = st.columns(1 + len(POPULATION))
+            with ethical_columns[0]:
                 ethical_case = st.selectbox(
                     t("ethical_select_case"),
                     list(ETHICAL_CASE_LABELS.keys()),
                     format_func=lambda k: ETHICAL_CASE_LABELS[k],
                 )
-            with ec2:
-                ethical_gender = st.selectbox(
-                    t("ethical_select_gender"),
-                    list(ETHICAL_GENDER_LABELS.keys()),
-                    format_func=lambda k: ETHICAL_GENDER_LABELS[k],
-                )
+            ethical_selection = {}
+            for column, axis in zip(ethical_columns[1:], POPULATION):
+                with column:
+                    ethical_selection[axis.name] = st.selectbox(
+                        t(f"ethical_select_{axis.name}"),
+                        list(ETHICAL_AXIS_LABELS[axis.name].keys()),
+                        format_func=lambda k, labels=ETHICAL_AXIS_LABELS[axis.name]: labels[k],
+                    )
 
-            bundle = m.ethical[ethical_case]
-            delta_values = bundle.extract_output_maps(subs)["delta_mpi"][ethical_gender]
-            slice_spec = bundle.models[ethical_gender].slice_spec
+            # Axes the case does not carry show the total.
+            case_axes = CASES[ethical_case].axes
+            ethical_labels = {
+                axis.name: ethical_selection[axis.name] if axis in case_axes else group.TOTAL
+                for axis, group in POPULATION.items()
+            }
 
             # plot the delta map
-            st.subheader(t("ethical_delta_mpi_header").format(case=ETHICAL_CASE_LABELS[ethical_case], gender=ETHICAL_GENDER_LABELS[ethical_gender], year=ETHICAL_YEAR))
-            fig = plot_mpi_map(
-                delta_values,
-                label=t("ethical_delta_mpi_label").format(case=ETHICAL_CASE_LABELS[ethical_case]),
-                column=slice_spec.delta_mpi_name,
-                od_zones=aree_gdf_inside,
+            st.subheader(t("ethical_delta_mpi_header").format(
+                case=ETHICAL_CASE_LABELS[ethical_case],
+                slice=" / ".join(ETHICAL_AXIS_LABELS[name][value] for name, value in ethical_labels.items()),
                 year=ETHICAL_YEAR,
+            ))
+            fig = plot_ethical_delta(
+                subs, m, ethical_case,
+                label=t("ethical_delta_mpi_label").format(case=ETHICAL_CASE_LABELS[ethical_case]),
+                year=ETHICAL_YEAR,
+                **ethical_labels,
             )
             st.plotly_chart(fig, width='content')
 

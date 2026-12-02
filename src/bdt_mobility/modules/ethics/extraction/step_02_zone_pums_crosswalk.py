@@ -3,13 +3,11 @@ import geopandas as gpd
 import pandas as pd
 from shapely import wkb
 
-from bdt_mobility.utils import data_reader
-from bdt_mobility.utils import data_cleaner
-from bdt_mobility.utils.paths import PathRegistry
-from bdt_mobility.utils.config import logging, logging_level
-from bdt_mobility.utils.timing import timed
-from bdt_mobility.utils import constants
 from bdt_mobility.extraction.platform.outputs import PlatformOutput
+from bdt_mobility.utils import constants, data_cleaner, data_reader
+from bdt_mobility.utils.config import logging, logging_level
+from bdt_mobility.utils.paths import PathRegistry
+from bdt_mobility.utils.timing import timed
 
 MAIN_OUTPUTS = [
     PlatformOutput("map_as_zonepums", PathRegistry.MAP_AS_ZONEPUMS, "table"),

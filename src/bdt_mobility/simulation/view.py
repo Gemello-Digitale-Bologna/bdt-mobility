@@ -1,4 +1,5 @@
-from bdt_mobility.simulation.plot import plot_field_graph, plot_multifield_graph, plot_map_graph, set_map
+from bdt_mobility.simulation.plot import plot_field_graph, plot_multifield_graph, plot_map_graph, plot_mpi_map, set_map
+from bdt_mobility.modules.ethics.model import delta_mpi_map
 from bdt_mobility.simulation.i18n import t
 
 
@@ -61,3 +62,14 @@ def plot_emissions(subs, m, zone=0, time=None):
                                     vertical_transformer=lambda x: x * 12,
                                     reference_index=m.I_emissions_zone)
     return fig
+
+
+def plot_ethical_delta(subs, m, case_id, *, label, year, **labels):
+    """``labels`` picks the group by axis name, e.g. ``gender=Gender.FEMALE``."""
+    delta_mpi = m.ethical.outputs.delta_mpi[case_id]
+    covered = m.ethical.outputs.covered[case_id]
+    delta = delta_mpi_map(subs, delta_mpi, covered, m.in_zones, **labels)
+    return plot_mpi_map(delta,
+                        label=label,
+                        column=delta_mpi.name,
+                        year=year)

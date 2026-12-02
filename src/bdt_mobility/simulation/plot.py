@@ -236,3 +236,37 @@ def plot_map_graph(evals, index, label, *, unit=None, time=None, range=None, fun
     )
     return fig
 
+
+def plot_mpi_map(values_by_zone, *, label, column, year):
+    gdf_zones = AREAS.copy().set_index("index")
+    unknown = sorted(set(values_by_zone) - set(gdf_zones.index))
+    if unknown:
+        raise ValueError(f"plot_mpi_map expects simulation zone ids, got {unknown[:10]}")
+    gdf_zones[column] = gdf_zones.index.map(values_by_zone)
+    gdf_zones["anno"] = year
+    fig = px.choropleth_map(
+        gdf_zones,
+        geojson=gdf_zones.geometry,
+        locations=gdf_zones.index,
+        color=column,
+        hover_name="name",
+        hover_data={"id_zone": True, "anno": True, column: True},
+        labels={column: label},
+        center={"lat": 44.4949, "lon": 11.3426},
+        map_style="carto-positron",
+        zoom=11.3,
+        opacity=0.55,
+        color_continuous_scale='Reds',
+    )
+    fig.update_layout(
+        autosize=False,
+        width=850,
+        height=600,
+        margin=dict(l=20, r=20, t=40, b=20),
+        hoverlabel=dict(
+            bordercolor='gray',
+            font=dict(color='black'),
+        ),
+        coloraxis_colorbar_title_text=None,
+    )
+    return fig
