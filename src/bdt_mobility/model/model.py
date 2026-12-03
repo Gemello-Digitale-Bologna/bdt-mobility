@@ -36,6 +36,13 @@ Hierarchy
     ├── [F] ModifiedZonalFlowsModel
     ├── [G] EmissionsModel
     └── [H] EthicalModel
+              └── CareEthicalModel (elderly, minors) | TicketBurdenEthicalModel (income), over gender × citizenship:
+                        ├── [H.1] NormalizationModel   technique from the case model's config
+                        ├── [H.2] CareTimeEffectModel | TicketBurdenEffectModel
+                        ├── [H.3] VulnerabilityModel   (care cases)
+                        ├── [H.4] MpiModel             baseline, modified by the policy, ΔMPI
+                        ├── [H.6] MpiLevelsModel       thresholds of the fragility levels
+                        └── [H.5] ProjectionModel
 """
 
 # SPDX-License-Identifier: Apache-2.0
@@ -56,7 +63,13 @@ from civic_digital_twins.dt_model import (
     define, inputs, outputs, expose, config,
     NumpyBackend,
 )
-from bdt_mobility.modules.ethics.model import EthicalModelBundle, build_projection_map_from_zone_ids
+from bdt_mobility.modules.ethics.model import (
+    CASES,
+    EthicalModel,
+    load_indicators,
+    yearly_indicators_index,
+    zone_crosswalk,
+)
 
 from bdt_mobility.utils import data_reader
 from bdt_mobility.utils import constants
@@ -77,22 +90,15 @@ from bdt_mobility.modules.transport.model import (
     TrafficModel, ModifiedZonalFlowsModel, EmissionsModel,
 )
 
-from bdt_mobility.model.config_vars import behavioral_params, policy_params, config_params
+from bdt_mobility.model.config_vars import behavioral_params, policy_params, config_params, ethical_params, ETHICAL_YEAR
 from bdt_mobility.model.axis import (
+    CareWindowIndex,
     EclIndex,
+    ZoneInGroupIndex,
     ZonePtIndex,
     ZoneInTimeseriesIndex,
 )
 
-
-def _ethical_expose_fields(bundle: EthicalModelBundle, case_id: str) -> dict[str, dict[int, Index]]:
-    fields = {}
-    for gender, gender_key in (("None", "none"), ("male", "male"), ("female", "female")):
-        fields[f"ethical_{case_id}_{gender_key}_baseline_mpi"] = bundle.outputs.baseline_mpi[gender]
-        fields[f"ethical_{case_id}_{gender_key}_modified_mpi"] = bundle.outputs.modified_mpi[gender]
-        fields[f"ethical_{case_id}_{gender_key}_delta_mpi"] = bundle.outputs.delta_mpi[gender]
-        fields[f"ethical_{case_id}_{gender_key}_vbya"] = bundle.expose.vulnerability_by_area[gender]
-    return fields
 
 # ---------------------------------------------------------------------------
 # Root — MobilityModel
@@ -175,11 +181,26 @@ class MobilityModel(Model):
         ts_starting: TimeseriesIndex
         euro_class_emission: EclIndex
         euro_class_split: EclIndex
+
+        i_e_k_scale: Index
+        i_e_care_start: CareWindowIndex
+        i_e_care_end: CareWindowIndex
+        # Case weights, over the case's indicator axis
+        i_e_mpi_weights_elderly: Index
+        i_e_vulnerability_weights_elderly: Index
+        i_e_sensibility_weights_elderly: Index
+        i_e_mpi_weights_minors: Index
+        i_e_vulnerability_weights_minors: Index
+        i_e_sensibility_weights_minors: Index
+        i_e_mpi_weights_income: Index
+        i_e_sensibility_weights_income: Index
         pt_zone_proportions: ZonePtIndex
         pt_capillarity: ZonePtIndex
         pt_frequency: ZonePtIndex
         pt_avg_cost: ZonePtIndex
         pt_avg_time_diff: ZonePtIndex
+        # case -> its indicators in ETHICAL_YEAR; empty without `enable_ethics`
+        ethical_indicators: dict[str, Index] = field(default_factory=dict)
 
 
     @outputs
@@ -219,42 +240,8 @@ class MobilityModel(Model):
         ts_inflow_zone_from_outside: ZoneInTimeseriesIndex
         ts_inflow_zone: ZoneInTimeseriesIndex
         ts_traffic_zone: ZoneInTimeseriesIndex
-        ethical_elderly_none_baseline_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_elderly_none_modified_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_elderly_none_delta_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_elderly_none_vbya: dict[int, Index] = field(default_factory=dict)
-        ethical_elderly_male_baseline_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_elderly_male_modified_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_elderly_male_delta_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_elderly_male_vbya: dict[int, Index] = field(default_factory=dict)
-        ethical_elderly_female_baseline_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_elderly_female_modified_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_elderly_female_delta_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_elderly_female_vbya: dict[int, Index] = field(default_factory=dict)
-        ethical_minors_none_baseline_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_minors_none_modified_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_minors_none_delta_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_minors_none_vbya: dict[int, Index] = field(default_factory=dict)
-        ethical_minors_male_baseline_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_minors_male_modified_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_minors_male_delta_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_minors_male_vbya: dict[int, Index] = field(default_factory=dict)
-        ethical_minors_female_baseline_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_minors_female_modified_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_minors_female_delta_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_minors_female_vbya: dict[int, Index] = field(default_factory=dict)
-        ethical_income_none_baseline_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_income_none_modified_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_income_none_delta_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_income_none_vbya: dict[int, Index] = field(default_factory=dict)
-        ethical_income_male_baseline_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_income_male_modified_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_income_male_delta_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_income_male_vbya: dict[int, Index] = field(default_factory=dict)
-        ethical_income_female_baseline_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_income_female_modified_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_income_female_delta_mpi: dict[int, Index] = field(default_factory=dict)
-        ethical_income_female_vbya: dict[int, Index] = field(default_factory=dict)
+        # case -> delta MPI; empty without `enable_ethics`
+        ethical_delta_mpi: dict[str, ZoneInGroupIndex] = field(default_factory=dict)
 
     @config
     class Config:
@@ -274,7 +261,9 @@ class MobilityModel(Model):
         zone_t: np.ndarray
         zone_od_starting: pd.DataFrame
         pt_metrics_df: pd.DataFrame
-        ethical_projection: dict | None
+        ethical_crosswalk: pd.DataFrame | None
+        # case -> indicator columns over every year, one row per (area, year)
+        ethical_data: dict[str, pd.DataFrame] | None
 
     @classmethod
     def default_config(
@@ -342,11 +331,17 @@ class MobilityModel(Model):
         assert set(pt_metrics_df["index"].unique()) == set(pt_zones), \
             f"Mismatch found in indices: {set(pt_metrics_df['index'].unique()) ^ set(pt_zones)}"
 
-        ethical_projection = None
+        ethical_crosswalk = ethical_data = None
         if config_params["enable_ethics"]:
             crosswalk_df = pd.read_parquet(PathRegistry.MAP_AS_ZONEPUMS)
-            crosswalk_df = crosswalk_df[crosswalk_df["id_zone"].isin(aree_gdf_inside["id_zone"].unique())].copy()
-            ethical_projection = build_projection_map_from_zone_ids(crosswalk_df, aree_gdf_inside)
+            crosswalk_df = crosswalk_df[crosswalk_df["id_zone"].isin(aree_gdf_inside["id_zone"].unique())]
+            ethical_crosswalk = zone_crosswalk(crosswalk_df, aree_gdf_inside)
+            ethical_data = {name: load_indicators(case) for name, case in CASES.items()}
+            areas = {
+                tuple(df.loc[df["anno"] == str(ETHICAL_YEAR), "codice_area_statistica"])
+                for df in ethical_data.values()
+            }
+            assert len(areas) == 1, f"The ethical cases cover different areas in {ETHICAL_YEAR}"
 
         return MobilityModel.Config(
             **config_params,
@@ -359,7 +354,8 @@ class MobilityModel(Model):
             zone_t=zone_t,
             zone_od_starting=zone_od_starting,
             pt_metrics_df=pt_metrics_df,
-            ethical_projection=ethical_projection
+            ethical_crosswalk=ethical_crosswalk,
+            ethical_data=ethical_data,
         )
 
     @classmethod
@@ -368,6 +364,7 @@ class MobilityModel(Model):
         config: MobilityModel.Config,
         policy_params: dict,
         behavioral_params: dict,
+        ethical_params: dict = ethical_params,
     ) -> MobilityModel.Inputs:
         """Return the reference-scenario inputs as an :class:`~.Inputs` instance."""
     
@@ -431,6 +428,11 @@ class MobilityModel(Model):
             pt_capillarity=pt_capillarity,
             pt_avg_cost=pt_avg_cost,
             pt_avg_time_diff=pt_avg_time_diff,
+            **ethical_params,
+            ethical_indicators={
+                name: yearly_indicators_index(case, config.ethical_data[name], str(ETHICAL_YEAR))
+                for name, case in CASES.items()
+            } if config.enable_ethics else {},
         )
 
     def compute(
@@ -686,26 +688,41 @@ class MobilityModel(Model):
         )
 
         # ---------------------------------------------------------------
-        # [H] EthicalModel
+        # [H] EthicalModel — CareEthicalModel (elderly, minors), TicketBurdenEthicalModel (income)
         # ---------------------------------------------------------------
         # Built only when `enable_ethics` is set; ethics extraction always runs.
-        ethical: dict[str, EthicalModelBundle] = {}
-        ethical_expose: dict[str, dict[int, Index]] = {}
+        ethical = None
         if config.enable_ethics:
-            _ethical_kwargs = dict(
-                ztl_start=inputs.i_p_start_time,
-                ztl_end=inputs.i_p_end_time,
-                avail_postpone=inputs.i_b_p50_postponing,
-                avail_anticipate=inputs.i_b_p50_anticipating,
-                median_postpone=inputs.i_b_p50_postponement,
-                median_anticipate=inputs.i_b_p50_anticipation,
-                projection=config.ethical_projection,
-                ticket_costs=inputs.i_p_cost,
-                euro_class_split=inputs.euro_class_split,
+            ethical = EthicalModel(
+                inputs=EthicalModel.Inputs(
+                    i_p_start_time=inputs.i_p_start_time,
+                    i_p_end_time=inputs.i_p_end_time,
+                    i_p_cost=inputs.i_p_cost,
+                    euro_class_split=inputs.euro_class_split,
+                    i_b_p50_postponing=inputs.i_b_p50_postponing,
+                    i_b_p50_anticipating=inputs.i_b_p50_anticipating,
+                    i_b_p50_postponement=inputs.i_b_p50_postponement,
+                    i_b_p50_anticipation=inputs.i_b_p50_anticipation,
+                    i_e_care_start=inputs.i_e_care_start,
+                    i_e_care_end=inputs.i_e_care_end,
+                    i_e_k_scale=inputs.i_e_k_scale,
+                    i_e_mpi_weights_elderly=inputs.i_e_mpi_weights_elderly,
+                    i_e_vulnerability_weights_elderly=inputs.i_e_vulnerability_weights_elderly,
+                    i_e_sensibility_weights_elderly=inputs.i_e_sensibility_weights_elderly,
+                    i_e_mpi_weights_minors=inputs.i_e_mpi_weights_minors,
+                    i_e_vulnerability_weights_minors=inputs.i_e_vulnerability_weights_minors,
+                    i_e_sensibility_weights_minors=inputs.i_e_sensibility_weights_minors,
+                    i_e_mpi_weights_income=inputs.i_e_mpi_weights_income,
+                    i_e_sensibility_weights_income=inputs.i_e_sensibility_weights_income,
+                    indicators=inputs.ethical_indicators,
+                ),
+                config=EthicalModel.Config(
+                    data=config.ethical_data,
+                    year=str(ETHICAL_YEAR),
+                    crosswalk=config.ethical_crosswalk,
+                    zones=np.asarray(config.in_zones),
+                ),
             )
-            for case_id in ("elderly", "minors", "income"):
-                ethical[case_id] = EthicalModelBundle(case_id=case_id, **_ethical_kwargs)
-                ethical_expose.update(_ethical_expose_fields(ethical[case_id], case_id))
 
         # ---------------------------------------------------------------
         # Class attributes
@@ -818,7 +835,7 @@ class MobilityModel(Model):
                 ts_inflow_zone_from_outside=base_zonal_flows.outputs.ts_inflow_zone_from_outside,
                 ts_inflow_zone=base_zonal_flows.outputs.ts_inflow_zone,
                 ts_traffic_zone=base_zonal_flows.outputs.ts_traffic_zone,
-                **ethical_expose,
+                ethical_delta_mpi=ethical.outputs.delta_mpi if ethical else {},
             ),
         )
 
@@ -828,7 +845,13 @@ class MobilityModel(Model):
 # ---------------------------------------------------------------------------
 
 
-def evaluate_model(model: MobilityModel, overrides: dict | None, size: int = 1, rng: int | None = None) -> EvaluationResult:
+def evaluate_model(
+    model: MobilityModel,
+    overrides: dict | None,
+    size: int = 1,
+    rng: int | None = None,
+    extra_indexes: list | None = None,
+) -> EvaluationResult:
     """Evaluate *model* under optional per-index value *overrides*.
 
     Builds a fresh :class:`Scenario` per call instead of mutating the
@@ -839,13 +862,16 @@ def evaluate_model(model: MobilityModel, overrides: dict | None, size: int = 1, 
     that distribution-backed parameters get independent draws (an integer passed
     straight to the ensemble would restart the same stream for each of them).
 
+    *extra_indexes* are sub-model indexes to read from the result besides the
+    model's own, e.g. ``m.ethical.expose.elderly.vulnerability``.
+
     Returns
     -------
     EvaluationResult
         Use :meth:`EvaluationResult.expected_value` to extract scalars/series.
     """
+    overrides = dict(overrides or {})
     if overrides:
-        overrides = dict(overrides)
         cost_values = None
         for euro_class, cost_index in enumerate(model.I_P_cost):
             if cost_index in overrides:
@@ -857,6 +883,7 @@ def evaluate_model(model: MobilityModel, overrides: dict | None, size: int = 1, 
 
     scenario = Scenario(model, overrides=overrides)
     return Evaluation(scenario).evaluate(
+        [*model.indexes, *extra_indexes] if extra_indexes else None,
         ensemble=DistributionEnsemble(
             scenario, size=size, rng=None if rng is None else np.random.default_rng(rng)
         ),
@@ -947,21 +974,8 @@ if __name__ == "__main__":
         )
         logging.debug(f"Model constructed: {mod.name}  indexes: {len(mod.indexes)}")
 
-        sce = Scenario(model=mod)
-        logging.debug(f"Scenario constructed for the model")
-
         logging.debug("Evaluating...")
-        ensemble = DistributionEnsemble(sce, size=10, rng=np.random.default_rng(17*11))
-        result = Evaluation(sce).evaluate(
-            ensemble=ensemble,
-            functions={
-                "ts_solve": NumpyBackend.adapt(ts_solve),
-                "ts_b_choose": NumpyBackend.adapt(ts_b_choose),
-                "ts_anticipate": NumpyBackend.adapt(ts_anticipate),
-                "ts_postpone": NumpyBackend.adapt(ts_postpone),
-            },
-            backend=NumpyBackend,
-        )
+        result = evaluate_model(mod, overrides=None, size=10, rng=17 * 11)
 
         logging.debug("KPIs...")
         kpis = compute_kpis(m=mod, evals=result)
