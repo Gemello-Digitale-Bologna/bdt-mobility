@@ -9,8 +9,7 @@ from plotly import graph_objects as go
 import geopandas as gpd
 
 from bdt_mobility.simulation.utils import to_number
-from bdt_mobility.simulation.i18n import t
-from bdt_mobility.model.axis import ZoneInIndex, ZoneInTimeseriesIndex
+from bdt_mobility.simulation.session_lang import t
 
 TS = np.array([(t - pd.Timestamp('00:00:00')).total_seconds()
                for t in pd.date_range(start='00:00:00', periods=12 * 24, freq='5min')])
@@ -150,43 +149,30 @@ def plot_field_graph(field,
     )
     return fig
 
-def plot_multifield_graph(evals, index, zones,
+def plot_multifield_graph(values, zones,
                           horizontal_label,
                           vertical_label,
                           *,
                           vertical_unit=None,
                           vertical_size=None,
                           vertical_transformer=None,
-                          reference_index=None):
-    if isinstance(index, ZoneInTimeseriesIndex):
-        values = np.asarray(evals.expected_value(index))
-        field = values[list(zones)].sum(axis=0)
-        if reference_index is not None:
-            reference_line = np.asarray(evals.expected_value(reference_index))[list(zones)].sum(axis=0)
-        else:
-            reference_line = None
-    else:
-        field = sum([np.asarray(evals.expected_value(index[z])) for z in zones])
-        if reference_index is not None:
-            reference_line = sum([np.asarray(evals.expected_value(reference_index[z])) for z in zones])
-        else:
-            reference_line = None
+                          reference_values=None):
+    """Plot the sum over *zones* (rows of the per-zone series *values*, shape (Z, T))."""
+    rows = list(zones)
+    field = np.asarray(values)[rows].sum(axis=0)
+    reference_line = None
+    if reference_values is not None:
+        reference_line = np.asarray(reference_values)[rows].sum(axis=0)
     return plot_field_graph(field, horizontal_label, vertical_label,
                             vertical_unit=vertical_unit,
                             vertical_size=vertical_size,
                             vertical_transformer=vertical_transformer,
                             reference_line=reference_line)
 
-def plot_map_graph(evals, index, label, *, unit=None, time=None, range=None, function=sum):
-    if isinstance(index, (ZoneInIndex, ZoneInTimeseriesIndex)):
-        zone_ids = AREAS["index"].to_numpy()
-        zonal_values = np.asarray(evals.expected_value(index))
-        values = dict(zip(zone_ids, zonal_values))
-    else:
-        values = {
-            key: np.asarray(evals.expected_value(value)).squeeze()
-            for key, value in index.items()
-        }
+def plot_map_graph(values, label, *, unit=None, time=None, range=None, function=sum):
+    """Choropleth of the per-zone series *values* (shape (Z, T), rows as in the map zones)."""
+    zone_ids = AREAS["index"].to_numpy()
+    values = dict(zip(zone_ids, np.asarray(values)))
     if time is None:
         df_zones = pd.DataFrame.from_dict(
             {k: v if np.asarray(v).ndim == 0 else function(v) for k, v in values.items()},
@@ -236,3 +222,39 @@ def plot_map_graph(evals, index, label, *, unit=None, time=None, range=None, fun
     )
     return fig
 
+
+def plot_ethics_map(values_by_zone, *, label, column, year, year_label="anno"):
+    """Choropleth of per-zone ethics values (zone index -> value) over the map zones.
+
+    Same rendering as ``bdt_mobility.modules.ethics.model.viz.plot_mpi_map``,
+    kept here so the dashboard does not import the ethics model package.
+    """
+    gdf = AREAS.copy().set_index("index")
+    unknown = sorted(int(z) for z in values_by_zone if int(z) not in gdf.index)
+    if unknown:
+        raise ValueError(f"Unexpected zone keys: {unknown[:10]}")
+    gdf[column] = gdf.index.map(values_by_zone)
+    gdf[year_label] = year
+    fig = px.choropleth_map(
+        gdf,
+        geojson=gdf.geometry,
+        locations=gdf.index,
+        color=column,
+        hover_name="name",
+        hover_data={"id_zone": True, year_label: True, column: True},
+        labels={column: label},
+        center={"lat": 44.4949, "lon": 11.3426},
+        map_style="carto-positron",
+        zoom=11.3,
+        opacity=0.55,
+        color_continuous_scale="Reds",
+    )
+    fig.update_layout(
+        autosize=False,
+        width=850,
+        height=600,
+        margin=dict(l=20, r=20, t=40, b=20),
+        hoverlabel=dict(bordercolor="gray", font=dict(color="black")),
+        coloraxis_colorbar_title_text=None,
+    )
+    return fig

@@ -828,6 +828,35 @@ class MobilityModel(Model):
 # ---------------------------------------------------------------------------
 
 
+#: Engine functions of the model (``functions=`` of ``Evaluation.evaluate``).
+MOBILITY_FUNCTIONS = {
+    "ts_solve": NumpyBackend.adapt(ts_solve),
+    "ts_b_choose": NumpyBackend.adapt(ts_b_choose),
+    "ts_anticipate": NumpyBackend.adapt(ts_anticipate),
+    "ts_postpone": NumpyBackend.adapt(ts_postpone),
+}
+
+
+def fold_cost_overrides(model: MobilityModel, overrides: dict | None) -> dict:
+    """Fold per-euro-class ticket-cost overrides into the cost vector.
+
+    The ticket cost is one vector input (``model._I_P_cost_vector``), exposed
+    as one scalar ``Index`` per euro class (``model.I_P_cost``) so that it can
+    be tuned class by class. Returns a copy of *overrides* where the per-class
+    entries are replaced by one override of the vector.
+    """
+    overrides = dict(overrides or {})
+    cost_values = None
+    for euro_class, cost_index in enumerate(model.I_P_cost):
+        if cost_index in overrides:
+            if cost_values is None:
+                cost_values = np.array(model._I_P_cost_vector.concrete_default, copy=True)
+            cost_values[euro_class] = overrides.pop(cost_index)
+    if cost_values is not None:
+        overrides[model._I_P_cost_vector] = cost_values
+    return overrides
+
+
 def evaluate_model(model: MobilityModel, overrides: dict | None, size: int = 1, rng: int | None = None) -> EvaluationResult:
     """Evaluate *model* under optional per-index value *overrides*.
 
@@ -839,33 +868,23 @@ def evaluate_model(model: MobilityModel, overrides: dict | None, size: int = 1, 
     that distribution-backed parameters get independent draws (an integer passed
     straight to the ensemble would restart the same stream for each of them).
 
+    Same evaluation as ``MobilityEvaluator.evaluate`` (in
+    ``bdt_mobility.simulation.backend``), without the post-processing.
+
     Returns
     -------
     EvaluationResult
         Use :meth:`EvaluationResult.expected_value` to extract scalars/series.
     """
     if overrides:
-        overrides = dict(overrides)
-        cost_values = None
-        for euro_class, cost_index in enumerate(model.I_P_cost):
-            if cost_index in overrides:
-                if cost_values is None:
-                    cost_values = np.array(model._I_P_cost_vector.concrete_default, copy=True)
-                cost_values[euro_class] = overrides.pop(cost_index)
-        if cost_values is not None:
-            overrides[model._I_P_cost_vector] = cost_values
+        overrides = fold_cost_overrides(model, overrides)
 
     scenario = Scenario(model, overrides=overrides)
     return Evaluation(scenario).evaluate(
         ensemble=DistributionEnsemble(
             scenario, size=size, rng=None if rng is None else np.random.default_rng(rng)
         ),
-        functions={
-            "ts_solve": NumpyBackend.adapt(ts_solve),
-            "ts_b_choose": NumpyBackend.adapt(ts_b_choose),
-            "ts_anticipate": NumpyBackend.adapt(ts_anticipate),
-            "ts_postpone": NumpyBackend.adapt(ts_postpone),
-        },
+        functions=MOBILITY_FUNCTIONS,
         backend=NumpyBackend,
     )
 
@@ -954,12 +973,7 @@ if __name__ == "__main__":
         ensemble = DistributionEnsemble(sce, size=10, rng=np.random.default_rng(17*11))
         result = Evaluation(sce).evaluate(
             ensemble=ensemble,
-            functions={
-                "ts_solve": NumpyBackend.adapt(ts_solve),
-                "ts_b_choose": NumpyBackend.adapt(ts_b_choose),
-                "ts_anticipate": NumpyBackend.adapt(ts_anticipate),
-                "ts_postpone": NumpyBackend.adapt(ts_postpone),
-            },
+            functions=MOBILITY_FUNCTIONS,
             backend=NumpyBackend,
         )
 
