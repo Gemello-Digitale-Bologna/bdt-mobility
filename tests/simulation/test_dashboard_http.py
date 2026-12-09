@@ -223,6 +223,55 @@ def test_every_chart_draws_from_its_parameters(backend):
     assert "Gruppi della popolazione — Anziani · Area B" in [h.value for h in at.subheader]
 
 
+def _pinned_titles(at: AppTest) -> list[str]:
+    _goto(at, "comparison")
+    return [h.value for h in at.main.subheader if h.value not in ("Scenario A", "Scenario B")]
+
+
+def test_pin_the_same_chart_with_two_views_and_unpin_them(backend):
+    at = _app()
+    at.run()
+    _goto(at, "transport")
+    assert at.button(key="pin_flow").label == "Fissa"
+    at.button(key="pin_flow").click().run()  # the whole area
+    assert at.button(key="pin_flow").label == "Togli"  # pinned, with this view
+    view_type = next(sb for sb in at.selectbox if sb.label == "Tipo di visualizzazione")
+    view_type.set_value("Mappa").run()
+    assert at.button(key="pin_flow").label == "Fissa"  # another view: not pinned yet
+    at.button(key="pin_flow").click().run()
+    titles = _pinned_titles(at)
+    assert titles[0] == "Veicoli in ingresso — Intera Area Urbana"
+    assert titles[1].startswith("Veicoli in ingresso — Mappa")
+    assert len(titles) == 2 and not at.exception
+    assert at.header[0].value == "Confronto"
+
+    at.button(key=f"unpin_{at.session_state['__pinned__'][0]['id']}").click().run()
+    assert _pinned_titles(at) == titles[1:]  # the other pin stays
+    _goto(at, "transport")  # the focus page agrees: its view (the whole area) is unpinned
+    assert at.button(key="pin_flow").label == "Fissa"
+    _goto(at, "comparison")
+    at.button(key="unpin_all").click().run()
+    assert not at.session_state["__pinned__"]
+    assert any("Nessun grafico fissato" in i.value for i in at.info)
+
+
+def test_pinned_fragility_charts_keep_their_parameters(backend):
+    at = _app()
+    at.run()
+    _goto(at, "ethics")
+    at.toggle(key="fragility_raised_only").set_value(False).run()
+    for chart in ("fragility_levels", "fragility_groups", "fragility_delta"):
+        at.button(key=f"pin_{chart}").click().run()
+    pinned = at.session_state["__pinned__"]
+    assert [p["chart"] for p in pinned] == ["fragility_levels", "fragility_groups",
+                                            "fragility_delta"]
+    assert pinned[0]["params"] == {"case": "elderly", "group": "total/total",
+                                   "only_raised": False}
+    titles = _pinned_titles(at)
+    assert not at.exception and len(titles) == 3
+    assert len(at.get("plotly_chart")) == 2 * 4  # A and B: levels, groups, delta map + histogram
+
+
 def _pending(at: AppTest) -> bool:
     """The sidebar warns of parameters not simulated yet."""
     return any("non ancora simulati" in w.value for w in at.sidebar.warning)

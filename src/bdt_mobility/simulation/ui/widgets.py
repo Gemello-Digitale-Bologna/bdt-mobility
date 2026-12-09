@@ -1,4 +1,4 @@
-"""Widgets shared by the pages: number format, titles with a download button, the CSV download
+"""Widgets shared by the pages: number format, titles with a row of buttons, the CSV download
 dialog."""
 
 import streamlit as st
@@ -15,20 +15,14 @@ def fmt(x, decimals=0, *, sign=False):
     return s
 
 
-def title_with_download(title, key=None, *, help=None):
-    """Subheader (with its ``help``); with ``key`` a download button beside it. Whether the
-    button was clicked."""
-    if key is None:
-        st.subheader(title, help=help)
-        return False
-    # Title on the left, button in the right corner, centered on the title; columns, so a long
-    # title wraps instead of pushing the button to a new line.
-    c1, c2 = st.columns([3, 1], vertical_alignment="center")
+def title_with_actions(title, key, *, help=None):
+    """Subheader (with its ``help``) beside a row of buttons in the right corner; returns the
+    row, a container keyed ``actions_<key>``."""
+    # Columns, so a long title wraps instead of pushing the buttons to a new line.
+    c1, c2 = st.columns([3, 2], vertical_alignment="center")
     with c1:
         st.subheader(title, help=help)
-    with c2:
-        with st.container(horizontal_alignment="right"):
-            return st.button(t("btn_download"), type="primary", key=key)
+    return c2.container(horizontal=True, horizontal_alignment="right", key=f"actions_{key}")
 
 
 def _download_js(file_name, df):

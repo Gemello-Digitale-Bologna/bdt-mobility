@@ -26,8 +26,8 @@ def style():
             font-size: 28px;
             font-weight: 600;
         }
-        /* download buttons beside a subheader: the subheader has 4px more padding below */
-        div[class*="st-key-download_"]{
+        /* buttons beside a subheader: the subheader has 4px more padding below */
+        div[class*="st-key-actions_"]{
             margin-top: 12px;
         }
         /* the theme watcher draws nothing: no space for it */

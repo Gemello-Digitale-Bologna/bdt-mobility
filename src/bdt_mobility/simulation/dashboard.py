@@ -16,7 +16,7 @@ if __name__ == "__main__":
 import streamlit as st
 
 from bdt_mobility.simulation.session_lang import t
-from bdt_mobility.simulation.ui import page, scenarios
+from bdt_mobility.simulation.ui import page, pins, scenarios
 from bdt_mobility.simulation.ui.data import load_context
 from bdt_mobility.simulation.ui.pages import comparison, edit, focus, overview
 from bdt_mobility.simulation.view import set_map
@@ -48,7 +48,9 @@ pages = [
 if ctx.schema.ethics_enabled:
     pages.append(st.Page(lambda: focus.ethics_page(ctx), title=t("nav_ethics"),
                          icon=":material/diversity_3:", url_path="ethics"))
-pages.append(st.Page(lambda: comparison.render(ctx), title=t("nav_comparison"),
+n_pinned = len(pins.pins())
+pages.append(st.Page(lambda: comparison.render(ctx),
+                     title=t("nav_comparison") + (f" ({n_pinned})" if n_pinned else ""),
                      icon=":material/compare:", url_path="comparison"))
 pages_by_path = {p.url_path: p for p in pages}  # read by the overview, when it runs
 navigation = st.navigation(pages, position="hidden")
