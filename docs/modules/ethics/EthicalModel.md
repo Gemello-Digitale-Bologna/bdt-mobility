@@ -233,9 +233,9 @@ Results come back with the domain axes in alphabetical order. Read them by axis 
 indicator not measured on it) is read at `TOTAL`.
 `delta_mpi_map(result, m.ethical.outputs.delta_mpi[case], m.ethical.outputs.covered[case], m.in_zones, **group)` gives
 `{zone: ΔMPI}` for one group on the covered zones, the total on the axes not given; it reads
-the zone MPI (`expose.<case>.zone_baseline_mpi`, `zone_modified_mpi`) the same way.
+the zone MPI (`outputs.zone_baseline_mpi[<case>]`, `zone_modified_mpi`) the same way.
 `group_values(result, index, **group)` gives the values of one group, e.g. the MPI per area;
-`fragility_levels(values, thresholds)` the level of each value on `expose.<case>.fragility_thresholds`.
+`fragility_levels(values, thresholds)` the level of each value on `outputs.fragility_thresholds[<case>]`.
 
 ## Scenarios
 

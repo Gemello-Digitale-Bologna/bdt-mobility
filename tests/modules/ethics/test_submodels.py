@@ -425,7 +425,7 @@ def test_care_model_projects_every_group_on_zones():
     assert extra.labeled(vulnerability).sel(**TOTAL).values.mean() == pytest.approx(1.0)
 
     # Residents per zone: Σ share · residents, 1 per area; zone 8 has none.
-    zone_residents = model.expose.zone_residents
+    zone_residents = model.outputs.zone_residents
     np.testing.assert_allclose(
         _result(model, extra=[zone_residents]).labeled(zone_residents).sel(**TOTAL).values,
         [1.0, 0.0, 1.0],

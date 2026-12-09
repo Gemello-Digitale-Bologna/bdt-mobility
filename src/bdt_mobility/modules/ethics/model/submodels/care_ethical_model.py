@@ -86,6 +86,18 @@ class CareEthicalModel(Model):
         delta_mpi: ZoneInGroupIndex
         # 1 on the zones with at least one statistical area
         covered: Index
+        # MPI per area and group, without and with the policy
+        baseline_mpi: AreaGroupIndex
+        modified_mpi: AreaGroupIndex
+        # MPI per zone, mean over its areas weighted by the crosswalk
+        zone_baseline_mpi: ZoneInGroupIndex
+        zone_modified_mpi: ZoneInGroupIndex
+        # thresholds of the fragility levels (see :class:`MpiLevelsModel`)
+        fragility_thresholds: Index
+        # residents per area and group in ``year``
+        residents: Index
+        # residents per zone and group: Σ share · residents of the area (uniform density)
+        zone_residents: Index
 
     @expose
     class Expose:
@@ -98,18 +110,8 @@ class CareEthicalModel(Model):
         median_shift_hours: Index
         vulnerability_score: AreaGroupIndex
         vulnerability: AreaGroupIndex
-        baseline_mpi: AreaGroupIndex
         modified_normalized_indicators: Index
-        modified_mpi: AreaGroupIndex
         area_delta_mpi: AreaGroupIndex
-        fragility_thresholds: Index
-        # MPI per zone, mean over its areas weighted by the crosswalk
-        zone_baseline_mpi: ZoneInGroupIndex
-        zone_modified_mpi: ZoneInGroupIndex
-        # residents per area and group in ``year``
-        residents: Index
-        # residents per zone and group: Σ share · residents of the area (uniform density)
-        zone_residents: Index
 
     @config
     class Config:
@@ -201,20 +203,10 @@ class CareEthicalModel(Model):
         zone_modified = project(mpi.expose.modified_mpi, "zone modified MPI")
         return (
             CareEthicalModel.Outputs(
-                delta_mpi=projection.outputs.zone_values, covered=projection.outputs.covered
-            ),
-            CareEthicalModel.Expose(
-                normalized_indicators=normalized,
-                effect=effect.outputs.effect,
-                overlap_factor=effect.expose.overlap_factor,
-                flexibility=effect.expose.flexibility,
-                median_shift_hours=effect.expose.median_shift_hours,
-                vulnerability_score=vulnerability.expose.score,
-                vulnerability=vulnerability.outputs.vulnerability,
+                delta_mpi=projection.outputs.zone_values,
+                covered=projection.outputs.covered,
                 baseline_mpi=mpi.expose.baseline_mpi,
-                modified_normalized_indicators=mpi.expose.modified_normalized_indicators,
                 modified_mpi=mpi.expose.modified_mpi,
-                area_delta_mpi=mpi.outputs.delta_mpi,
                 fragility_thresholds=levels.outputs.thresholds,
                 zone_baseline_mpi=zone_baseline.outputs.zone_values,
                 zone_modified_mpi=zone_modified.outputs.zone_values,
@@ -226,5 +218,16 @@ class CareEthicalModel(Model):
                     np.tensordot(share, residents, axes=1),
                     axes=(ZONE_IN_AXIS, *POPULATION_AXES),
                 ),
+            ),
+            CareEthicalModel.Expose(
+                normalized_indicators=normalized,
+                effect=effect.outputs.effect,
+                overlap_factor=effect.expose.overlap_factor,
+                flexibility=effect.expose.flexibility,
+                median_shift_hours=effect.expose.median_shift_hours,
+                vulnerability_score=vulnerability.expose.score,
+                vulnerability=vulnerability.outputs.vulnerability,
+                modified_normalized_indicators=mpi.expose.modified_normalized_indicators,
+                area_delta_mpi=mpi.outputs.delta_mpi,
             ),
         )

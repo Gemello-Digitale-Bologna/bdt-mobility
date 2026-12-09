@@ -45,6 +45,16 @@ def test_every_case_is_built_and_exposed(model_and_subs):
     assert set(m.ethical.outputs.delta_mpi) == set(m.expose.ethical_delta_mpi) == set(CASES)
 
 
+
+def test_level_data_are_evaluated_without_extra_indexes(model_and_subs):
+    m, subs = model_and_subs
+    for case_id in CASES:
+        thresholds = subs.expected_value(m.ethical.outputs.fragility_thresholds[case_id])
+        assert np.all(np.diff(thresholds) > 0), case_id
+        baseline = subs.labeled(m.ethical.outputs.baseline_mpi[case_id]).sel(**TOTAL).values
+        modified = subs.labeled(m.ethical.outputs.modified_mpi[case_id]).sel(**TOTAL).values
+        assert baseline.shape == modified.shape, case_id
+
 def test_every_case_maps_the_delta_mpi_of_every_group(model_and_subs):
     m, subs = model_and_subs
     for case_id, delta_mpi in m.ethical.outputs.delta_mpi.items():
@@ -62,7 +72,7 @@ def test_sub_models_of_a_case_can_be_evaluated(model_and_subs):
     elderly = m.ethical.expose.elderly
     vulnerability = elderly.vulnerability
     normalized = elderly.normalized_indicators
-    baseline = elderly.baseline_mpi
+    baseline = m.ethical.outputs.baseline_mpi[ELDERLY.name]
     subs = evaluate_model(m, overrides=None, extra_indexes=[vulnerability, normalized, baseline])
     ultra80 = {ELDERLY.axis.name: ELDERLY.labels.index("ultra80")}
     assert subs.labeled(vulnerability).sel(**TOTAL).values.mean() == pytest.approx(1.0)

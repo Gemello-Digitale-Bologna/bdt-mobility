@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import fields
 from enum import IntEnum
 
 import numpy as np
@@ -22,6 +23,7 @@ from bdt_mobility.model.axis import (
     AREA_AXIS,
     POPULATION,
     POPULATION_AXES,
+    AreaGroupIndex,
     CareWindowIndex,
     EclIndex,
     ZoneInGroupIndex,
@@ -107,6 +109,14 @@ class EthicalModel(Model):
         delta_mpi: dict[str, ZoneInGroupIndex]
         # case -> 1 on the zones with at least one statistical area
         covered: dict[str, Index]
+        # case -> the same output of the case model (see :class:`CareEthicalModel`)
+        baseline_mpi: dict[str, AreaGroupIndex]
+        modified_mpi: dict[str, AreaGroupIndex]
+        zone_baseline_mpi: dict[str, ZoneInGroupIndex]
+        zone_modified_mpi: dict[str, ZoneInGroupIndex]
+        fragility_thresholds: dict[str, Index]
+        residents: dict[str, Index]
+        zone_residents: dict[str, Index]
 
     @expose
     class Expose:
@@ -184,19 +194,12 @@ class EthicalModel(Model):
             ),
             config=TicketBurdenEthicalModel.Config(**case_config(INCOME)),
         )
+        cases = {ELDERLY.name: elderly, MINORS.name: minors, INCOME.name: income}
         return (
-            EthicalModel.Outputs(
-                delta_mpi={
-                    ELDERLY.name: elderly.outputs.delta_mpi,
-                    MINORS.name: minors.outputs.delta_mpi,
-                    INCOME.name: income.outputs.delta_mpi,
-                },
-                covered={
-                    ELDERLY.name: elderly.outputs.covered,
-                    MINORS.name: minors.outputs.covered,
-                    INCOME.name: income.outputs.covered,
-                },
-            ),
+            EthicalModel.Outputs(**{
+                field: {name: getattr(model.outputs, field) for name, model in cases.items()}
+                for field in (f.name for f in fields(EthicalModel.Outputs))
+            }),
             EthicalModel.Expose(elderly=elderly.expose, minors=minors.expose, income=income.expose),
         )
 
