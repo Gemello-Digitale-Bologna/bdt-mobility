@@ -1,12 +1,26 @@
-"""Transport: KPIs, visualization settings and the CSV of the inflow/traffic/emissions series."""
+"""Transport: KPIs, visualization settings, inflow/traffic/emissions charts and their CSV."""
 
 from datetime import timedelta
+from functools import partial
 
 import pandas as pd
 import streamlit as st
 
 from bdt_mobility.simulation.session_lang import t
+from bdt_mobility.simulation.ui.widgets import download_dialog, title_with_download
 from bdt_mobility.simulation.utils import to_time
+from bdt_mobility.simulation.view import plot_emissions, plot_flow, plot_traffic
+
+# One entry per chart: title, plot, metric of the result (and of the CSV), download button.
+# The key prefixes the widget keys.
+CHARTS = {
+    "flow": dict(title="header_inflow", plot=plot_flow, metric="inflow",
+                 download="download_inflow"),
+    "traffic": dict(title="header_traffic", plot=plot_traffic, metric="traffic",
+                    download="download_traffic"),
+    "emissions": dict(title="header_emissions", plot=plot_emissions, metric="emissions",
+                      download="download_emissions"),
+}
 
 time_index = [f"{h:02d}:{m:02d}" for h in range(24) for m in range(0, 60, 5)]
 
@@ -77,3 +91,20 @@ def viz_settings(ctx):
                 case _:
                     ZONE = 0
     return ZONE, TIME
+
+
+def chart(ctx, name, results, zone, time, *, download=False):
+    """Title and one chart per scenario, side by side; with ``download`` a button beside the
+    title opens the CSV dialog of the first scenario."""
+    spec = CHARTS[name]
+    title = t(spec["title"])
+    if title_with_download(title, spec["download"] if download else None):
+        download_dialog(title, f"{spec['metric']}.csv",
+                        partial(prepare_dataframe, ctx, results[0], spec["metric"]))
+    figs = [spec["plot"](result, zone, time) for result in results]
+    if len(figs) == 1:
+        st.plotly_chart(figs[0], width='content')
+        return
+    for column, fig, side in zip(st.columns(len(figs)), figs, ("left", "right")):
+        with column:
+            st.plotly_chart(fig, width='content', key=f"{name}_{side}")

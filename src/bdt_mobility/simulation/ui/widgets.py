@@ -45,6 +45,18 @@ def st_horizontal():
         yield
 
 
+def title_with_download(title, key=None):
+    """Subheader; with ``key`` a download button beside it. Whether the button was clicked."""
+    if key is None:
+        st.subheader(title)
+        return False
+    c1, c2 = st.columns([3,1])
+    with c1:
+        st.subheader(title)
+    with c2:
+        return st.button(t("btn_download"), type="primary", key=key)
+
+
 def _download_js(file_name, df):
     return """
             <button type="button" id="picker">Download</button>
