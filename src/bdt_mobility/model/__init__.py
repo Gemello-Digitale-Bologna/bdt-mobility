@@ -1,12 +1,14 @@
 __all__ = [
     "ENSEMBLE_SIZE",
     "ETHICAL_YEAR",
+    "MOBILITY_FUNCTIONS",
     "MobilityModel",
     "behavioral_params",
     "compute_kpis",
     "config_params",
     "ethical_params",
     "evaluate_model",
+    "fold_cost_overrides",
     "policy_params",
 ]
 
@@ -21,7 +23,13 @@ _LAZY = {
         "ethical_params",
         "policy_params",
     },
-    "model": {"MobilityModel", "compute_kpis", "evaluate_model"},
+    "model": {
+        "MOBILITY_FUNCTIONS",
+        "MobilityModel",
+        "compute_kpis",
+        "evaluate_model",
+        "fold_cost_overrides",
+    },
 }
 
 

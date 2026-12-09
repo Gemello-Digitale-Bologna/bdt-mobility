@@ -10,6 +10,17 @@ scenario_header = 'Scenario: "{}"'
 scenario_header_modified = 'Scenario: modification of "{}"'
 
 # ===========================================================================
+# Model loading and errors
+# ===========================================================================
+spinner_loading_model = "Loading the model…"
+spinner_evaluating = "Computing the scenario…"
+error_invalid_parameters = "Invalid parameters: {}"
+error_service = (
+    "The simulation service is unavailable or returned an error. "
+    "Please try again shortly."
+)
+
+# ===========================================================================
 # Buttons
 # ===========================================================================
 btn_save = "Save scenario"

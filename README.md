@@ -42,9 +42,43 @@ For the moment, dynamic step outputs (seed-indexed files) are not downloaded aut
 
 ## Running the simulation
 
+The dashboard evaluates the model in its own process:
+
 ```bash
 uv run python -m bdt_mobility.simulation.dashboard
 ```
+
+### Through the REST API
+
+The model can also run as a separate service (FastAPI), with the dashboard driving it over
+HTTP. Start the API (it builds the model at startup, so it needs the extracted data):
+
+```bash
+uv run uvicorn bdt_mobility.simulation.api.main:app --host 127.0.0.1 --port 8001 \
+    --log-config uvicorn_log_config.json
+```
+
+and wait for `curl --fail http://127.0.0.1:8001/health/ready` to succeed. Then, in another terminal:
+
+```bash
+BDT_MOBILITY_API_URL=http://127.0.0.1:8001 uv run python -m bdt_mobility.simulation.dashboard
+```
+
+In this mode the dashboard process does not load the model. The endpoints are documented at
+`http://127.0.0.1:8001/docs`; see [docs/simulation/architecture.md](docs/simulation/architecture.md)
+for the layers and the API contract.
+
+| Variable | Where | Purpose |
+|---|---|---|
+| `BDT_MOBILITY_API_URL` | dashboard | Base URL of the API; unset = in-process evaluation. |
+| `BDT_MOBILITY_MODEL_KEY` | dashboard | Model key in the API registry; default `bologna`. |
+| `CORS_ALLOWED_ORIGINS` | API | Comma-separated allowed browser origins; default `*`. |
+
+The API has no authentication and does not limit concurrent evaluations: keep it on a
+private network. See the known limitations in
+[docs/simulation/architecture.md](docs/simulation/architecture.md).
+
+### Ethics module
 
 The ethics module is disabled by default in the model and dashboard; enable it with
 `"enable_ethics": True` in `config_params` (`src/bdt_mobility/model/config_vars.py`).
