@@ -1,4 +1,4 @@
-"""Italian translations (default language)."""
+"""Italian translations (default language) — dashboard and API labels."""
 
 # ===========================================================================
 # Dashboard
@@ -8,6 +8,17 @@ scenario_current = "SCENARIO ATTUALE"
 scenario_example = "Politica di esempio"
 scenario_header = 'Scenario: "{}"'
 scenario_header_modified = 'Scenario: modifica di "{}"'
+
+# ===========================================================================
+# Model loading and errors
+# ===========================================================================
+spinner_loading_model = "Caricamento del modello…"
+spinner_evaluating = "Calcolo dello scenario…"
+error_invalid_parameters = "Parametri non validi: {}"
+error_service = (
+    "Il servizio di simulazione non è disponibile o ha restituito un errore. "
+    "Riprova tra poco."
+)
 
 # ===========================================================================
 # Buttons
@@ -145,10 +156,14 @@ ethical_select_gender = "Aggregazione di Genere:"
 ethical_case_elderly = "Anziani"
 ethical_case_minors = "Famiglie con minori"
 ethical_case_income = "Reddito"
-ethical_gender_aggregate = "Aggregato"
+ethical_gender_total = "Aggregato"
 ethical_gender_female = "Femminile"
 ethical_gender_male = "Maschile"
-ethical_delta_mpi_header = "\u0394MPI {case} \u2014 {gender} ({year})"
+ethical_select_citizenship = "Cittadinanza:"
+ethical_citizenship_total = "Aggregato"
+ethical_citizenship_italiani = "Italiani"
+ethical_citizenship_stranieri = "Stranieri"
+ethical_delta_mpi_header = "\u0394MPI {case} \u2014 {slice} ({year})"
 ethical_delta_mpi_label = "\u0394MPI {case}"
 
 # ===========================================================================

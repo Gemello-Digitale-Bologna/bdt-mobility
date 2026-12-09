@@ -1,345 +1,264 @@
 # EthicalModel
 
-`EthicalModel` is a sub-model of the BDT mobility digital twin. It measures the impact of a policy on vulnerable population segments.
+How much the policy changes the fragility of some populations, area by area and for
+each subgroup of those populations.
 
----
+## Concepts
 
-## Architecture overview
+| Term | Meaning | Example |
+| --- | --- | --- |
+| **area** | Statistical area, the unit the data is measured on | area 101 |
+| **zone** | Simulation zone, the unit results are shown on | a ZOI zone |
+| **indicator** | One measured aspect of fragility in an area, **structural** or **perceived**, before normalization | share of residents over 80, median income, survey care load |
+| **normalized indicator** | An indicator on the scale of the MPI, after the normalization technique | `ultra80` = 100 at the city average |
+| **group axis** | A CDT `DomainAxis` splitting the population; an `IntEnum` gives its positions, `TOTAL` (0) is the **total** | `GENDER_AXIS`: `Gender.TOTAL`, `MALE`, `FEMALE`; `CITIZENSHIP_AXIS`: `Citizenship.TOTAL`, `ITALIANI`, `STRANIERI` |
+| **group** | One member per group axis | FEMALE/STRANIERI, FEMALE/TOTAL, TOTAL/TOTAL (everyone) |
+| **column** | The data column of one indicator for one group of its axes | `single_parents_18y_female_stranieri` |
+| **case** | A fragile population, defined by its indicators | elderly, minors, income |
+| **indicator axis** | `Case.axis`, one per case; its positions are the case's indicators, in the order of `Case.labels` | `elderly indicators`: `ultra80`, …, `care_on_their_own` |
+| **effect** | How the policy reaches a case | care time, ticket burden |
 
-`EthicalModel` is built as a `civic_digital_twins.dt_model.Model` sub-model. These three dataclasses define the model's contract with the outside world:
+The indicators of a case are one Index over (area, the case's indicators, gender, citizenship),
+the weights one Index per kind over the case's indicators, and the sums over indicators are
+`.sum(axis=case.axis)`. An indicator measured only on some group axes repeats its column on the
+others. For the minors group female/stranieri:
 
-```
-EthicalModel(Model)
-├── Inputs: symbolic parameters fed in by the parent model
-├── Outputs: symbolic results consumed by the parent model
-└── Expose: internal quantities made visible to the parent model
-```
+- `single_parents_18y` (gender × citizenship) reads its `female_stranieri` column;
+- `single_parents_14y` (gender only) reads `female`;
+- `minori1gen` (no axes) reads its only column.
 
-All values in `Inputs`, `Outputs`, and `Expose` are `Index` objects.
-> **No concrete numbers are produced inside the model.**
+Indicators are of two kinds, by modelling rule, enforced by the types:
 
-Concrete float values are computed at simulation time when the parent model calls `evaluate()` and produces a `subs` OR for plotting purposes only.
-this is done so that the  model can be wired into an ensemble simulation without code refactoring.
+| | Structural (`StructuralIndicator`) | Perceived (`PerceivedIndicator`) |
+| --- | --- | --- |
+| What | measured per area, read from an extraction partial | survey answers, one city-wide value per gender |
+| Normalization | the technique of the case model's `Config` | always as is |
+| Weights | `mpi_weight`, `vulnerability` | `mpi_weight`, `sensibility` |
+| Role | describes the area; can make it more vulnerable | moved by the policy |
 
----
+| Case | Model | Effect |
+| --- | --- | --- |
+| elderly | `CareEthicalModel(fixed_overlap=True)` | care time, with a fixed overlap: no care windows |
+| minors | `CareEthicalModel` | care time: the policy window against the care windows |
+| income | `TicketBurdenEthicalModel` | ticket burden: the ticket cost against the acceptable cost of each group's income (`TICKET_INCOME`), net of the exempt families (`TICKET_EXEMPT`) |
+
+Elderly has no citizenship indicator, so its values are the same along that axis and the
+dashboard shows only its gender selector (`Case.axes`).
+
+## MPI, vulnerability and sensibility
+
+`x` is a normalized indicator.
+
+- **MPI** (`mpi_weight`): how fragile is this group in this area? `MPI = Σ mpi_weight · x`. It is
+  computed on the normalized indicators (baseline) and on the normalized indicators changed by
+  the policy (modified). ΔMPI is the difference.
+- **Sensibility** (`sensibility`, perceived): how much does the policy move this indicator?
+  `x' = x · (1 + k · effect · sensibility · v)`. Structural indicators have sensibility 0.
+- **Vulnerability** (`vulnerability`, structural): does this area feel the policy more than the
+  others? `v = score / mean(score of the total group)`, `score = Σ vulnerability · x`, 1 for
+  the average area of the whole population; a group structurally more vulnerable is above 1.
+  The ticket burden case uses `v = 1`.
+
+Together: `ΔMPI = k · effect · v · Σ mpi_weight · sensibility · x`.
+
+## Files
+
+| File (`modules/ethics/model/`) | Holds |
+| --- | --- |
+| `utils/indicators.py` | how indicators and cases are modelled: `StructuralIndicator`, `PerceivedIndicator`, `Case` (with its weight Indexes), `BY_GENDER`, `BY_GENDER_AND_CITIZENSHIP` |
+| `cases.py` | what is declared: the partials (`FRAGILITY`, …), `TICKET_INCOME` and `TICKET_EXEMPT`, the cases `ELDERLY`, `MINORS`, `INCOME` (`CASES`) |
+| `utils/normalization.py` | the techniques `as_is`, `reference_range`, `column_min_max`, `ratio`; `Scale`, `value_range`, `reference_value` |
+| `utils/data_loader.py` | `load_indicators(case)`, `indicator_array`, `group_array`, `zone_crosswalk`, `projection_matrix` |
+| `submodels/` | [H.1] `NormalizationModel`, [H.2] `CareTimeEffectModel`, `TicketBurdenEffectModel`, [H.3] `VulnerabilityModel`, [H.4] `MpiModel`, [H.6] `MpiLevelsModel`, [H.5] `ProjectionModel` |
+| `ethical_model.py` | [H] `EthicalModel`, the three case models; `yearly_indicators_index`, `delta_mpi_map`, `group_values`, `fragility_levels` |
+| `submodels/care_ethical_model.py` | [H] `CareEthicalModel` |
+| `submodels/ticket_burden_ethical_model.py` | [H] `TicketBurdenEthicalModel` |
+
+Outside the module: `model/axis.py` has the group axes, their enums (`Gender`, `Citizenship`,
+`POPULATION`, `POPULATION_AXES`) and the typed `AreaGroupIndex`, `ZoneInGroupIndex`; `model/config_vars.py` the
+`i_e_*` parameters; `model/model.py` loads the data in `default_config`, builds the indicators in
+`default_inputs` and the `EthicalModel` in `compute`; `simulation/view.py` draws the ΔMPI map.
 
 ## Data flow
 
-The pipeline has **static knowledge inputs** (loaded once from disk) and **dynamic policy inputs** (supplied by parent model as `Index` objects at construction time).
+As in the transport model, the extraction writes the data, `default_config` reads it into
+`Config`, and the models compute on it:
 
-**1. Load static knowledge** — `CaseLoader` reads parquets, normalises geo-indicators (with minors-specific shared min/max for parent columns), then everything is converted into nested `Index` dicts: normalised indicators, MPI weights, vulnerability weights, and sensibility weights.
+```
+extraction steps 01, 03..08     indicators, one column per group, not normalized
+        │
+        ▼
+MobilityModel.default_config   Config.ethical_data[case] = load_indicators(case): every year, with `residenti`
+                               Config.ethical_crosswalk = zone_crosswalk(...)
+        │
+        ▼
+MobilityModel.default_inputs   Inputs.ethical_indicators[case] = yearly_indicators_index(case, data, ETHICAL_YEAR)
+        │
+        ▼
+MobilityModel.compute          EthicalModel   Inputs: indicators per case, weights, …
+                                              Config: data per case, year, crosswalk, zones, normalization
+        │
+        ▼
+EthicalModel.compute           CareEthicalModel (elderly, minors), TicketBurdenEthicalModel (income)
+                               Config: case, data (every year), year, crosswalk, zones, normalization
+```
 
-**2. Compute baseline** → from static indicators, two quantities are derived: `vulnerability_by_area` and the baseline MPI map.
+`load_indicators(case)` only reads: structural columns from the `source` partial of each
+indicator, joined on (area, year); perceived columns from the row of the case's survey category,
+the same for every area; residents from the population partial. It fails naming the missing
+columns. A missing structural value is the mean of its column in the year, weighted by the
+group's residents (logged); a column without values in a year fails. `default_config` checks that
+all cases cover the same areas.
 
-**3. Apply Policy** → `policy.apply()` takes baseline indicators, vulnerability scores, sensibility weights, and the caller-supplied policy parameters: returns `modified_by_area` (identical shape where each value has been modified).
+`yearly_indicators_index` takes the rows of one year: an Index over (area, the case's indicators,
+gender, citizenship). It is a root input, so a scenario can override it.
 
-**4. Compute modified world** → the modified and delta MPI maps are derived from `modified_by_area` using the same MPI aggregation in step 2.
+| Partial (`PathRegistry`) | Step | Columns |
+| --- | --- | --- |
+| `FRAGILITY_INDEX_BY_AREA` | step_03 | `ultra80`, `soli_65`, `perfragsan`, `minori1gen`, `peraffit`, `perfam_r60`, `bil` |
+| `SOCIAL_SERVICES_BY_AREA` | step_05 | `perc_elderly_soc_service`, `perc_minors_soc_service` |
+| `FAMILY_STRUCTURE_BY_AREA` | step_06 | `single_parents_14y{,_male,_female}`, `perc_family_minors_{14y,18y}` |
+| `MEDIAN_INCOME_BY_AREA` | step_07 | `median_income{_sex}{_citizenship}`, all ages |
+| `FOREIGN_FAMILIES_PERCENTAGES` | step_08 | `single_parents_18y{_sex}{_citizenship}`, rate (0-1) among the families whose minors have that citizenship |
+| `SURVEY_INDICATORS` | step_01 | one row per category (`elderly`, `minors`, `economic`): `care_*`, `struggle`, … per gender and total, 0-100 |
+| `POPULATION_BY_AREA` | step_04 | residents, weight of the reference values |
 
-**5. Outputs** → results are projected to the requested `year` and stored in `Outputs` and `Expose`.
+The lone-parent total columns (`single_parents_14y`, `single_parents_18y{,_italiani,_stranieri}`)
+are the mean of mothers and fathers, on the same scale as each of them.
 
----
+After changing a step, rerun it: locally the parquet files are rewritten; the data on the
+platform changes only when the extraction workflow runs there (`ingest_data.py`) or the files are
+uploaded, and `download_data.py` downloads those.
 
-## Public API
+## Indicator fields
 
-The package exports the model API plus projection helpers from its root `__init__.py`:
+| Field | Kind | Used for |
+| --- | --- | --- |
+| `name` | both | label on the case's indicator axis, column prefix; a column is `name` + `_member` (lowercase) for each axis not at the total |
+| `mpi_weight` | both | weight in the MPI; sums to 1 per case |
+| `axes` | both | group axes it is measured on, in `POPULATION_AXES` order (`()`, `BY_GENDER`, `BY_GENDER_AND_CITIZENSHIP`) |
+| `source` | structural (perceived: always the survey) | partial its columns are read from |
+| `vulnerability` | structural | weight in the area vulnerability `v`; 0 = not used |
+| `inverse` | structural | higher = less fragile (income): flips the sign of the normalization |
+| `sensibility` | perceived | how much the effect moves it |
+
+## Normalization
+
+A technique is a function `technique(data, indicator, year) -> Scale`: it reads `data`, the case's
+columns of every year with `residenti`, and `year`, the simulated year (`Config.year`), and says where the scale sits; `center` and `span` are one value or one per group:
+
+```
+Scale(base, center, span)      normalized = base ± 100 · (x − center) / span
+```
+
+`base` at `center`, 100 points per `span`, `-` for `inverse` indicators, `base` everywhere when
+`span` is 0. `Scale(..., reciprocal=True)` reads `1 / x` for `x`, without the `-`. [H.1] `NormalizationModel` stacks the scales on the case's indicator axis and applies
+the formula in the graph, so the indicators can be overridden and normalized again.
+
+| Technique | `Scale` | `normalized` |
+| --- | --- | --- |
+| `reference_range` (default) | `(100, ref, max − min)` | `100 ± 100 · (x − ref) / (max − min)` |
+| `column_min_max` | `(100, ref, max − min)`, `ref` and `max − min` per group | `100 ± 100 · (x − ref) / (max − min)` |
+| `ratio` | `(100, ref, ref)`; inverse `(100, 1/ref, 1/ref, reciprocal)` | `100 · x / ref`; inverse: `100 · ref / x` |
+| `ampi_range` (AMPI, not used) | as `reference_range`, `ref` in `AMPI_BASE_YEAR` (2023), `min`, `max` over `AMPI_YEARS` (2022-2023) | as `reference_range` |
+| `as_is` (perceived indicators) | `(0, 0, 100)` | `x` |
+
+- `ref`: population-weighted mean of the total column in the simulated year, so 100 is the city average
+  of the whole population; in `column_min_max`, of each group column (weighted by the area's
+  residents), so 100 is the city average of the group;
+- `min`, `max`: in `reference_range`, over every area and group of the indicator in
+  the simulated year (some fragility indicators change definition between years), one range per indicator, so all groups are on one scale; in `column_min_max`, over every
+  area of each group column, so each group spans 100 points and differences between groups are
+  not kept;
+
+The helpers are `value_range(data, indicator, years)` and `reference_value(data, column, year)`.
+A technique fails if its years have no data.
+
+Each case model builds its `NormalizationModel` with the technique in its `Config`
+(`normalization`, default `reference_range`), which `EthicalModel` sets from its own `Config`.
+`ampi_range` keeps one scale for every year, so the MPI and the levels of different years compare;
+with it, `history_years=AMPI_YEARS` takes σ of the levels over the areas of every year.
+
+## Sub-models
+
+Every model takes `case: Case` in `Config`, which gives the names and the indicator axis.
+`AreaGroupIndex` and `ZoneInGroupIndex` are typed; Indexes over a case's indicators declare
+`(AREA_AXIS, case.axis, *POPULATION_AXES)` when they are built.
+
+```
+CareEthicalModel (elderly, minors)        Inputs: i_p_* policy window, i_b_* behaviour, i_e_* care windows,
+                                                  indicators, weights, k
+  [H.1] NormalizationModel                Config.normalization: base ± 100 · (x − center) / span
+  [H.2] CareTimeEffectModel               overlap(policy window, care windows) · (1 − flexibility) · hours
+  [H.3] VulnerabilityModel                v = Σ w · x relative to the mean area of the total
+  [H.4] MpiModel                          x' = x · (1 + k · effect · sensibility · v)
+                                          Σ w · x (baseline) and Σ w · x' (modified); ΔMPI
+  [H.6] MpiLevelsModel                    thresholds of the fragility levels 0–4: center ± 0.5σ / ± 1σ,
+                                          center the MPI of the reference area, σ over the areas
+  [H.5] ProjectionModel                   ΔMPI, baseline and modified MPI per area → zones,
+                                          Σ w · area / Σ w, w = share · residents of the group
+TicketBurdenEthicalModel (income)         Inputs: i_p_cost, euro class split, indicators, weights, k
+  [H.1] NormalizationModel                as above
+  [H.2] TicketBurdenEffectModel           ticket cost against the acceptable cost of each group's income
+                                          (indicators median_income and perfam_r60, not normalized)
+  [H.4] MpiModel                          as above, with v = 1
+  [H.6] MpiLevelsModel                    as above
+  [H.5] ProjectionModel                   as above
+```
+
+The outputs of a case model are `delta_mpi`, a `ZoneInGroupIndex`, and `covered` (1 on the zones
+with at least one area); `m.ethical.outputs` has both keyed by case. The root `MobilityModel`
+exposes `ethical_delta_mpi`, the `delta_mpi` of `m.ethical`. The results of
+the sub-models of a case are in `m.ethical.expose.<case>`:
+
+| Sub-model | Case model `expose` |
+| --- | --- |
+| `NormalizationModel` | `normalized_indicators` |
+| `CareTimeEffectModel` | `effect`, `overlap_factor`, `flexibility`, `median_shift_hours` |
+| `TicketBurdenEffectModel` | `effect`, `accept_cost`, `burden_per_euro_class`, `burden` (before the exempt share) |
+| `VulnerabilityModel` (care cases) | `vulnerability`, `vulnerability_score` |
+| `MpiModel` | `area_delta_mpi`, `baseline_mpi`, `modified_normalized_indicators`, `modified_mpi` |
+
+To read one of their Indexes, evaluate it with the model:
 
 ```python
-from bdt_mobility.modules.ethics.model import (
-    EthicalModelBundle,
-    EthicalModel,
-    EthicalCaseSpec,
-    ResolvedEthicalSliceSpec,
-    GenderKey,
-    CASE_SPECS,
-    resolve_case_slice,
-    get_case_spec,
-    Policy,
-    CareTimePolicy,
-    EconomicBurdenPolicy,
-    CaseLoader,
-    ProjectionEntry,
-    ProjectionMap,
-    build_projection_map_from_zone_ids,
-    project_float_map,
-    project_index_map,
-)
+baseline = m.ethical.expose.elderly.baseline_mpi
+subs = evaluate_model(m, overrides=None, extra_indexes=[baseline])
+subs.labeled(baseline).sel(gender=Gender.FEMALE, citizenship=Citizenship.TOTAL).values
 ```
 
-### `EthicalModelBundle`
-
-Preferred entry point. Orchestrates one `EthicalModel` child for each gender by sharing the same policy inputs across them:
-
-```python
-from civic_digital_twins.dt_model import Index
-from bdt_mobility.modules.ethics.model import EthicalModelBundle
-
-bundle = EthicalModelBundle(
-    ztl_start=Index("ztl_start", 7.0),
-    ztl_end=Index("ztl_end", 20.0),
-    avail_postpone=Index("avail_postpone", 0.3),
-    avail_anticipate=Index("avail_anticipate", 0.2),
-    median_postpone=Index("median_postpone", 1.5),
-    median_anticipate=Index("median_anticipate", 1.0),
-    case_id="elderly",
-    genders=("None", "male", "female"),
-    projection=projection_map,
-    k_scale=1.0,
-)
-```
-
-Care-time params (`avail_*`, `median_*`) are optional — only needed by `CareTimePolicy` cases.
-For the `income` case pass `ticket_costs` instead.
-
-Bundle now exposes keyed maps:
-
-| Attribute | Type | Description |
-|---|---|---|
-| `models["None"]` | `EthicalModel` | Aggregate slice |
-| `models["male"]` | `EthicalModel` | Male slice |
-| `models["female"]` | `EthicalModel` | Female slice |
-| `outputs.baseline_mpi[gender]` | `dict[int, Index]` | Pre-policy MPI for one slice |
-| `outputs.modified_mpi[gender]` | `dict[int, Index]` | Post-policy MPI for one slice |
-| `outputs.delta_mpi[gender]` | `dict[int, Index]` | Signed difference for one slice |
-
-### `EthicalModel`
-
-Internal single-entry engine (still reachable for a single `(case, gender)`):
-
-```python
-from civic_digital_twins.dt_model import Index
-from bdt_mobility.modules.ethics.model import EthicalModel
-
-model = EthicalModel(
-    ztl_start=Index("ztl_start", 7.0),        # hour ZTL opens
-    ztl_end=Index("ztl_end", 20.0),           # hour ZTL closes
-    avail_postpone=Index("avail_postpone", 0.3),    # optional, for care-time cases
-    avail_anticipate=Index("avail_anticipate", 0.2),
-    median_postpone=Index("median_postpone", 1.5),
-    median_anticipate=Index("median_anticipate", 1.0),
-    case_id="elderly",
-    gender="None",
-    year=2023,
-    projection=projection_map,
-    k_scale=1.0,
-)
-```
-
-Optional constructor params: `avail_postpone`, `avail_anticipate`, `median_postpone`, `median_anticipate` (for care-time cases), `ticket_costs: dict[str, Index]` (for income case), `base_dir: Path` (override data root), `k_scale: float` (policy intensity multiplier, default 1.0).
-
-The model exposes:
-
-| Attribute | Type | Description |
-|---|---|---|
-| `outputs.baseline_mpi` | `dict[int, Index]` | Pre-policy MPI |
-| `outputs.modified_mpi` | `dict[int, Index]` | Post-policy MPI |
-| `outputs.delta_mpi` | `dict[int, Index]` | Signed difference (modified - baseline) |
-| `expose.vulnerability_by_area` | `dict[int, Index]` | Normalised vulnerability score |
-
-`output_geography` tells you how to interpret the MPI map keys:
-- `"area_statistica"` means keys are source statistical-area ids
-- `"zone"` means keys are simulation zone indices
-
-When a `projection` is supplied, the three MPI outputs are projected to zone space.
-`expose.vulnerability_by_area` stays keyed by statistical area since that is the correct underlying behaviour.
-
-Also, these available indexes can be accessed for per-indicator inspection:
-`I_baseline_mpi`, `I_modified_mpi`, `I_delta_mpi`, `I_vulnerability_by_area`
-
-`slice_id` exposes the case/gender ("slice") identity, e.g. `"elderly/None"` or `"elderly/female"`.
-
-
-### `EthicalCaseSpec` / `ResolvedEthicalSliceSpec`
-
-`EthicalCaseSpec` keeps case-only configuration: sector names, normalization settings, survey columns, inverse columns, and the `Policy` instance.
-
-`ResolvedEthicalSliceSpec` is derived from `(case_id, gender)` and contains the filenames, schemas, MPI column names, and output labels for one slice.
-
-`resolve_case_slice(case_id, gender)` is the resolver that links the two levels.
-
-Three cases are currently in `CASE_SPECS`:
-
-| `case_id` | Population segment | Policy | Care intervals |
-|---|---|---|---|
-| `"elderly"` | Elderly + caregivers | `CareTimePolicy` | none |
-| `"minors"` | Families with minors | `CareTimePolicy` | `(7–9h, 12–13h, 15–16h)` = school pickup/drop-off windows |
-| `"income"` | Families income-sensitive | `EconomicBurdenPolicy` | n/a (ticket-based) |
-
-Adding a new case-study means adding one `EthicalCaseSpec` entry to `CASE_SPECS` and supplying the matching `Policy` instance. If the new case needs special column handling during normalisation, add a branch in `CaseLoader._prepare_indicators()`.
-
----
-
-## Package structure
-
-```
-model/
-├── __init__.py
-├── bundle.py
-├── model.py
-├── cases.py
-├── policy.py
-├── projection.py
-├── core/
-│   ├── __init__.py
-│   ├── accept_zone.py
-│   ├── builders.py
-│   ├── burden.py
-│   ├── mpi.py
-│   ├── normalization.py
-│   ├── ticket_indicators.py
-│   └── vulnerability.py
-├── loading/
-│   ├── __init__.py
-│   ├── loaders.py
-│   └── schemas.py
-└── viz/
-    ├── __init__.py
-    └── plotting.py
-```
-
----
-
-## File-by-file description
-
-### `model.py`
-
-Orchestrates the pipeline inside `__init__`:
-
-1. input `Index` objects into `EthicalModel.Inputs`.
-2. calls `CaseLoader.load()` to read parquet files and produce nested `Index` dicts for indicators, weights, and MPI.
-3. computes `vulnerability_by_area`.
-4. computes the baseline MPI structure.
-5. builds `policy_params` (converts seconds to hours, normalises availability), filtering out `None` params.
-6. calls `case_spec.policy.apply()`.
-7. computes the modified MPI structure and delta maps from the modified indicators.
-8. selects the requested `year`.
-9. optionally projects MPI outputs to the requested output geography.
-10. fills `Outputs` and `Expose`.
-11. `super().__init__()`
-
-`extract_output_maps(subs)`: returns floats for `baseline_mpi`, `modified_mpi`, and `delta_mpi`.
-
-
-### `bundle.py`
-
-Orchestrator over one or more `EthicalModel` children.
-
-- constructs one child model for each gender
-- exposes keyed outputs `"None"`, `"male"`, `"female"`
-- collects all child `indexes` into a flat list for registration in the parent model
-- `extract_output_maps(subs)` packages all child outputs into a dict keyed by gender
-
-
-### `cases.py`
-
-Defines the `CASE_SPECS` options, `GenderKey` type alias, and the resolver for one slice.
-Adding a new case-study means adding one base spec here and reusing the same gender-resolution pattern.
-
-### `policy.py`
-
-File that translates the policy parameters into a modification of the indicators.
-
-**`Policy`** -- abstract Policy class:
-- `required_params()`: returns the parameters the policy needs from `EthicalModel.Inputs`.
-- `apply()`: produces `modified_by_area` (actual model results).
-- `validate()`: checks that all required params are present.
-
-**`CareTimePolicy`** -- for `elderly` and `minors`
-
-1. computes overlap of the ZTL window with each care interval and derives `overlap_factor`.
-2. combines `overlap_factor` with caregiver flexibility and median displacement hours to produce `stress_factor`.
-3. for each (area, year, indicator): `modified = baseline * (1 + k_scale * stress * sensitivity * vulnerability)`.
-
-Result is a dict of the same shape as the baseline indicators.
-
-When `care_intervals` is empty (elderly case) the overlap factor falls back to a fixed constant (`overlap_fallback`).
-
-**`EconomicBurdenPolicy`** -- for `income`
-
-1. delegates to `core/burden.py` to compute a per-area ticket effect from accept zones, ticket prices, and euro-class splits.
-2. delegates to `core/ticket_indicators.py` to apply the ticket effect to each indicator: `modified = baseline * (1 + k_scale * ticket_effect * sensitivity)`.
-3. requires `accept_zone_by_area` (computed by `CaseLoader` from income data).
-4. required params: `ticket_costs` (dict of euro-class ticket prices as `Index` objects).
-
-`_sym_min` and `_sym_max` are local helpers because `graph` provides `graph.maximum` but no `graph.minimum` (from my research, could be present tho)
-
-### `projection.py`
-
-Module to map statistical-area outputs onto simulation zones.
-
-- `build_projection_map_from_zone_ids`: builds the mapping from crosswalk + simulation zones.
-- `project_float_map`: projects numerical outputs.
-- `project_index_map`: projects symbolic `Index` outputs.
-
-
-### `loading/loaders.py`
-
-`CaseLoader` is the data loading orchestrator:
-
-1. reads the case-specific indicator parquet.
-2. loads population data.
-3. for income case: computes `accept_zone_by_area` and `exempt_share_by_area`.
-4. calls `_prepare_indicators()` to select, canonicalize, and normalize columns.
-5. loads support data (MPI weights, vulnerability weights, sensibility weights).
-6. calls `_build_index_from_schema` to convert dataframes into nested `Index` dicts.
-7. returns `EthicalCaseInputs` dataclass packaging everything.
-
-`_prepare_indicators`: inline normalization pipeline. For elderly/income: selects columns, computes reference values, normalizes. For minors: additionally remaps gender-specific parent columns (e.g. `perc_single_female_family_14y` → `perc_single_parents_14y`), then normalizes parent columns separately with shared min/max across gender variants.
-
-`_resolve_base_dir` resolves the repository root from `__file__` if no explicit path is passed (to make model self-contained).
-
-`_build_index_from_schema`: generic converter driven by schema dicts from `schemas.py`. Melts value columns, iterates rows, builds nested dicts with `Index` leaves.
-
-`_reshape_to_area_first`: pivots `{indicator -> year -> area -> Index}` into `{area -> year -> indicator -> Index}`.
-
-### `loading/schemas.py`
-
-`INDEX_SCHEMAS` dict: one entry per parquet/data source. Each schema defines `key_cols`, `value_cols` (or `value_col`), `name_prefix`, optionally `nested_key_order`, `canonical_value_cols`, and `column_roles`.
-
-Schemas exist for: MPI weights, vulnerability/sensibility weights, and all indicator variants (elderly/minors/economic x None/male/female). The minors schemas include `column_roles` mappings for gender-specific parent columns.
-
-### `core/mpi.py`
-
-`compute_mpi_index_by_area`: MPI `Index` for one (area, year) as weighted sum of indicators.
-
-### `core/builders.py`
-
-Helpers to iterate over `{area -> {year -> {indicator -> Index}}}` nested dict structure:
-
-- `compute_mpi_by_area`: calls `core/mpi.py` for each (area, year).
-- `compute_mpi_deltas`: baseline MPI minus modified MPI for each (area, year).
-- `compute_indicator_deltas`: per-indicator deltas (currently unused but available).
-
-### `core/normalization.py`
-
-Normalization pipeline applied at data load time (can be saved permanently in future revisions):
-
-- `load_population_by_area`: loads resident counts per (area, year) from .parquet.
-- `compute_reference_values`: population-weighted mean for each indicator for the reference "neutral" baseline for normalization.
-- `normalize_indicators`: `100 + 100 * (value - ref) / (max - min)` across the 2021-2023 range, survey-only columns are excluded. Inverse columns use `100 - 100 * (value - ref) / denom`.
-
-> **A second normalization can be made to center around 100.**
-Right now this second normalization is omitted, can be added any time.
-
-### `core/vulnerability.py`
-
-`compute_vulnerability_by_area`: per-area vulnerability score as weighted sum of indicators, normalised against the year's mean. Result is a dict of `Index`.
-
-### `core/accept_zone.py`
-
-`compute_accept_zone`: maps per-area income into a "ticket acceptance threshold" clamped to `[global_min, global_max]` (default 4-7). Used exclusively by the income case. Formula: `midpoint * (area_income / ref_income)`.
-
-### `core/burden.py`
-
-`compute_ticket_effect`: for each area, computes a weighted burden index across euro classes. Per class: `(ticket_price / accept_zone - 1)` clipped to `[0, 1]`, then weighted by euro-class population split. Optionally discounts by exempt share. Returns `dict[area, Index]`.
-
-### `core/ticket_indicators.py`
-
-`apply_ticket_to_indicators`: applies the ticket effect from `burden.py` to all indicators: `modified = baseline * (1 + k_scale * ticket_effect * sensitivity)`. Indicators without a sensibility weight are passed through unchanged.
-
-### `viz/plotting.py`
-
-`plot_pums_zones_choropleth`: generic choropleth renderer for any GeoDataFrame with a value column. Configurable color scale, hover data, and color range.
-
-`plot_mpi_map`: wrapper that takes simulation-zone keyed MPI values (`dict[int, float]`), attaches them to the OD zones GeoDataFrame, validates zone keys, and calls `plot_pums_zones_choropleth`.
-
-Zone geometry `od_zones` is to be `aree_gdf_inside` as in `MobilityModel.default_config` (`bdt_mobility/model/model.py`) (OD zones intersected with the ZOI boundary). `MobilityModel` builds the `EthicalModel` bundles only when `enable_ethics` is set in `config_params`.
+Results come back with the domain axes in alphabetical order. Read them by axis name with CDT's
+`result.labeled(index).sel(...)`, which takes positions: the enum members for the group axes, and
+`ELDERLY.labels.index("ultra80")` on `ELDERLY.axis.name` for an indicator. An axis of size 1 (an
+indicator not measured on it) is read at `TOTAL`.
+`delta_mpi_map(result, m.ethical.outputs.delta_mpi[case], m.ethical.outputs.covered[case], m.in_zones, **group)` gives
+`{zone: ΔMPI}` for one group on the covered zones, the total on the axes not given; it reads
+the zone MPI (`expose.<case>.zone_baseline_mpi`, `zone_modified_mpi`) the same way.
+`group_values(result, index, **group)` gives the values of one group, e.g. the MPI per area;
+`fragility_levels(values, thresholds)` the level of each value on `expose.<case>.fragility_thresholds`.
+
+## Scenarios
+
+None of these rebuild the model:
+
+| What if | Override |
+| --- | --- |
+| an area had other indicators | `{m.inputs.ethical_indicators["elderly"]: array}`, the default from `.concrete_default` with some entries changed |
+| other weights | `{m.inputs.i_e_sensibility_weights_minors: array}`, one value per indicator of the case |
+| a stronger or weaker effect | `i_e_k_scale`, `i_e_care_start` / `i_e_care_end` |
+
+## Extending and tuning
+
+| Change | Where |
+| --- | --- |
+| Add an indicator | a row in the case in `cases.py`; its columns in the step writing its `source` (perceived: `step_01`); its weights follow |
+| Add a normalization technique | a function in `utils/normalization.py` returning a `Scale` |
+| Change the normalization | `normalization=` in `EthicalModel.Config` (`MobilityModel.compute`), for every case |
+| Add a case | a `Case` in `cases.py`; its weight Indexes in `config_vars.py` and in the root and `EthicalModel` `Inputs`; its model in `EthicalModel.compute`; i18n `ethical_case_{case}` |
+| Add an effect type | an effect sub-model in `submodels/effects.py` and a case model that uses it, like `TicketBurdenEthicalModel` |
+| Add a group axis | a `DomainAxis` and its `IntEnum` (`TOTAL = 0`) in `POPULATION` in `model/axis.py`; its columns in the steps; i18n `ethical_select_{axis}`, `ethical_{axis}_{member}` (lowercase, `total` included) |
+| Change a default weight | the indicator's field in `cases.py` |
+| Tune the effect | `i_e_k_scale` (all cases), `i_e_care_start` / `i_e_care_end`; the constants on top of `submodels/effects.py` |
+| Change normalization years | `year` in `EthicalModel.Config` (`ETHICAL_YEAR` in `config_vars.py`); `AMPI_BASE_YEAR`, `AMPI_YEARS` in `utils/normalization.py` for `ampi_range` |
+
+The changes from `main` and where the old code went are in [REFACTORING.md](REFACTORING.md).

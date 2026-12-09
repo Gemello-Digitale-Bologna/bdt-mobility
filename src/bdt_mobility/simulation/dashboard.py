@@ -6,217 +6,165 @@ if __name__ == "__main__":
         sys.exit(subprocess.call(["streamlit", "run", __file__, *sys.argv[1:]]))
 
 
-import numpy as np
+# Streamlit dashboard of the mobility model.
+#
+# Runs in-process by default; with BDT_MOBILITY_API_URL set it drives the model
+# through the REST API instead (bdt_mobility.simulation.api), without importing
+# the model at all. See docs/simulation/architecture.md.
+# (A comment, not a string: Streamlit "magic" would render a bare string literal.)
+
+import logging
+import os
 from contextlib import contextmanager
 from datetime import timedelta
 from functools import partial
-from civic_digital_twins.dt_model import DistributionIndex
 import streamlit as st
 import streamlit.components.v1 as components
 
-from bdt_mobility.model import MobilityModel, compute_kpis, evaluate_model
-from bdt_mobility.model.axis import ZoneInTimeseriesIndex
+from bdt_mobility.simulation.adapter import AdapterError, InvalidParameters, MobilityAdapter
+from bdt_mobility.simulation.backend.output import ethics_group
 from bdt_mobility.simulation.utils import to_number, to_time
 from bdt_mobility.simulation.view import plot_flow, plot_traffic, plot_emissions, set_map
-from bdt_mobility.simulation.i18n import t, get_lang
-from bdt_mobility.model.config_vars import behavioral_params, policy_params, config_params, ENSEMBLE_SIZE, ETHICAL_YEAR
-
-from bdt_mobility.utils import data_reader, constants, paths
-
+from bdt_mobility.simulation.plot import plot_ethics_map
+from bdt_mobility.simulation.session_lang import t, get_lang
 
 import pandas as pd
-from scipy import stats
+
+API_URL = os.environ.get("BDT_MOBILITY_API_URL")
+MODEL_KEY = os.environ.get("BDT_MOBILITY_MODEL_KEY", "bologna")
 
 
-def get_zones():
-    # Spatial data
-    gdf_zoi = data_reader.ZOI_shape(paths.PathRegistry.ZOI_BORDER)
-
-    aree_gdf_inside_raw, aree_gdf_outside_raw = data_reader.AOI_shapes(
-        paths.PathRegistry.OD_SHAPE_ZONE,
-        aoi_type="od", df_around=gdf_zoi, return_type="both"
-    )
-
-    aree_gdf_inside_raw["id_zone"] = aree_gdf_inside_raw["id_zone"].astype(int)
-    aree_gdf_inside_raw["type_zoi"] = "inside"
-    aree_gdf_outside_raw["id_zone"] = aree_gdf_outside_raw["id_zone"].astype(int)
-    aree_gdf_outside_raw["type_zoi"] = "outside"
-    aree_gdf_inside_raw = aree_gdf_inside_raw.to_crs(constants.CRS_LATLONG)
-    aree_gdf_outside_raw = aree_gdf_outside_raw.to_crs(constants.CRS_LATLONG)
-    aree_gdf = pd.concat([aree_gdf_inside_raw, aree_gdf_outside_raw], axis=0)
-    aree_gdf = aree_gdf.reset_index(drop=True).reset_index().sort_values(by="index")
-    aree_gdf_inside = aree_gdf[aree_gdf["type_zoi"] == "inside"]
-
-    in_zones = np.array(aree_gdf.loc[aree_gdf["type_zoi"] == "inside", "index"].unique())
-
-    zones_in_to_names = {id: aree_gdf[aree_gdf["index"] == id]["name"].iloc[0] for id in in_zones}  # type: ignore[union-attr]
-    names_in_to_zones = {aree_gdf[aree_gdf["index"] == id]["name"].iloc[0]: id for id in in_zones}  # type: ignore[union-attr]
-
-    return aree_gdf_inside, zones_in_to_names, names_in_to_zones
+st.set_page_config(
+    page_title=t("dashboard_title"),
+    layout="wide",
+    initial_sidebar_state="collapsed"
+)
 
 
-def get_ui_values():
-    return {
-        p["id"].name: st.session_state[p["id"].name]
-        for p in all_params
-    }
+@st.cache_resource(show_spinner=t("spinner_loading_model"))
+def get_adapter() -> MobilityAdapter:
+    """One adapter per process: over HTTP if ``BDT_MOBILITY_API_URL`` is set, else in-process."""
+    if API_URL:
+        from bdt_mobility.simulation.http_adapter import HttpAdapter
+        return HttpAdapter(API_URL, MODEL_KEY)
+    from bdt_mobility.simulation.local_adapter import LocalAdapter
+    return LocalAdapter()
 
 
-def build_overrides(ui_values):
-    # TODO: the code works only with indices and distribution indices of type uniform!!
-    overrides = {}
-    for p in all_params:
-        name = p["id"].name
-        id = p['id']
-        value = ui_values[name]
+def guarded(fn, *args):
+    """Call the model; on failure show a message (not a traceback) and stop this run.
 
-        if "type" in p and p["type"] == "Time":
-            if isinstance(p["id"], DistributionIndex):
-                lo, hi = to_number(value[0]), to_number(value[1])
-                overrides[id] = stats.uniform(loc=lo, scale=hi - lo)
-            else:
-                overrides[id] = to_number(value)
-
-        else:
-            if isinstance(p["id"], DistributionIndex):
-                lo, hi = value
-                overrides[id] = stats.uniform(loc=lo, scale=hi - lo)
-            else:
-                overrides[id] = value
-
-    return overrides
+    The next user interaction retries.
+    """
+    try:
+        return fn(*args)
+    except InvalidParameters as e:
+        st.error(t("error_invalid_parameters").format(e))
+    except AdapterError as e:
+        logging.getLogger(__name__).warning("%s", e)
+        st.error(t("error_service"))
+    st.stop()
 
 
-if '__model__' not in st.session_state:
-    ## Initialize
-    default_config = MobilityModel.default_config(
-        config_params=config_params
-    )
-    default_inputs = MobilityModel.default_inputs(
-        config=default_config, 
-        policy_params=policy_params, 
-        behavioral_params=behavioral_params
-    )
-    st.session_state['__model__'] = MobilityModel(
-        config=default_config,
-        inputs=default_inputs,
-    )
-    ## Evaluate
-    st.session_state['__subs__'] = evaluate_model(
-        model=st.session_state['__model__'],
-        overrides=None,
-        size=ENSEMBLE_SIZE,
-        rng=89,
-    )
-    st.session_state['__saved_models__'] = {}
-    st.session_state['__selected__'] = "Simulazione"
+@st.cache_data(ttl=300, show_spinner=False)
+def get_schema(lang):
+    """Parameter schema, refreshed every 5 minutes (the API may restart with a new config)."""
+    return get_adapter().schema(lang)
 
 
-m = st.session_state['__model__']
-aree_gdf_inside, zones_to_names, names_in_to_zones = get_zones()
+adapter = get_adapter()
+schema = guarded(get_schema, get_lang())
+
+aree_gdf_inside = guarded(adapter.zones)
 in_zones = aree_gdf_inside["index"].to_numpy()
+zones_to_names = dict(zip(aree_gdf_inside["index"], aree_gdf_inside["name"]))
+names_in_to_zones = {name: z for z, name in zones_to_names.items()}
 set_map(aree_gdf_inside)
 
+
 def _build_params():
-    """Build parameter list with current language translations."""
-    return [
-        {"name": t("params_policy"),
-         "params": [
-             {'id': m.I_P_start_time, 'label': t("params_start_time"), 'value': to_time(m.I_P_start_time.concrete_default),
-              'min': to_time(0), 'max': to_time(3600 * 24 - 900), 'step': timedelta(seconds=900), 'type': 'Time'},
-             {'id': m.I_P_end_time, 'label': t("params_end_time"), 'value': to_time(m.I_P_end_time.concrete_default),
-              'min': to_time(0), 'max': to_time(3600 * 24 - 900), 'step': timedelta(seconds=900), 'type': 'Time'},
-             {'id': m.I_P_fraction_exempted, 'label': t("params_exempted"), 'value': m.I_P_fraction_exempted.concrete_default,
-              'min': 0.0, 'max': 1.0, 'step': 0.05},
-         ]},
-        {"name": t("params_ticket"),
-         "params": [
-             {'id': m.I_P_cost[e], 'label': t("params_ticket_cost").format(e), 'value': m.I_P_cost[e].concrete_default,
-              'min': 0.0, 'max': 10.0, 'step': 0.25} for e in range(7)
-         ]},
-        {"name": t("params_behavior"),
-         "params": [
-             {'id': m.I_B_p50_cost, 'label': t("params_acceptable_cost"),
-              'value': (m.I_B_p50_cost.params["loc"],
-                        m.I_B_p50_cost.params["loc"] + m.I_B_p50_cost.params["scale"]),
-              'min': 0.0, 'max': 15.0, 'step': 0.25},
-             {'id': m.I_B_p50_anticipating, 'label': t("params_propensity_forward"),
-              'value': m.I_B_p50_anticipating.concrete_default,
-              'min': 0.0, 'max': 6.0, 'step': 0.10},
-             {'id': m.I_B_p50_postponing, 'label': t("params_propensity_postpone"),
-              'value': m.I_B_p50_postponing.concrete_default,
-              'min': 0.0, 'max': 6.0, 'step': 0.10}]
-              +
-              ([] if config_params["time_shift_strategy"] == "fixed" else [
-             {'id': m.I_B_p50_anticipation, 'label': t("params_median_forward"),
-                'value': m.I_B_p50_anticipation.concrete_default,
-                'min': 0.10, 'max': 6.0, 'step': 0.10},
-             {'id': m.I_B_p50_postponement, 'label': t("params_median_postpone"),
-                'value': m.I_B_p50_postponement.concrete_default,
-                'min': 0.10, 'max': 6.0, 'step': 0.10} ]),
-        },
-        {"name": t("params_tpm"),
-         "params": [
-              {'id': m.I_P_pt_frequency_modification, 'label': t("params_pt_frequency"), 'value': m.I_P_pt_frequency_modification.concrete_default,
-              'min': -1.0, 'max': 1.0, 'step': 0.25},
-              {'id': m.I_P_pt_capillarity_modification, 'label': t("params_pt_capillarity"), 'value': m.I_P_pt_capillarity_modification.concrete_default,
-              'min': -1.0, 'max': 1.0, 'step': 0.25},
-              {'id': m.I_P_pt_cost_modification, 'label': t("params_pt_cost"), 'value': m.I_P_pt_cost_modification.concrete_default,
-              'min': -1.0, 'max': 1.0, 'step': 0.25},
-              {'id': m.I_P_pt_time_modification, 'label': t("params_pt_time"), 'value': m.I_P_pt_time_modification.concrete_default,
-              'min': -1.0, 'max': 1.0, 'step': 0.25},
-         ]},
-        {"name": t("params_tpm_behavior"),
-         "params":
-              ([] if config_params["modal_shift_option"] == "no" or config_params["modal_shift_option"] == "active" else [
-             {'id': m.I_B_pt_capillarity, 'label': t("params_behavior_capillarity"),
-              'value': m.I_B_pt_capillarity.concrete_default,
-              'min': 0.0, 'max': 10.0, 'step': 0.5},
-             {'id': m.I_B_pt_frequency, 'label': t("params_behavior_frequency"),
-              'value': m.I_B_pt_frequency.concrete_default,
-              'min': -3.0, 'max': 0.0, 'step': 0.05},
-             {'id': m.I_B_pt_cost, 'label': t("params_behavior_cost"),
-              'value': m.I_B_pt_cost.concrete_default,
-              'min': -1.0, 'max': 0.0, 'step': 0.05},
-             {'id': m.I_B_pt_time, 'label': t("params_behavior_time"),
-              'value': m.I_B_pt_time.concrete_default,
-              'min': 0.0, 'max': 0.1, 'step': 0.01} ])
-         },
-    ]
+    """Group the schema parameters (labels in the current language) into slider specs."""
+    groups = []
+    for spec in schema.parameters:
+        if spec.is_time:
+            p = {'name': spec.name, 'label': spec.label, 'time': True, 'distribution': False,
+                 'value': to_time(spec.default),
+                 'min': to_time(spec.min_value), 'max': to_time(spec.max_value),
+                 'step': timedelta(seconds=spec.step)}
+        else:
+            p = {'name': spec.name, 'label': spec.label, 'time': False,
+                 'distribution': spec.is_distribution,
+                 'value': spec.default_range if spec.is_distribution else spec.default,
+                 'min': spec.min_value, 'max': spec.max_value, 'step': spec.step}
+        if not groups or groups[-1]["name"] != spec.group:
+            groups.append({"name": spec.group, "params": []})
+        groups[-1]["params"].append(p)
+    return groups
 
 params = _build_params()
 
 all_params = [p for g in params for p in g["params"]]
 
+# Streamlit drops the state of widgets not rendered in a run (comparison view,
+# st.rerun() on a language switch): restore the last evaluated values, not the defaults.
 for p in all_params:
-    if p['id'].name not in st.session_state:
-        st.session_state[p['id'].name + "_default"] = p['value']
-        st.session_state[p['id'].name] = p['value']
+    if p['name'] not in st.session_state:
+        st.session_state[p['name']] = st.session_state.get(
+            '__evaluated_params__', {}).get(p['name'], p['value'])
+
+
+def get_params():
+    return {p['name']: st.session_state[p['name']] for p in all_params}
+
+
+def build_overrides(ui_values):
+    """Slider values -> API overrides: seconds for times, [lo, hi] for distributions."""
+    overrides = {}
+    for p in all_params:
+        value = ui_values[p['name']]
+        if p['distribution']:
+            lo, hi = value
+            if p['time']:
+                lo, hi = to_number(lo), to_number(hi)
+            overrides[p['name']] = [float(lo), float(hi)]
+        elif p['time']:
+            overrides[p['name']] = to_number(value)
+        else:
+            overrides[p['name']] = float(value)
+    return overrides
+
+
+def evaluate(ui_values):
+    # No st.spinner: inside the layout it would push the content down and shift the
+    # position of the charts after it, so that Streamlit redraws them from scratch.
+    return guarded(adapter.run, build_overrides(ui_values))
+
+
+if '__result__' not in st.session_state:
+    ## Evaluate the defaults (first run only: nothing rendered yet to shift)
+    with st.spinner(t("spinner_evaluating")):
+        st.session_state['__result__'] = evaluate(get_params())
+    st.session_state['__evaluated_params__'] = get_params()
+    st.session_state['__saved_models__'] = {}
+    st.session_state['__selected__'] = "Simulazione"
 
 ############################## DOWNLOAD ##############################
 
 time_index = [f"{h:02d}:{m:02d}" for h in range(24) for m in range(0, 60, 5)]
 
-def prepare_dataframe(subs, index_ref, zone_index_ref, index_mod, zone_index_mod,
-                      include_ref, include_mod, include_zones):
-    def zone_series(index, zone):
-        if isinstance(index, ZoneInTimeseriesIndex):
-            return np.asarray(subs.expected_value(index))[zone]
-        return np.asarray(subs[index[zone]])
-
+def prepare_dataframe(result, metric, include_ref, include_mod, include_zones):
+    series = result.series[metric]
     df = pd.DataFrame(index=pd.Index(time_index, name=t("plot_time")))
     if include_ref:
-        df["TOTALE (rif)"] = subs[index_ref].mean(axis=0)
+        df["TOTALE (rif)"] = series.base
         if include_zones:
             for z in in_zones:
-                zone_name = zones_to_names[z]
-                df[f"{zone_name} (rif)"] = zone_series(zone_index_ref, z)
+                df[f"{zones_to_names[z]} (rif)"] = series.base_zone[z]
     if include_mod:
-        df["TOTALE (mod)"] = subs[index_mod].mean(axis=0)
+        df["TOTALE (mod)"] = series.modified
         if include_zones:
             for z in in_zones:
-                zone_name = zones_to_names[z]
-                df[f"{zone_name} (mod)"] = zone_series(zone_index_mod, z)
+                df[f"{zones_to_names[z]} (mod)"] = series.modified_zone[z]
     return df
 
 @st.dialog(t("dialog_download_title"))
@@ -252,8 +200,8 @@ def download(name, file_name, df_function):
 
 ################################# SAVE AND GET MODELS
 
-def save_model(name, subs, params):
-    st.session_state['__saved_models__'][name] = ( subs, params )
+def save_model(name, result, params):
+    st.session_state['__saved_models__'][name] = ( result, params )
 
 def get_saved_model(name):
     return st.session_state['__saved_models__'][name]
@@ -261,19 +209,14 @@ def get_saved_model(name):
 def get_saved_models_list():
     return list(st.session_state['__saved_models__'].keys())
 
-def get_params():
-    return {p['id'].name: st.session_state[p['id'].name] for p in all_params}
-
-
 def get_model_name():
     if st.session_state.get("__model_name_key__"):
         return t(st.session_state["__model_name_key__"])
     return st.session_state["__model_name__"]
 
 def set_params(pvals):
-    for p in all_params:
-        p['value'] = pvals[p['id'].name]
-        st.session_state[p['id'].name] = p['value']
+    for p in all_params:  # parameters added to the schema since the save keep their default
+        st.session_state[p['name']] = pvals.get(p['name'], p['value'])
 
 @st.dialog(t("dialog_save_title"))
 def save_model_dialog():
@@ -288,8 +231,8 @@ def save_model_dialog():
             st.toast(t("dialog_save_error_exists"))
         else:
             save_model(name,
-                       st.session_state['__subs__'],
-                       get_params(),
+                       st.session_state['__result__'],
+                       st.session_state['__evaluated_params__'],
                        )
             st.session_state['__model_name__'] = name
             st.session_state.pop('__model_name_key__', None)
@@ -305,8 +248,9 @@ def get_saved_model_dialog():
                         )
     if st.button(t("btn_confirm"), key="confirm-get-saves-model"):
         if name is not None:
-            st.session_state['__subs__'], pvals = get_saved_model(name)
+            st.session_state['__result__'], pvals = get_saved_model(name)
             set_params(pvals)
+            st.session_state['__evaluated_params__'] = dict(pvals)
             st.session_state['__model_name__'] = name
             st.session_state.pop('__model_name_key__', None)
             st.session_state['__model_changed__'] = False
@@ -317,62 +261,16 @@ if "__model_name__" not in st.session_state.keys():
     st.session_state["__model_name__"] = t("scenario_example")
     st.session_state["__model_changed__"] = False
     save_model(st.session_state["__model_name__"],
-               st.session_state['__subs__'],
-               get_params())
+               st.session_state['__result__'],
+               st.session_state['__evaluated_params__'])
 
 
 ################################## KPIS
 
-def _build_kpi_viz():
-    """Build KPI visualization list with current language translations."""
-    return [
-        {
-            "category": t("kpi_flow_category"),
-            "kpis": {
-                'Base inflow [veh/day]': t("kpi_flow_base"),
-                'Modified inflow [veh/day]': t("kpi_flow_modified"),
-                'Inflow difference [veh/day]': t("kpi_flow_difference"),
-                'Time-shifted inflow [veh/day]': t("kpi_flow_shifted"),
-            },
-        },
-        {
-            "category": t("kpi_traffic_category"),
-            "kpis": {
-                'Base traffic [max veh]': t("kpi_traffic_base"),
-                'Modified traffic [max veh]': t("kpi_traffic_modified"),
-                'Traffic difference [max veh]': t("kpi_traffic_difference"),
-            }
-        },
-        {
-            "category": t("kpi_modal_category"),
-            "kpis": {
-                'Mode-shifted inflow [veh/day]': t("kpi_modal_shifted"),
-            }
-        },
-        {
-            "category": t("kpi_emissions_category"),
-            "kpis": {
-                'Base emissions [NOx gr/day]': t("kpi_emissions_base"),
-                'Emissions [NOx gr/day]': t("kpi_emissions_modified"),
-                'Emissions difference [NOx gr/day]': t("kpi_emissions_difference"),
-            }
-        },
-        {
-            "category": t("kpi_revenue_category"),
-            "kpis": {
-                'Paying inflow [veh/day]': t("kpi_revenue_paying"),
-                'Average cost [€/day]': t("kpi_revenue_avg_cost"),
-                'Collected fees [€/day]': t("kpi_revenue_collected"),
-            }
-        },
-    ]
-
-kpi_viz = _build_kpi_viz()
-
-def display_kpis(subs):
-    kpis = compute_kpis(m, subs)
-    for c in kpi_viz:
-        st.markdown(f'**{c["category"]}**')
+def display_kpis(result):
+    kpis = result.kpis
+    for c in schema.kpi_groups:
+        st.markdown(f'**{c["label"]}**')
         for p, l in c['kpis'].items():
             if p in kpis.keys():
                 st.write(f'- {l}: {kpis[p]:_}'.replace('_', '$\\,$'))
@@ -381,11 +279,6 @@ def display_kpis(subs):
 #################################################################################
 #####################          STREAMLIT APP              #######################
 #################################################################################
-st.set_page_config(
-    page_title=t("dashboard_title"),
-    layout="wide",
-    initial_sidebar_state="collapsed"
-)
 st.markdown(
     """
     <style>
@@ -531,48 +424,48 @@ if st.session_state['__selected__'] == "Comparazione":
                           [t("scenario_current")] + get_saved_models_list(),
                           label_visibility="collapsed")
         if s1 == t("scenario_current"):
-            subs1 = st.session_state['__subs__']
+            result1 = st.session_state['__result__']
         else:
-            subs1, _ = get_saved_model(s1)
+            result1, _ = get_saved_model(s1)
     with c2:
         st.subheader(t("scenario_b"))
         s2 = st.selectbox(t("scenario_b"),
                           [t("scenario_current")] + get_saved_models_list(),
                           label_visibility="collapsed")
         if s2 == t("scenario_current"):
-            subs2 = st.session_state['__subs__']
+            result2 = st.session_state['__result__']
         else:
-            subs2, _ = get_saved_model(s2)
+            result2, _ = get_saved_model(s2)
     with st.container(key="custom_kpis_expander"):
         with st.expander(t("header_indicators")):
             c1, c2 = st.columns(2)
             with c1:
-                display_kpis(subs1)
+                display_kpis(result1)
             with c2:
-                display_kpis(subs2)
+                display_kpis(result2)
     st.subheader(t("header_inflow"))
     c1, c2 = st.columns(2)
     with c1:
-        fig = plot_flow(subs1, m, ZONE, TIME)
+        fig = plot_flow(result1, ZONE, TIME)
         st.plotly_chart(fig, width='content', key="flow_left")
     with (c2):
-        fig = plot_flow(subs2, m, ZONE, TIME)
+        fig = plot_flow(result2, ZONE, TIME)
         st.plotly_chart(fig, width='content', key="flow_right")
     st.subheader(t("header_traffic"))
     c1, c2 = st.columns(2)
     with c1:
-        fig = plot_traffic(subs1, m, ZONE, TIME)
+        fig = plot_traffic(result1, ZONE, TIME)
         st.plotly_chart(fig, width='content', key="traffic_left")
     with (c2):
-        fig = plot_traffic(subs2, m, ZONE, TIME)
+        fig = plot_traffic(result2, ZONE, TIME)
         st.plotly_chart(fig, width='content', key="traffic_right")
     st.subheader(t("header_emissions"))
     c1, c2 = st.columns(2)
     with c1:
-        fig = plot_emissions(subs1, m, ZONE, TIME)
+        fig = plot_emissions(result1, ZONE, TIME)
         st.plotly_chart(fig, width='content', key="emissions_left")
     with (c2):
-        fig = plot_emissions(subs2, m, ZONE, TIME)
+        fig = plot_emissions(result2, ZONE, TIME)
         st.plotly_chart(fig, width='content', key="emissions_right")
 
 if st.session_state['__selected__'] == "Simulazione":
@@ -592,39 +485,20 @@ if st.session_state['__selected__'] == "Simulazione":
         for g in params:
             with st.expander(f'**{g["name"]}**', False):
                 for p in g["params"]:
-                    time_format = 'HH:mm' if 'type' in p.keys() and p['type'] == 'Time' else None
+                    time_format = 'HH:mm' if p['time'] else None
                     st.slider(p['label'], min_value=p['min'], max_value=p['max'], step=p['step'],
-                              format=time_format, key=p['id'].name)
+                              format=time_format, key=p['name'])
 
 
     with (c_plot):
-        changed = False
-        which_changed = []
-        for p in all_params:
-            if isinstance(p['id'], DistributionIndex):
-                (l, s) = st.session_state[p['id'].name]
-                (l2, s2) = p['value']
-                if (l2, s2) != (l, s):
-                    changed = True
-                    which_changed.append(p['id'].name)
-            else:
-                if p['value'] != st.session_state[p['id'].name]:
-                    changed = True
-                    which_changed.append(p['id'].name)
-
-        if changed:
-            ui_values = get_ui_values()
-            overrides_dict = build_overrides(ui_values=ui_values)
-            st.session_state['__subs__'] = evaluate_model(
-                model=m,
-                overrides=overrides_dict,
-                size=ENSEMBLE_SIZE,
-                rng=89,
-            )
+        current_params = get_params()
+        if current_params != st.session_state['__evaluated_params__']:
+            st.session_state['__result__'] = evaluate(current_params)
+            st.session_state['__evaluated_params__'] = current_params
             st.session_state['__model_changed__'] = True
             model_name_placeholder.header(t("scenario_header_modified").format(get_model_name()))
 
-        subs = st.session_state['__subs__']
+        result = st.session_state['__result__']
 
         c1, c2 = st.columns([3,1])
         with c1:
@@ -633,11 +507,9 @@ if st.session_state['__selected__'] == "Simulazione":
             download_button = st.button(t("btn_download"), type="primary", key="download_inflow")
             if download_button:
                 download(t("header_inflow"), "inflow.csv",
-                         partial(prepare_dataframe,
-                                 subs, m.TS_inflow, m.TS_inflow_zone,
-                                 m.I_modified_inflow, m.I_modified_inflow_zone))
+                         partial(prepare_dataframe, result, "inflow"))
 
-        fig = plot_flow(subs, m, ZONE, TIME)
+        fig = plot_flow(result, ZONE, TIME)
         st.plotly_chart(fig, width='content')
 
         c1, c2 = st.columns([3,1])
@@ -647,10 +519,8 @@ if st.session_state['__selected__'] == "Simulazione":
             download_button = st.button(t("btn_download"), type="primary", key="download_traffic")
             if download_button:
                 download(t("header_traffic"), "traffic.csv",
-                         partial(prepare_dataframe,
-                                 subs, m.I_traffic, m.TS_traffic_zone,
-                                 m.I_modified_traffic, m.I_modified_traffic_zone))
-        fig = plot_traffic(subs, m, ZONE, TIME)
+                         partial(prepare_dataframe, result, "traffic"))
+        fig = plot_traffic(result, ZONE, TIME)
         st.plotly_chart(fig, width='content')
 
         c1, c2 = st.columns([3,1])
@@ -660,50 +530,58 @@ if st.session_state['__selected__'] == "Simulazione":
             download_button = st.button(t("btn_download"), type="primary", key="download_emissions")
             if download_button:
                 download(t("header_emissions"), "emissions.csv",
-                         partial(prepare_dataframe,
-                                 subs, m.I_emissions, m.I_emissions_zone,
-                                 m.I_modified_emissions, m.I_modified_emissions_zone))
-        fig = plot_emissions(subs, m, ZONE, TIME)
+                         partial(prepare_dataframe, result, "emissions"))
+        fig = plot_emissions(result, ZONE, TIME)
         st.plotly_chart(fig, width='content')
 
 #################### ETHICAL VISUALISATION #############################
 
-        if config_params["enable_ethics"]:
-            from bdt_mobility.modules.ethics.model.viz import plot_mpi_map
-
+        if schema.ethics_enabled and result.ethics is not None:
             # selection to navigate the cases
-            ETHICAL_CASE_LABELS = {"elderly": t("ethical_case_elderly"), "minors": t("ethical_case_minors"), "income": t("ethical_case_income")}
-            ETHICAL_GENDER_LABELS = {"None": t("ethical_gender_aggregate"), "female": t("ethical_gender_female"), "male": t("ethical_gender_male")}
-            ec1, ec2 = st.columns(2)
-            with ec1:
+            ETHICAL_CASE_LABELS = {case: t(f"ethical_case_{case}") for case in schema.ethical_cases}
+            # One selector per axis; "total" is the whole population.
+            ETHICAL_AXIS_LABELS = {
+                axis: {g: t(f"ethical_{axis}_{g}") for g in groups}
+                for axis, groups in schema.ethical_axes.items()
+            }
+            ethical_columns = st.columns(1 + len(ETHICAL_AXIS_LABELS))
+            with ethical_columns[0]:
                 ethical_case = st.selectbox(
                     t("ethical_select_case"),
                     list(ETHICAL_CASE_LABELS.keys()),
                     format_func=lambda k: ETHICAL_CASE_LABELS[k],
                 )
-            with ec2:
-                ethical_gender = st.selectbox(
-                    t("ethical_select_gender"),
-                    list(ETHICAL_GENDER_LABELS.keys()),
-                    format_func=lambda k: ETHICAL_GENDER_LABELS[k],
-                )
+            ethical_selection = {}
+            for column, (axis, labels) in zip(ethical_columns[1:], ETHICAL_AXIS_LABELS.items()):
+                with column:
+                    ethical_selection[axis] = st.selectbox(
+                        t(f"ethical_select_{axis}"),
+                        list(labels.keys()),
+                        format_func=lambda k, labels=labels: labels[k],
+                    )
 
-            bundle = m.ethical[ethical_case]
-            delta_values = bundle.extract_output_maps(subs)["delta_mpi"][ethical_gender]
-            slice_spec = bundle.models[ethical_gender].slice_spec
+            # Axes the case does not carry show the total.
+            ethical_groups = {
+                axis: group if axis in schema.ethical_cases[ethical_case] else "total"
+                for axis, group in ethical_selection.items()
+            }
+            delta_map = result.ethics[ethical_case][ethics_group(*ethical_groups.values())]
 
             # plot the delta map
-            st.subheader(t("ethical_delta_mpi_header").format(case=ETHICAL_CASE_LABELS[ethical_case], gender=ETHICAL_GENDER_LABELS[ethical_gender], year=ETHICAL_YEAR))
-            fig = plot_mpi_map(
-                delta_values,
+            st.subheader(t("ethical_delta_mpi_header").format(
+                case=ETHICAL_CASE_LABELS[ethical_case],
+                slice=" / ".join(ETHICAL_AXIS_LABELS[a][g] for a, g in ethical_groups.items()),
+                year=schema.ethical_year,
+            ))
+            fig = plot_ethics_map(
+                delta_map.values,
                 label=t("ethical_delta_mpi_label").format(case=ETHICAL_CASE_LABELS[ethical_case]),
-                column=slice_spec.delta_mpi_name,
-                od_zones=aree_gdf_inside,
-                year=ETHICAL_YEAR,
+                column=delta_map.column,
+                year=schema.ethical_year,
             )
             st.plotly_chart(fig, width='content')
 
 
     with c_kpis:
         st.subheader(t("header_indicators"))
-        display_kpis(subs)
+        display_kpis(result)

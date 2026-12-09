@@ -10,6 +10,17 @@ scenario_header = 'Scenario: "{}"'
 scenario_header_modified = 'Scenario: modification of "{}"'
 
 # ===========================================================================
+# Model loading and errors
+# ===========================================================================
+spinner_loading_model = "Loading the model…"
+spinner_evaluating = "Computing the scenario…"
+error_invalid_parameters = "Invalid parameters: {}"
+error_service = (
+    "The simulation service is unavailable or returned an error. "
+    "Please try again shortly."
+)
+
+# ===========================================================================
 # Buttons
 # ===========================================================================
 btn_save = "Save scenario"
@@ -141,10 +152,14 @@ ethical_select_gender = "Gender Aggregation:"
 ethical_case_elderly = "Elderly"
 ethical_case_minors = "Families with minors"
 ethical_case_income = "Income"
-ethical_gender_aggregate = "Aggregated"
+ethical_gender_total = "Aggregated"
 ethical_gender_female = "Female"
 ethical_gender_male = "Male"
-ethical_delta_mpi_header = "\u0394MPI {case} \u2014 {gender} ({year})"
+ethical_select_citizenship = "Citizenship:"
+ethical_citizenship_total = "Aggregated"
+ethical_citizenship_italiani = "Italians"
+ethical_citizenship_stranieri = "Foreigners"
+ethical_delta_mpi_header = "\u0394MPI {case} \u2014 {slice} ({year})"
 ethical_delta_mpi_label = "\u0394MPI {case}"
 
 # ===========================================================================

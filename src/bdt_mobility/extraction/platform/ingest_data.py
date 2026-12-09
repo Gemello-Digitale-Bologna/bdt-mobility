@@ -3,7 +3,7 @@
 Registers per-step DigitalHub functions and runs the data-ingestion Hera workflow.
 Run from the platform/ directory (reads local req.txt).
 
-Fingerprint: b09d3987cc0abe1b
+Fingerprint: a8ab13580184b3ab
 """
 import os
 from pathlib import Path
@@ -15,8 +15,8 @@ from bdt_mobility.utils.config import DATA_TAG
 
 # Resume after a crash: BDT_START_STEP=N skips steps 1..N-1 (step 0 restores their labelled outputs from the platform).
 START_STEP = int(os.environ.get("BDT_START_STEP", "0"))
-if not 0 <= START_STEP < 35:
-    raise ValueError(f"BDT_START_STEP must be in [0, 34], got {START_STEP}")
+if not 0 <= START_STEP < 34:
+    raise ValueError(f"BDT_START_STEP must be in [0, 33], got {START_STEP}")
 
 project = dh.get_project(PROJECT_NAME)
 
@@ -79,7 +79,6 @@ tuple_step_handler = (
     ("data-ingestion-step-31", f"{base_path}:step_31"),
     ("data-ingestion-step-32", f"{base_path}:step_32"),
     ("data-ingestion-step-33", f"{base_path}:step_33"),
-    ("data-ingestion-step-34", f"{base_path}:step_34"),
 )
 
 for name, handler in tuple_step_handler:
