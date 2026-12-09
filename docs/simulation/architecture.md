@@ -197,6 +197,7 @@ the model build with a startup probe (or a generous initial delay) on `/health/l
 | `dashboard.py` | Streamlit app; picks the adapter from `BDT_MOBILITY_API_URL` |
 | `view.py`, `plot.py` | Figures from `MetricSeries` arrays and the zone shapes |
 | `ui/ethics_thresholds.py` | Ethics indicators from `EthicsData` (numpy only): the levels per area and zone as the model sends them, the indicators of a case, the mean delta MPI of a group. The model computes the levels; what to show is decided here |
+| `ui/emissions_indicators.py` | Emissions indicators from the traffic and emissions series (numpy only): the peak and its time, and the change of the day split into fewer vehicles and a cleaner fleet (emissions / traffic is the mean factor of the fleet). A trial, to validate with the transport group |
 | `ui/charts.py` | The charts of the focus pages by id (`CHARTS`): a title and a drawing for one scenario, both from the parameters of the view, so that the comparison can draw them again; `chart_section` draws one in a focus page. To add a chart: the figure in `plot.py`, its title and drawing in `ui/components/<dimension>.py`, an entry in `CHARTS`, a `chart_section` in `ui/pages/focus.py` |
 | `session_lang.py` | Current language in the Streamlit session; `t()` over `simulation.i18n` |
 
@@ -218,5 +219,5 @@ the backend and drawn by `plot.plot_ethics_map` from plain per-zone values.
 
 | Marker | Files | Data |
 |---|---|---|
-| `unit` | `tests/simulation/api/`, `backend/`, `test_adapters.py`, `test_views.py`, `test_ethics_thresholds.py`, `test_dashboard_http.py` | none — `tests/fakes.py` provides a fake backend built on real `Index` objects |
+| `unit` | `tests/simulation/api/`, `backend/`, `test_adapters.py`, `test_views.py`, `test_ethics_thresholds.py`, `test_emissions_indicators.py`, `test_dashboard_http.py` | none — `tests/fakes.py` provides a fake backend built on real `Index` objects |
 | `simulation` | `tests/simulation/test_backend.py` | real data: backend and API against the model |

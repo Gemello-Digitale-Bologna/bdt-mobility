@@ -5,6 +5,7 @@ import streamlit as st
 
 from bdt_mobility.simulation.session_lang import t
 from bdt_mobility.simulation.ui import scenarios
+from bdt_mobility.simulation.ui.emissions_indicators import emission_effects, peak, step_time
 from bdt_mobility.simulation.ui.ethics_thresholds import case_indicators
 from bdt_mobility.simulation.ui.widgets import fmt
 
@@ -53,19 +54,39 @@ def transport_row(result, page):
 
 
 def emissions_row(result, page):
+    """Emissions of the day, their peak, and the part of the change due to the fleet (a trial,
+    see :mod:`~bdt_mobility.simulation.ui.emissions_indicators`)."""
     k, series = result.kpis, result.series["emissions"]
-    day, peak, zones = _row(t("overview_emissions"), t("overview_change_caption"), page)
+    day, highest, fleet = _row(t("overview_emissions"), t("overview_change_caption"), page)
+    zone_change = series.modified_zone.sum(axis=1) - series.base_zone.sum(axis=1)
     day.metric(
         t("overview_nox_day"),
         _change(k["Base emissions [NOx gr/day]"], k["Emissions [NOx gr/day]"]),
         f"{fmt(k['Emissions difference [NOx gr/day]'] / 1000, 1, sign=True)} "
         f"{t('overview_unit_kg_day')}",
-        delta_color="inverse", border=True)
-    peak.metric(t("overview_nox_peak"), _change(series.base.max(), series.modified.max()),
-                help=t("overview_nox_peak_help"), border=True)
-    change = series.modified_zone.sum(axis=1) - series.base_zone.sum(axis=1)
-    zones.metric(t("overview_zones_down"), f"{int((change < 0).sum())}/{len(change)}",
-                 help=t("overview_zones_down_help"), border=True)
+        delta_color="inverse", border=True,
+        help=t("overview_nox_day_help").format(down=int((zone_change < 0).sum()),
+                                               zones=len(zone_change)))
+    p = peak(series)
+    highest.metric(
+        t("overview_nox_peak"), _change(p["before"], p["after"]),
+        t("overview_nox_peak_at").format(after=step_time(p["after_step"]),
+                                         before=step_time(p["before_step"])),
+        delta_color="off", delta_arrow="off", border=True, help=t("overview_nox_peak_help"))
+    e = emission_effects(result.series["traffic"], series)
+    window = (t("overview_fleet_window").format(start=step_time(e["steps"][0]),
+                                                end=step_time(e["steps"][1]))
+              if e["steps"] else "")
+    fleet.metric(
+        t("overview_fleet"),
+        f"{fmt(e['fleet'] / 1000, 1, sign=True)} {t('overview_unit_kg_day')}",
+        t("overview_fleet_share").format(share=fmt(_percent(e["fleet"], e["total"]))),
+        delta_color="off", delta_arrow="off", border=True,
+        help=t("overview_fleet_help").format(
+            traffic=fmt(e["traffic"] / 1000, 1, sign=True),
+            fleet=fmt(e["fleet"] / 1000, 1, sign=True),
+            factor=fmt(_percent(e["factor"][1] - e["factor"][0], e["factor"][0]), 1, sign=True),
+            window=window))
 
 
 def ethics_row(ctx, result, page):
