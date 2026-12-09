@@ -3,7 +3,6 @@
 from contextlib import contextmanager
 
 import streamlit as st
-import streamlit.components.v1 as components
 
 from bdt_mobility.simulation.session_lang import t
 
@@ -125,7 +124,7 @@ def _download_body(name, file_name, make_df, options):
     st.write(t("dialog_download_progress").format(name))
     flags = [st.checkbox(label, value=default) for label, default in options]
     df = make_df(*flags)
-    components.html(_download_js(file_name, df), height=44)
+    st.iframe(_download_js(file_name, df), height=44)
 
 
 def download_dialog(name, file_name, make_df, options=()):
