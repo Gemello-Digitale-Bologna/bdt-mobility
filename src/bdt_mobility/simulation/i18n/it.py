@@ -29,10 +29,18 @@ btn_download = "Scarica dati"
 btn_confirm = "Conferma"
 btn_pin = "Fissa"
 btn_unpin = "Togli"
-btn_pin_help = "Fissa il grafico, con i filtri di questa vista, nel Confronto: lo stesso grafico con altri filtri si fissa a parte."
-comparison_pinned = "Grafici fissati: {n}, ciascuno con i filtri della vista da cui \u00e8 stato fissato."
+btn_pin_help = (
+    "Fissa il grafico, con i filtri di questa vista, nel Confronto: lo stesso grafico con altri "
+    "filtri si fissa a parte."
+)
+comparison_pinned = (
+    "Grafici fissati: {n}, ciascuno con i filtri della vista da cui \u00e8 stato fissato."
+)
 comparison_unpin_all = "Togli tutti"
-comparison_no_pins = "Nessun grafico fissato: usa **Fissa** accanto ai grafici delle pagine di dettaglio per confrontarli qui, con i loro filtri. Intanto, i grafici dei trasporti."
+comparison_no_pins = (
+    "Nessun grafico fissato: usa **Fissa** accanto ai grafici delle pagine di dettaglio per "
+    "confrontarli qui, con i loro filtri. Intanto, i grafici dei trasporti."
+)
 
 nav_overview = "Panoramica"
 nav_edit = "Modifica scenari"
@@ -52,21 +60,34 @@ overview_unit_vehicles_day = "al giorno"
 overview_unit_vehicles = "veicoli"
 overview_emissions = "Emissioni"
 overview_nox_day = "NO\u2093 al giorno"
-overview_nox_day_help = "Emissioni di NO\u2093 dei veicoli in circolazione, sull'intera giornata. Zone con emissioni in calo: {down} su {zones}."
+overview_nox_day_help = (
+    "Emissioni di NO\u2093 dei veicoli in circolazione, sull'intera giornata. Zone con emissioni "
+    "in calo: {down} su {zones}."
+)
 overview_nox_peak_at = "alle {after} (prima {before})"
 overview_fleet = "Effetto del parco veicoli"
 overview_fleet_share = "{share}% della variazione"
-overview_fleet_help = "Prova da validare. Le emissioni sono traffico \u00d7 fattore medio del parco in circolazione: la variazione si divide in meno veicoli ({traffic} kg) e parco pi\u00f9 pulito per classi Euro ({fleet} kg). Fattore medio {factor}%{window}."
+overview_fleet_help = (
+    "Prova da validare. Le emissioni sono traffico \u00d7 fattore medio del parco in "
+    "circolazione: la variazione si divide in meno veicoli ({traffic} kg) e parco pi\u00f9 pulito "
+    "per classi Euro ({fleet} kg). Fattore medio {factor}%{window}."
+)
 overview_fleet_window = " tra le {start} e le {end}"
-overview_nox_peak_help = "Massimo delle emissioni in 5 minuti nella giornata e la sua ora, con e senza la policy."
+overview_nox_peak_help = (
+    "Massimo delle emissioni in 5 minuti nella giornata e la sua ora, con e senza la policy."
+)
 overview_nox_peak = "Picco di NO\u2093"
 overview_unit_kg_day = "kg al giorno"
 overview_ethics = "Fragilità"
 overview_high = "{net} in livello alto ({before} \u2192 {after})"
-overview_case_help = "{residents} residenti nelle aree che salgono di livello. Livello alto: alto o molto alto."
+overview_case_help = (
+    "{residents} residenti nelle aree che salgono di livello. Livello alto: alto o molto alto."
+)
 sidebar_scenario = "Scenario attivo"
 sidebar_unsaved = "Nuovo scenario **non salvato**."
-sidebar_unsimulated = "Parametri **non ancora simulati**: premi **Simula** per applicarli a tutte le pagine."
+sidebar_unsimulated = (
+    "Parametri **non ancora simulati**: premi **Simula** per applicarli a tutte le pagine."
+)
 sidebar_go_edit = "Vai a Modifica scenari"
 
 # ===========================================================================
@@ -223,8 +244,15 @@ ethical_fragility_level_2 = "Media"
 ethical_fragility_level_3 = "Alta"
 ethical_fragility_level_4 = "Molto alta"
 ethics_where = "Livello di fragilit\u00e0 per area statistica"
-ethics_where_help = "Le aree che salgono di livello hanno il colore del livello raggiunto. Clicca un'area per evidenziarla nella tabella e vederne i gruppi; doppio clic sulla mappa per togliere la selezione."
-ethics_counts = "**{raised}** aree salgono di livello ({residents} residenti) \u00b7 aree in livello alto o molto alto: {before} \u2192 {after}"
+ethics_where_help = (
+    "Le aree che salgono di livello hanno il colore del livello raggiunto. Clicca un'area per "
+    "evidenziarla nella tabella e vederne i gruppi; doppio clic sulla mappa per togliere la "
+    "selezione."
+)
+ethics_counts = (
+    "**{raised}** aree salgono di livello ({residents} residenti) \u00b7 aree in livello alto o "
+    "molto alto: {before} \u2192 {after}"
+)
 ethics_raised_only = "Solo le aree che salgono di livello"
 ethics_unchanged = "Nessun passaggio"
 ethics_level_reached = "Livello raggiunto"
@@ -241,10 +269,18 @@ ethics_selected = "**{area}**: {transition}, \u0394MPI {delta}, {residents} resi
 ethics_no_raised = "Nessuna area sale di livello per questo gruppo."
 ethics_zones_count = "Numero di zone"
 ethics_groups = "Gruppi della popolazione"
-ethics_groups_help = "Media sulle aree statistiche pesata sui residenti di ciascun gruppo, oppure l'area cliccata sulla mappa; tra parentesi i residenti del gruppo."
-ethics_groups_city = "Media della citt\u00e0. Clicca un'area sulla mappa per vedere i gruppi in quell'area."
+ethics_groups_help = (
+    "Media sulle aree statistiche pesata sui residenti di ciascun gruppo, oppure l'area cliccata "
+    "sulla mappa; tra parentesi i residenti del gruppo."
+)
+ethics_groups_city = (
+    "Media della citt\u00e0. Clicca un'area sulla mappa per vedere i gruppi in quell'area."
+)
 ethics_groups_area = "Doppio clic sulla mappa per tornare alla media della citt\u00e0."
-ethics_groups_caption = "Le regole di scelta del viaggio sono le stesse per tutti i gruppi: le differenze vengono dagli indicatori di ciascun gruppo, non da comportamenti diversi."
+ethics_groups_caption = (
+    "Le regole di scelta del viaggio sono le stesse per tutti i gruppi: le differenze vengono "
+    "dagli indicatori di ciascun gruppo, non da comportamenti diversi."
+)
 ethics_group_all = "Tutta la popolazione"
 
 # ===========================================================================

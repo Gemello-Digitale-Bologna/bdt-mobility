@@ -16,6 +16,7 @@ from bdt_mobility.simulation.adapter import (
 )
 from bdt_mobility.simulation.session_lang import get_lang, t
 
+
 @st.cache_resource(show_spinner=t("spinner_loading_model"))
 def get_adapter() -> MobilityAdapter:
     """One adapter per process: over HTTP if ``BDT_MOBILITY_API_URL`` is set, else in-process.

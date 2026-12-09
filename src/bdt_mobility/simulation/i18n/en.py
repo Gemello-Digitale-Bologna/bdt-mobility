@@ -29,10 +29,16 @@ btn_download = "Download data"
 btn_confirm = "Confirm"
 btn_pin = "Pin"
 btn_unpin = "Unpin"
-btn_pin_help = "Pin the chart, with the filters of this view, to the Comparison: the same chart with other filters is pinned apart."
+btn_pin_help = (
+    "Pin the chart, with the filters of this view, to the Comparison: the same chart with other "
+    "filters is pinned apart."
+)
 comparison_pinned = "Pinned charts: {n}, each with the filters of the view it was pinned from."
 comparison_unpin_all = "Unpin all"
-comparison_no_pins = "No pinned charts: use **Pin** beside the charts of the focus pages to compare them here, with their filters. Meanwhile, the transport charts."
+comparison_no_pins = (
+    "No pinned charts: use **Pin** beside the charts of the focus pages to compare them here, "
+    "with their filters. Meanwhile, the transport charts."
+)
 
 nav_overview = "Overview"
 nav_edit = "Edit scenarios"
@@ -52,21 +58,34 @@ overview_unit_vehicles_day = "per day"
 overview_unit_vehicles = "vehicles"
 overview_emissions = "Emissions"
 overview_nox_day = "NO\u2093 per day"
-overview_nox_day_help = "NO\u2093 emissions of the circulating vehicles, over the whole day. Zones with lower emissions: {down} of {zones}."
+overview_nox_day_help = (
+    "NO\u2093 emissions of the circulating vehicles, over the whole day. Zones with lower "
+    "emissions: {down} of {zones}."
+)
 overview_nox_peak_at = "at {after} (before {before})"
 overview_fleet = "Fleet effect"
 overview_fleet_share = "{share}% of the change"
-overview_fleet_help = "Trial, to validate. Emissions are traffic \u00d7 the mean factor of the circulating fleet: the change splits into fewer vehicles ({traffic} kg) and a cleaner fleet by euro class ({fleet} kg). Mean factor {factor}%{window}."
+overview_fleet_help = (
+    "Trial, to validate. Emissions are traffic \u00d7 the mean factor of the circulating fleet: "
+    "the change splits into fewer vehicles ({traffic} kg) and a cleaner fleet by euro class "
+    "({fleet} kg). Mean factor {factor}%{window}."
+)
 overview_fleet_window = " from {start} to {end}"
-overview_nox_peak_help = "Highest 5-minute emissions of the day and their time, with and without the policy."
+overview_nox_peak_help = (
+    "Highest 5-minute emissions of the day and their time, with and without the policy."
+)
 overview_nox_peak = "NO\u2093 peak"
 overview_unit_kg_day = "kg per day"
 overview_ethics = "Fragility"
 overview_high = "{net} at a high level ({before} \u2192 {after})"
-overview_case_help = "{residents} residents in the areas raised a level. High level: high or very high."
+overview_case_help = (
+    "{residents} residents in the areas raised a level. High level: high or very high."
+)
 sidebar_scenario = "Active scenario"
 sidebar_unsaved = "New scenario **not saved**."
-sidebar_unsimulated = "Parameters **not simulated yet**: press **Simulate** to apply them to every page."
+sidebar_unsimulated = (
+    "Parameters **not simulated yet**: press **Simulate** to apply them to every page."
+)
 sidebar_go_edit = "Go to Edit scenarios"
 
 # ===========================================================================
@@ -219,8 +238,14 @@ ethical_fragility_level_2 = "Medium"
 ethical_fragility_level_3 = "High"
 ethical_fragility_level_4 = "Very high"
 ethics_where = "Fragility level by statistical area"
-ethics_where_help = "The areas raised a level have the color of the level reached. Click an area to mark it in the table and see its groups; double click on the map to clear the selection."
-ethics_counts = "**{raised}** areas raised a level ({residents} residents) \u00b7 areas in the high or very high level: {before} \u2192 {after}"
+ethics_where_help = (
+    "The areas raised a level have the color of the level reached. Click an area to mark it in "
+    "the table and see its groups; double click on the map to clear the selection."
+)
+ethics_counts = (
+    "**{raised}** areas raised a level ({residents} residents) \u00b7 areas in the high or very "
+    "high level: {before} \u2192 {after}"
+)
 ethics_raised_only = "Only the areas raised a level"
 ethics_unchanged = "No change"
 ethics_level_reached = "Level reached"
@@ -237,10 +262,16 @@ ethics_selected = "**{area}**: {transition}, \u0394MPI {delta}, {residents} resi
 ethics_no_raised = "No area is raised a level for this group."
 ethics_zones_count = "Number of zones"
 ethics_groups = "Population groups"
-ethics_groups_help = "Mean over the statistical areas weighted by the residents of each group, or the area clicked on the map; in brackets the residents of the group."
+ethics_groups_help = (
+    "Mean over the statistical areas weighted by the residents of each group, or the area clicked "
+    "on the map; in brackets the residents of the group."
+)
 ethics_groups_city = "City mean. Click an area on the map to see the groups in that area."
 ethics_groups_area = "Double click on the map for the city mean again."
-ethics_groups_caption = "The travel choice rules are the same for every group: the differences come from each group's indicators, not from different behaviors."
+ethics_groups_caption = (
+    "The travel choice rules are the same for every group: the differences come from each group's "
+    "indicators, not from different behaviors."
+)
 ethics_group_all = "Whole population"
 
 # ===========================================================================
