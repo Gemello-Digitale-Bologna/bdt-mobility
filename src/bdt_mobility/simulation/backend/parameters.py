@@ -18,6 +18,7 @@ from typing import Any
 
 from civic_digital_twins.dt_model import DistributionIndex, Index, ParameterMeta
 
+from bdt_mobility.modules.ethics.model import CASES, PerceivedIndicator
 from bdt_mobility.simulation.backend.errors import InvalidParameters
 from bdt_mobility.simulation.i18n import translate
 
@@ -26,6 +27,7 @@ __all__ = [
     "build_parameter_schema",
     "parameter_indexes",
     "validate_overrides",
+    "vector_slots",
 ]
 
 DAY_SECONDS = 24 * 3600
@@ -103,6 +105,32 @@ def parameter_indexes(model, config_params: Mapping[str, Any]) -> dict[str, Inde
     return {spec.name: index for spec, index in _parameters(model, config_params)}
 
 
+def vector_slots(model, config_params: Mapping[str, Any]) -> dict[str, tuple[Index, int]]:
+    """``{parameter name: (vector index, position)}`` of the parameters that set one
+    element of a vector input: the ticket cost per euro class and, with ethics, the
+    sensibility of each perceived indicator of a case.
+    """
+    slots = {cost.name: (model._I_P_cost_vector, e) for e, cost in enumerate(model.I_P_cost)}
+    if config_params.get("enable_ethics"):
+        slots |= {_sensibility_name(case, i): (_sensibility_weights(model, case),
+                                               case.labels.index(i.name))
+                  for case, i in _perceived()}
+    return slots
+
+
+def _perceived():
+    return [(case, i) for case in CASES.values() for i in case.indicators
+            if isinstance(i, PerceivedIndicator)]
+
+
+def _sensibility_name(case, indicator) -> str:
+    return f"sensibility {case.name} {indicator.name}"
+
+
+def _sensibility_weights(model, case) -> Index:
+    return getattr(model.inputs, f"i_e_sensibility_weights_{case.name}")
+
+
 def _parameters(model, config_params: Mapping[str, Any],
                 lang: str = "it") -> list[tuple[MobilityParameterMeta, Index]]:
     """The schema entries with their model index — single source of both."""
@@ -167,6 +195,20 @@ def _parameters(model, config_params: Mapping[str, Any],
                     min_value=-1.0, max_value=0.0, step=0.05),
             _scalar(m.I_B_pt_time, group=g, label=tr("params_behavior_time"),
                     min_value=0.0, max_value=0.1, step=0.01),
+        ]
+
+    if config_params.get("enable_ethics"):
+        g = tr("params_ethics")
+        entries.append(_scalar(m.inputs.i_e_k_scale, group=g, label=tr("params_k_scale"),
+                               min_value=0.0, max_value=3.0, step=0.1))
+        # one scalar view per element of the sensibility weights, like the ticket costs
+        entries += [
+            _scalar(Index(_sensibility_name(case, i), i.sensibility), group=g,
+                    label=tr("params_sensibility").format(
+                        case=tr(f"ethical_case_{case.name}"),
+                        indicator=tr(f"ethical_indicator_{i.name}")),
+                    min_value=0.0, max_value=1.0, step=0.05)
+            for case, i in _perceived()
         ]
     return entries
 

@@ -171,6 +171,25 @@ def test_ethics_data_on_the_areas_and_the_covered_zones(backend, default_output)
                 assert d == pytest.approx(zone["modified"].values[z] - zone["baseline"].values[z])
 
 
+def _deltas(output):
+    return {case: {g: np.array(list(m.values.values())) for g, m in maps.items()}
+            for case, maps in output.ethics.items()}
+
+
+def test_k_scale_zero_has_no_ethical_effect(backend):
+    for maps in _deltas(backend.evaluate({"ethical k_scale": 0.0})).values():
+        for delta in maps.values():
+            np.testing.assert_allclose(delta, 0.0, atol=1e-12)
+
+
+def test_a_sensibility_changes_only_its_case(backend, default_output):
+    before = _deltas(default_output)
+    after = _deltas(backend.evaluate({"sensibility minors care_load": 0.0}))
+    for case in before:
+        changed = [not np.allclose(after[case][g], before[case][g]) for g in before[case]]
+        assert any(changed) == (case == "minors"), case
+
+
 def test_api_end_to_end(backend, default_output, monkeypatch):
     from bdt_mobility.simulation.api import registry
     from bdt_mobility.simulation.api.main import create_app

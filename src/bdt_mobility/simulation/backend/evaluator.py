@@ -27,13 +27,14 @@ from typing import Any
 import numpy as np
 from civic_digital_twins.dt_model import (
     EvaluationResult,
+    Index,
     ModelEvaluator,
     ModelOutput,
     Scenario,
     build_scenario,
 )
 
-from bdt_mobility.model import MOBILITY_FUNCTIONS, MobilityModel, compute_kpis, fold_cost_overrides
+from bdt_mobility.model import MOBILITY_FUNCTIONS, MobilityModel, compute_kpis
 from bdt_mobility.model.axis import POPULATION
 from bdt_mobility.modules.ethics.model import CASES, delta_mpi_map, group_values
 from bdt_mobility.simulation.backend.output import (
@@ -49,6 +50,7 @@ from bdt_mobility.simulation.backend.parameters import (
     build_parameter_schema,
     parameter_indexes,
     validate_overrides,
+    vector_slots,
 )
 
 __all__ = ["MobilityEvaluator", "MobilityModelOutput"]
@@ -147,7 +149,7 @@ class MobilityEvaluator(ModelEvaluator[MobilityModel, MobilityModelOutput]):
         self._config_params = dict(config_params)
         self._spec_map = {s.name: s for s in build_parameter_schema(model, self._config_params)}
         self._index_map = parameter_indexes(model, self._config_params)
-        self._cost_names = {index.name for index in model.I_P_cost}
+        self._slots = vector_slots(model, self._config_params)
 
     @property
     def ethics_enabled(self) -> bool:
@@ -165,9 +167,10 @@ class MobilityEvaluator(ModelEvaluator[MobilityModel, MobilityModelOutput]):
         """Build the :class:`Scenario` of name-keyed overrides (see :meth:`input_schema`).
 
         Overrides are validated first (``build_scenario`` would silently drop
-        unknown names). The per-euro-class ticket costs are not indexes of the
-        model, only views of its cost vector: they are folded into one
-        override of the vector instead of going through ``build_scenario``.
+        unknown names). The parameters of :func:`vector_slots` (the ticket cost
+        per euro class, the ethical sensibilities) are not indexes of the model,
+        only views of one element of a vector input: they are folded into one
+        override of each vector instead of going through ``build_scenario``.
 
         Raises
         ------
@@ -176,13 +179,15 @@ class MobilityEvaluator(ModelEvaluator[MobilityModel, MobilityModelOutput]):
         """
         param_overrides = dict(param_overrides or {})
         validate_overrides(param_overrides, self._spec_map)
-        costs = {self._index_map[name]: float(param_overrides.pop(name))
-                 for name in list(param_overrides) if name in self._cost_names}
+        vectors: dict[Index, np.ndarray] = {}
+        for name in [n for n in param_overrides if n in self._slots]:
+            vector, position = self._slots[name]
+            values = vectors.setdefault(vector, np.array(vector.concrete_default, dtype=float))
+            values[position] = float(param_overrides.pop(name))
         scenario = build_scenario(self._model, param_overrides, self._index_map, self._spec_map)
-        if not costs:
+        if not vectors:
             return scenario
-        overrides = {**scenario.overrides, **fold_cost_overrides(self._model, costs)}
-        return Scenario(self._model, overrides=overrides)
+        return Scenario(self._model, overrides={**scenario.overrides, **vectors})
 
     def post_process(self, scenario: Scenario, result: EvaluationResult) -> MobilityModelOutput:
         """Expected values of the series, the KPIs and (if enabled) the ethics maps."""

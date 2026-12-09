@@ -9,7 +9,7 @@ import numpy as np
 from civic_digital_twins.dt_model import Index
 from shapely.geometry import box
 
-from bdt_mobility.model import behavioral_params, policy_params
+from bdt_mobility.model import behavioral_params, ethical_params, policy_params
 from bdt_mobility.simulation.backend.output import (
     EthicsData,
     EthicsMap,
@@ -57,6 +57,7 @@ def fake_model() -> SimpleNamespace:
         I_B_pt_frequency=b["i_b_pt_frequency"],
         I_B_pt_cost=b["i_b_pt_cost"],
         I_B_pt_time=b["i_b_pt_time"],
+        inputs=SimpleNamespace(**ethical_params),
     )
 
 

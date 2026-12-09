@@ -38,6 +38,7 @@ params_ticket = "Ticket cost"
 params_behavior = "Behavioral parameters"
 params_tpm = "LPT interventions"
 params_tpm_behavior = "Behavioral parameters on LPT"
+params_ethics = "Ethical parameters"
 
 # ===========================================================================
 # Parameter labels
@@ -59,6 +60,8 @@ params_behavior_capillarity = "Importance of capillarity of LPT"
 params_behavior_frequency = "Importance of frequency of LPT"
 params_behavior_cost = "Importance of cost of LPT"
 params_behavior_time = "Importance of drive-LPT time penalty"
+params_k_scale = "Strength of the policy effect (k)"
+params_sensibility = "Sensibility {case}: {indicator}"
 
 # ===========================================================================
 # Section headers
@@ -152,6 +155,13 @@ ethical_select_gender = "Gender Aggregation:"
 ethical_case_elderly = "Elderly"
 ethical_case_minors = "Families with minors"
 ethical_case_income = "Income"
+ethical_indicator_care_load = "care load"
+ethical_indicator_care_difficulty = "care difficulty"
+ethical_indicator_care_time = "daily care"
+ethical_indicator_care_on_their_own = "care on their own"
+ethical_indicator_struggle = "economic struggle"
+ethical_indicator_last_year = "worse than last year"
+ethical_indicator_at_least_one_difficulty = "at least one difficulty"
 ethical_gender_total = "Aggregated"
 ethical_gender_female = "Female"
 ethical_gender_male = "Male"

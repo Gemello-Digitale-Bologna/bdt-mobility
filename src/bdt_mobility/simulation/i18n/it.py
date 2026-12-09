@@ -38,6 +38,7 @@ params_ticket = "Costo ticket"
 params_behavior = "Parametri comportamentali"
 params_tpm = "Interventi su TPM"
 params_tpm_behavior = "Parametri comportamentali / TPM"
+params_ethics = "Parametri etici"
 
 # ===========================================================================
 # Parameter labels
@@ -59,6 +60,8 @@ params_behavior_capillarity = "Livello di importanza della capillat\u00e0 del TP
 params_behavior_frequency = "Livello di importanza della frequenza del TPM"
 params_behavior_cost = "Livello di importanza del costo del TPM"
 params_behavior_time = "Livello di importanza della differenza temporale auto-TPM"
+params_k_scale = "Intensit\u00e0 dell'effetto della policy (k)"
+params_sensibility = "Sensibilit\u00e0 {case}: {indicator}"
 
 # ===========================================================================
 # Section headers
@@ -156,6 +159,13 @@ ethical_select_gender = "Aggregazione di Genere:"
 ethical_case_elderly = "Anziani"
 ethical_case_minors = "Famiglie con minori"
 ethical_case_income = "Reddito"
+ethical_indicator_care_load = "carico di cura"
+ethical_indicator_care_difficulty = "difficolt\u00e0 della cura"
+ethical_indicator_care_time = "cura quotidiana"
+ethical_indicator_care_on_their_own = "cura da soli"
+ethical_indicator_struggle = "difficolt\u00e0 economica"
+ethical_indicator_last_year = "peggioramento nell'ultimo anno"
+ethical_indicator_at_least_one_difficulty = "almeno una difficolt\u00e0"
 ethical_gender_total = "Aggregato"
 ethical_gender_female = "Femminile"
 ethical_gender_male = "Maschile"

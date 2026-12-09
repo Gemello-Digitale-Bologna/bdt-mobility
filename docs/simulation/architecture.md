@@ -93,7 +93,9 @@ entries and their model indexes come from the same list in `parameters.py`
 `MobilityParameterMeta` extends the library's `ParameterMeta` with the slider metadata
 (`group`, `label`, `unit`, `min_value`, `max_value`, `step`, `default_range`); labels
 are translated with the tables in `bdt_mobility.simulation.i18n`. Which behavioural
-parameters appear depends on `time_shift_strategy` and `modal_shift_option`.
+parameters appear depends on `time_shift_strategy` and `modal_shift_option`; with
+`enable_ethics`, an ethics group adds `"ethical k_scale"` and one
+`"sensibility <case> <indicator>"` per perceived indicator of each case.
 
 Override values:
 
@@ -103,9 +105,10 @@ Override values:
   `scipy.stats.uniform(loc=lo, scale=hi - lo)`;
 - every number must lie in `[min_value, max_value]` of its parameter (both ends of a pair);
 - the ticket cost is exposed as one parameter per euro class
-  (`"cost per euro level[0]"` … `[6]`). These are views of the cost vector, not indexes
-  of the model: `make_scenario()` folds them into one override of the vector
-  (`bdt_mobility.model.fold_cost_overrides`).
+  (`"cost per euro level[0]"` … `[6]`), and the sensibility weights of a case as one
+  parameter per perceived indicator. These are views of one element of a vector input,
+  not indexes of the model: `make_scenario()` folds them into one override of each
+  vector (`parameters.vector_slots` maps each name to its vector and position).
 
 There is no check across parameters: an end time before the start time is accepted,
 as with the two independent sliders of the dashboard.
