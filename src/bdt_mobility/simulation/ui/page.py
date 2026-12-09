@@ -39,10 +39,45 @@ def style():
             font-size: 28px;
             font-weight: 600;
         }
+        /* the theme watcher draws nothing: no space for it */
+        div.st-key-theme_watcher{
+            display: none;
+        }
     </style>
     """,
         unsafe_allow_html=True
     )
+
+
+# st.context.theme is stale after a theme switch (streamlit#11920) and the switch does not rerun:
+# this reads the app background and reruns when it turns light/dark.
+_THEME_JS = """
+export default function({ data, setStateValue }) {
+    const read = () => {
+        const app = document.querySelector('.stApp') || document.body;
+        const [r, g, b] = getComputedStyle(app).backgroundColor.match(/\\d+/g).map(Number);
+        return 0.299 * r + 0.587 * g + 0.114 * b < 128 ? 'dark' : 'light';
+    };
+    let last = data;
+    const check = () => {
+        const type = read();
+        if (type !== last) { last = type; setStateValue('type', type); }
+    };
+    check();
+    const timer = setInterval(check, 500);
+    return () => clearInterval(timer);
+}
+"""
+
+
+def watch_theme():
+    """Keep the app theme in the session (read by the plots); mount once per run, before them."""
+    # Registered at mount: a registration at import is lost without a running server (AppTest).
+    theme_watcher = st.components.v2.component("theme_watcher", js=_THEME_JS)
+    fallback = st.context.theme.type or "light"
+    result = theme_watcher(key="theme_watcher", data=st.session_state.get("__theme_type__", fallback),
+                           default={"type": fallback}, on_type_change=lambda: None)
+    st.session_state["__theme_type__"] = result.type
 
 
 def title_and_language():

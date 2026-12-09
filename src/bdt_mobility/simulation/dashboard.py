@@ -30,6 +30,7 @@ scenarios.init_session(all_params)
 
 page.style()
 page.title_and_language()
+page.watch_theme()
 zone, time = page.toolbar(ctx, all_params)
 
 if page.current_view() == page.COMPARISON:

@@ -51,4 +51,4 @@ def section(schema, result):
         column=delta_map.column,
         year=schema.ethical_year,
     )
-    st.plotly_chart(fig, width='content')
+    st.plotly_chart(fig, width='stretch')

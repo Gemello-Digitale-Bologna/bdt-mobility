@@ -103,8 +103,8 @@ def chart(ctx, name, results, zone, time, *, download=False):
                         partial(prepare_dataframe, ctx, results[0], spec["metric"]))
     figs = [spec["plot"](result, zone, time) for result in results]
     if len(figs) == 1:
-        st.plotly_chart(figs[0], width='content')
+        st.plotly_chart(figs[0], width='stretch')
         return
     for column, fig, side in zip(st.columns(len(figs)), figs, ("left", "right")):
         with column:
-            st.plotly_chart(fig, width='content', key=f"{name}_{side}")
+            st.plotly_chart(fig, width='stretch', key=f"{name}_{side}")
