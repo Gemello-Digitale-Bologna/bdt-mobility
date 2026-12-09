@@ -94,7 +94,6 @@ def init_session(all_params):
         st.session_state['__evaluated_params__'] = get_params(all_params)
         st.session_state['__saved_models__'] = {}
     if "__model_name__" not in st.session_state.keys():
-        st.session_state["__model_name_key__"] = "scenario_example"
         st.session_state["__model_name__"] = t("scenario_example")
         st.session_state["__model_changed__"] = False
         save_model(st.session_state["__model_name__"],
@@ -129,20 +128,10 @@ def get_saved_model(name):
 def get_saved_models_list():
     return list(st.session_state['__saved_models__'].keys())
 
-def get_model_name():
-    if st.session_state.get("__model_name_key__"):
-        return t(st.session_state["__model_name_key__"])
-    return st.session_state["__model_name__"]
 
 # ---------------------------------------------------------------------------
 # Sections
 # ---------------------------------------------------------------------------
-
-def scenario_label():
-    """Name of the active scenario, marked when modified."""
-    key = "scenario_header_modified" if st.session_state['__model_changed__'] else "scenario_header"
-    return t(key).format(get_model_name())
-
 
 def params_panel(params):
     st.subheader(t("header_parameters"))
@@ -182,7 +171,6 @@ def _save_body():
                        st.session_state['__evaluated_params__'],
                        )
             st.session_state['__model_name__'] = name
-            st.session_state.pop('__model_name_key__', None)
             st.session_state['__model_changed__'] = False
             st.rerun()
 
@@ -198,7 +186,6 @@ def load(all_params, name):
     set_params(all_params, pvals)
     st.session_state['__evaluated_params__'] = dict(pvals)
     st.session_state['__model_name__'] = name
-    st.session_state.pop('__model_name_key__', None)
     st.session_state['__model_changed__'] = False
 
 
@@ -207,19 +194,25 @@ def _on_select(all_params):
         load(all_params, st.session_state["active_scenario"])
 
 
-def scenario_selector(all_params):
-    """The active scenario among the saved ones; choosing one loads it. A modified scenario is
-    not saved, nor are sliders not simulated yet: the selector shows the scenario as its
-    placeholder, and choosing its origin restores it. Below, a warning while the sliders are
-    a new scenario not simulated yet."""
+def scenario_selector(all_params, edit_page):
+    """The active scenario among the saved ones; choosing one loads it. Changed sliders, simulated
+    or not, are a new scenario, not saved: the selector shows "new scenario" (choosing a saved
+    one discards it) and a warning stays below until it is saved, saying also when the sliders
+    are not simulated yet; with it a link to ``edit_page`` and, once simulated, a save button
+    (saving sliders not simulated would save the previous result)."""
     is_pending = pending(all_params)
-    st.session_state["active_scenario"] = (
-        None if st.session_state['__model_changed__'] or is_pending
-        else st.session_state['__model_name__'])
+    is_new = is_pending or st.session_state['__model_changed__']
+    st.session_state["active_scenario"] = None if is_new else st.session_state['__model_name__']
     st.selectbox(t("sidebar_scenario"), get_saved_models_list(), key="active_scenario",
-                 placeholder=scenario_label(), on_change=_on_select, args=(all_params,))
-    if is_pending:
-        st.warning(t("sidebar_pending"), icon=":material/edit_note:")
+                 placeholder=t("scenario_new"), on_change=_on_select, args=(all_params,))
+    if is_new:
+        with st.container(border=True):
+            notes = [t("sidebar_unsimulated")] if is_pending else []
+            st.warning("\n\n".join([t("sidebar_unsaved"), *notes]), icon=":material/edit_note:")
+            st.page_link(edit_page, label=t("sidebar_go_edit"), icon=":material/tune:")
+            if not is_pending and st.button(t("btn_save"), type="primary", key="sidebar_save",
+                                            icon=":material/save:"):
+                save_dialog()
 
 
 def _load_body(all_params):

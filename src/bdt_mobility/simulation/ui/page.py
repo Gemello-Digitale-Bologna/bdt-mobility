@@ -86,7 +86,8 @@ def sidebar(pages, all_params):
         for p in pages:
             st.page_link(p)
         st.divider()
-        scenarios.scenario_selector(all_params)
+        edit_page = next(p for p in pages if p.url_path == "edit")
+        scenarios.scenario_selector(all_params, edit_page)
         # a callback, not st.rerun(): it runs before the script, so the whole run is translated
         st.radio("Language", list(LANGUAGES), index=list(LANGUAGES.values()).index(get_lang()),
                  horizontal=True, label_visibility="collapsed", key="language",

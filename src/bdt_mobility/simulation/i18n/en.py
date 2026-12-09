@@ -6,8 +6,7 @@
 dashboard_title = "Digital Twin Studio - Bologna Mobility"
 scenario_current = "CURRENT SCENARIO"
 scenario_example = "Sample policy"
-scenario_header = 'Scenario: "{}"'
-scenario_header_modified = 'Scenario: modification of "{}"'
+scenario_new = "New scenario"
 
 # ===========================================================================
 # Model loading and errors
@@ -36,7 +35,9 @@ nav_emissions = "Emissions"
 nav_ethics = "Ethics"
 nav_comparison = "Comparison"
 sidebar_scenario = "Active scenario"
-sidebar_pending = "You are working on a new scenario: press **Simulate** in *Edit scenarios* to apply it to every page."
+sidebar_unsaved = "New scenario **not saved**."
+sidebar_unsimulated = "Parameters **not simulated yet**: press **Simulate** to apply them to every page."
+sidebar_go_edit = "Go to Edit scenarios"
 
 # ===========================================================================
 # Parameter groups

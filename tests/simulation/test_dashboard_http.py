@@ -107,8 +107,19 @@ def test_focus_pages_split_the_kpis(backend):
 
 
 def _pending(at: AppTest) -> bool:
-    """The sidebar warns of a new scenario not simulated yet."""
-    return any("Simula" in w.value for w in at.sidebar.warning)
+    """The sidebar warns of parameters not simulated yet."""
+    return any("non ancora simulati" in w.value for w in at.sidebar.warning)
+
+
+def _unsaved(at: AppTest) -> bool:
+    """The sidebar warns of a new scenario not saved."""
+    return any("non salvato" in w.value for w in at.sidebar.warning)
+
+
+def _new_scenario(at: AppTest) -> bool:
+    """The sidebar shows a new scenario, not one of the saved ones."""
+    selector = at.sidebar.selectbox(key="active_scenario")
+    return selector.value is None and selector.placeholder == "Nuovo scenario"
 
 
 def test_sliders_do_not_evaluate_until_simulate(backend):
@@ -121,7 +132,8 @@ def test_sliders_do_not_evaluate_until_simulate(backend):
     assert not at.exception
     assert len(backend.calls) == 1  # moving a slider does not evaluate
     assert _pending(at) and not at.button(key="simulate").disabled
-    assert "modifica" not in at.sidebar.selectbox(key="active_scenario").placeholder
+    assert _new_scenario(at) and _unsaved(at)
+    assert not at.sidebar.button  # nothing simulated to save yet
 
 
 def test_simulate_makes_the_result_active_for_every_page(backend):
@@ -135,7 +147,7 @@ def test_simulate_makes_the_result_active_for_every_page(backend):
     assert len(backend.calls) == 2
     assert backend.calls[1]["exempted vehicles %"] == pytest.approx(0.30)
     assert not _pending(at) and at.button(key="simulate").disabled
-    assert "modifica" in at.sidebar.selectbox(key="active_scenario").placeholder
+    assert _new_scenario(at) and _unsaved(at)  # simulated, still not saved
     simulated = at.session_state["__result__"]
     assert simulated is not before
     for url_path in ("overview", "transport", "emissions", "ethics", "comparison"):
@@ -200,6 +212,27 @@ def test_reselecting_the_scenario_discards_changes_not_simulated(backend):
     assert at.session_state["exempted vehicles %"] == pytest.approx(0.15)
     assert not _pending(at)
     assert len(backend.calls) == 1
+
+
+def test_the_unsaved_warning_stays_until_a_saved_scenario_is_active(backend):
+    at = _app()
+    at.run()
+    assert not at.sidebar.warning and not _new_scenario(at)  # the example, saved
+    _goto(at, "edit")
+    at.slider(key="exempted vehicles %").set_value(0.30).run()
+    at.button(key="simulate").click().run()
+    for url_path in ("overview", "comparison"):  # on every page, with a save button
+        _goto(at, url_path)
+        assert _new_scenario(at) and _unsaved(at) and not _pending(at)
+        assert at.sidebar.button(key="sidebar_save")
+    # saving, as the save dialog does: the scenario takes its name
+    at.session_state["__saved_models__"]["altro"] = (at.session_state["__result__"],
+                                                     at.session_state["__evaluated_params__"])
+    at.session_state["__model_name__"] = "altro"
+    at.session_state["__model_changed__"] = False
+    at.run()
+    assert not at.sidebar.warning
+    assert at.sidebar.selectbox(key="active_scenario").value == "altro"
 
 
 def test_api_down_shows_a_message_not_a_traceback(api_down):
