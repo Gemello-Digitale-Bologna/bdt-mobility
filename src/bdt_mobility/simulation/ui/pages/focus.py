@@ -28,5 +28,14 @@ def emissions_page(ctx):
 
 
 def ethics_page(ctx):
+    """Fragility of the population, by case and group: where it changes (statistical areas), for
+    which groups (the city, or the area clicked on the map), then the delta MPI by zone."""
     st.header(t("nav_ethics"))
-    ethics.section(ctx, scenarios.active_result(), download=True)
+    st.caption(t("ethics_reference").format(areas=len(ctx.areas), year=ctx.schema.ethical_year))
+    result = scenarios.active_result()
+    case, group = ethics.filters(ctx.schema)
+    area = ethics.where(ctx, result, case, group, download=True)
+    st.space("medium")
+    ethics.groups(ctx, result, case, area)
+    st.space("medium")
+    ethics.delta(ctx, result, case, group, download=True)

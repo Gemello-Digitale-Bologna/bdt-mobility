@@ -150,6 +150,42 @@ def test_overview_without_ethics_has_two_rows(monkeypatch):
             registry.reset()
 
 
+def test_fragility_page_levels_table_delta_and_groups(backend):
+    """The fake case: area 1 (Area B, 50 residents) raised from level 2 to 3."""
+    at = _app()
+    at.run()
+    _goto(at, "ethics")
+    assert not at.exception
+    # the case carries no population axis: both group filters off, on the total
+    assert at.button_group(key="fragility_gender").disabled
+    assert at.button_group(key="fragility_citizenship").disabled
+    assert any("**1** aree salgono di livello (50 residenti)" in md.value for md in at.markdown)
+    assert any("alto o molto alto: 0 → 1" in md.value for md in at.markdown)
+    table = at.dataframe[0].value
+    assert table["Area statistica"].tolist() == ["Area B"]  # only the raised areas
+    assert table[["Senza policy", "Con policy"]].values.tolist() == [["Media", "Alta"]]
+    at.toggle(key="fragility_raised_only").set_value(False).run()
+    assert at.dataframe[0].value["Area statistica"].tolist() == ["Area B", "Area A"]
+    assert any("Media della città" in md.value for md in at.markdown)  # groups: city mean
+    assert at.button(key="download_ethics").label == "Scarica dati"  # the zone CSV
+    assert at.button(key="download_levels").label == "Scarica dati"  # the area CSV
+
+
+def test_levels_csv_has_every_area_and_group(backend):
+    from bdt_mobility.simulation.ui.components.ethics import levels_dataframe
+    from bdt_mobility.simulation.ui.data import load_context
+    from tests.fakes import fake_output
+
+    at = _app()
+    at.run()  # a session, for the translations
+    ctx = load_context()
+    df = levels_dataframe(ctx, fake_output(), "elderly")
+    assert df["Area statistica"].tolist() == ["Area A", "Area B"]  # one group: the total
+    assert df["Codice area"].tolist() == [10, 20]
+    assert df[["Senza policy", "Con policy"]].values.tolist() == [["Bassa", "Bassa"],
+                                                                  ["Media", "Alta"]]
+
+
 def _pending(at: AppTest) -> bool:
     """The sidebar warns of parameters not simulated yet."""
     return any("non ancora simulati" in w.value for w in at.sidebar.warning)

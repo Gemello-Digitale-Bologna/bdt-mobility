@@ -1,12 +1,58 @@
-"""Ethics: case and group selectors, delta MPI map and its CSV."""
+"""Fragility: filters of case and group, the levels of the statistical areas beside their table,
+the delta MPI by zone (map and histogram), the delta MPI of the population groups.
+
+The levels and the values come from the model (``MobilityOutput.ethics_data``); what to show is
+chosen in :mod:`~bdt_mobility.simulation.ui.ethics_thresholds`.
+"""
 
 import pandas as pd
 import streamlit as st
 
 from bdt_mobility.simulation.backend.output import ethics_group
-from bdt_mobility.simulation.plot import plot_ethics_map
+from bdt_mobility.simulation.plot import (
+    level_colors,
+    plot_area_map,
+    plot_delta_histogram,
+    plot_ethics_map,
+    plot_group_bars,
+    unchanged_color,
+)
 from bdt_mobility.simulation.session_lang import t
-from bdt_mobility.simulation.ui.widgets import download_dialog, title_with_download
+from bdt_mobility.simulation.ui.ethics_thresholds import area_levels, group_deltas
+from bdt_mobility.simulation.ui.widgets import (
+    download_dialog,
+    fmt,
+    title_with_download,
+)
+
+# Row of the area clicked on the map, in the table.
+SELECTED = "background-color: rgba(255, 75, 75, 0.25)"
+
+# ---------------------------------------------------------------------------
+# Behavior
+# ---------------------------------------------------------------------------
+
+
+def case_labels(schema):
+    return {case: t(f"ethical_case_{case}") for case in schema.ethical_cases}
+
+
+def axis_labels(schema):
+    """``{axis: {group: label}}``; ``total`` is the whole population."""
+    return {axis: {g: t(f"ethical_{axis}_{g}") for g in groups}
+            for axis, groups in schema.ethical_axes.items()}
+
+
+def level_names(n):
+    """Names of the ``n`` fragility levels, very low to very high."""
+    return [t(f"ethical_fragility_level_{level}") for level in range(n)]
+
+
+def group_name(schema, group):
+    """``female/italiani`` -> "Femminile · Italiani"; the totals left out."""
+    labels = axis_labels(schema)
+    parts = [labels[a][g] for a, g in zip(labels, group.split("/")) if g != "total"]
+    return " · ".join(parts) or t("ethics_group_all")
 
 
 def delta_dataframe(ctx, result, case, axis_labels):
@@ -22,52 +68,163 @@ def delta_dataframe(ctx, result, case, axis_labels):
     return df
 
 
-def section(ctx, result, *, download=False):
-    """Case and group selectors and the delta MPI map of the selection; with ``download`` a button
-    beside the header opens the CSV of every group of the case."""
-    schema = ctx.schema
-    # selection to navigate the cases
-    ETHICAL_CASE_LABELS = {case: t(f"ethical_case_{case}") for case in schema.ethical_cases}
-    # One selector per axis; "total" is the whole population.
-    ETHICAL_AXIS_LABELS = {
-        axis: {g: t(f"ethical_{axis}_{g}") for g in groups}
-        for axis, groups in schema.ethical_axes.items()
-    }
-    ethical_columns = st.columns(1 + len(ETHICAL_AXIS_LABELS))
-    with ethical_columns[0]:
-        ethical_case = st.selectbox(
-            t("ethical_select_case"),
-            list(ETHICAL_CASE_LABELS.keys()),
-            format_func=lambda k: ETHICAL_CASE_LABELS[k],
-        )
-    ethical_groups = {}
-    for column, (axis, labels) in zip(ethical_columns[1:], ETHICAL_AXIS_LABELS.items()):
-        # Axes the case does not carry are locked on the total.
-        carried = axis in schema.ethical_cases[ethical_case]
+def levels_dataframe(ctx, result, case):
+    """The statistical areas of the case, one row per area and group: levels without and with
+    the policy, delta MPI and residents."""
+    data = result.ethics_data[case]
+    names = level_names(len(data.thresholds) + 1)
+    areas = ctx.areas.set_index("index")
+    frames = []
+    for group in data.areas:
+        levels = area_levels(data, group)
+        frames.append(pd.DataFrame({
+            t("ethics_col_area_code"): areas.loc[levels["area"], "code"].to_numpy(),
+            t("ethics_col_area"): areas.loc[levels["area"], "name"].to_numpy(),
+            t("ethics_col_group"): group_name(ctx.schema, group),
+            t("ethics_col_before"): [names[lv] for lv in levels["before"]],
+            t("ethics_col_after"): [names[lv] for lv in levels["after"]],
+            t("ethics_col_delta"): levels["delta"],
+            t("ethics_col_residents"): levels["residents"].round().astype(int),
+        }))
+    return pd.concat(frames, ignore_index=True)
+
+
+def area_frame(ctx, data, group):
+    """The statistical areas with their levels before and after the policy, by name, the
+    transition, delta MPI and residents of the ``group``; ``key`` is the area key."""
+    levels = area_levels(data, group)
+    names = level_names(len(data.thresholds) + 1)
+    gdf = ctx.areas.set_index("index").loc[levels["area"]].reset_index(drop=True)
+    gdf = gdf.assign(key=levels["area"], before=levels["before"], after=levels["after"],
+                     delta=levels["delta"], residents=levels["residents"])
+    gdf["before_name"] = [names[lv] for lv in gdf["before"]]
+    gdf["after_name"] = [names[lv] for lv in gdf["after"]]
+    gdf["transition"] = [f"{b} → {a}" for b, a in zip(gdf["before_name"], gdf["after_name"])]
+    gdf["raised"] = gdf["after"] > gdf["before"]
+    return gdf.set_index("key", drop=False)
+
+# ---------------------------------------------------------------------------
+# Sections
+# ---------------------------------------------------------------------------
+
+
+def filters(schema):
+    """Case and one group per population axis (disabled on the axes the case does not carry);
+    returns ``(case, group key)``."""
+    cases = case_labels(schema)
+    labels = axis_labels(schema)
+    columns = st.columns([2] + [1] * len(labels))
+    with columns[0]:
+        case = st.segmented_control(t("ethics_case"), list(cases), default=next(iter(cases)),
+                                    format_func=cases.get, required=True, key="fragility_case")
+    groups = []
+    for column, (axis, members) in zip(columns[1:], labels.items()):
+        carried = axis in schema.ethical_cases[case]
         with column:
-            ethical_groups[axis] = st.selectbox(
-                t(f"ethical_select_{axis}"),
-                list(labels.keys()) if carried else ["total"],
-                format_func=lambda k, labels=labels: labels[k],
-                disabled=not carried,
-            )
+            value = st.segmented_control(
+                t(f"ethics_axis_{axis}"), list(members), default="total",
+                format_func=members.get, required=True, disabled=not carried,
+                key=f"fragility_{axis}",
+                help=None if carried else t(f"ethics_not_carried_{axis}"))
+        groups.append(value if carried else "total")
+    return case, ethics_group(*groups)
 
-    delta_map = result.ethics[ethical_case][ethics_group(*ethical_groups.values())]
 
-    # plot the delta map
+def where(ctx, result, case, group, *, download=False):
+    """Map of the statistical areas by fragility level beside their table; a click on an area
+    marks its row; with ``download`` a button beside the title opens the CSV of every area and
+    group of the case. Returns the key of the area clicked, if any."""
+    data = result.ethics_data[case]
+    if title_with_download(t("ethics_where"), "download_levels" if download else None,
+                           help=t("ethics_where_help")):
+        download_dialog(t("ethics_where"), f"fragility_levels_{case}.csv",
+                        lambda: levels_dataframe(ctx, result, case))
+    gdf = area_frame(ctx, data, group)
+    raised = gdf[gdf["raised"]]
+    high = len(data.thresholds) - 1
+    st.markdown(t("ethics_counts").format(
+        raised=len(raised), residents=fmt(raised["residents"].sum()),
+        before=int((gdf["before"] >= high).sum()), after=int((gdf["after"] >= high).sum())))
+    only_raised = st.toggle(t("ethics_raised_only"), value=True, key="fragility_raised_only")
+    unchanged = t("ethics_unchanged")
+    gdf["color"] = gdf["after_name"].where(gdf["raised"] | (not only_raised), unchanged)
+    discrete = dict(zip(level_names(high + 2), level_colors())) | {unchanged: unchanged_color()}
+    labels = {"transition": t("ethics_col_transition"), "delta": t("ethics_col_delta"),
+              "residents": t("ethics_col_residents"),
+              "color": t("ethics_level_reached" if only_raised else "ethics_level_after")}
+    hover = {"transition": True, "delta": ":.3f", "residents": ":,.0f", "color": False}
+    fig = plot_area_map(gdf, color="color", hover=hover, labels=labels, discrete=discrete)
+
+    selection = st.session_state.get("fragility_map")
+    points = selection.selection.points if selection else []
+    selected = points[0]["customdata"][0] if points else None
+    c_map, c_table = st.columns([5, 4])
+    with c_map:
+        st.plotly_chart(fig, width="stretch", key="fragility_map", on_select="rerun",
+                        selection_mode="points", config={"scrollZoom": False})
+    with c_table:
+        if selected is not None and selected in gdf.index:
+            a = gdf.loc[selected]
+            st.markdown(t("ethics_selected").format(
+                area=a["name"], transition=a["transition"], delta=fmt(a["delta"], 3),
+                residents=fmt(a["residents"])))
+        rows = raised if only_raised else gdf
+        if rows.empty:
+            st.info(t("ethics_no_raised"))
+            return selected
+        rows = rows.assign(gained=rows["after"] - rows["before"]).sort_values(
+            ["gained", "delta"], ascending=False)
+        if selected in rows.index:
+            rows = pd.concat([rows.loc[[selected]], rows.drop(selected)])
+        table = pd.DataFrame({
+            t("ethics_col_area"): rows["name"],
+            t("ethics_col_before"): rows["before_name"],
+            t("ethics_col_after"): rows["after_name"],
+            t("ethics_col_delta"): rows["delta"],
+            t("ethics_col_residents"): rows["residents"].round().astype(int),
+        }, index=rows.index)
+        styled = table.style.format({t("ethics_col_delta"): "{:.3f}",
+                                     t("ethics_col_residents"): fmt}).apply(
+            lambda r: [SELECTED if r.name == selected else ""] * len(r), axis=1)
+        st.dataframe(styled, hide_index=True, height=min(470, 38 + 35 * len(table)))
+    return selected
+
+
+def delta(ctx, result, case, group, *, download=False):
+    """Delta MPI of the group by zone: map beside its histogram; with ``download`` a button
+    beside the title opens the CSV of every group of the case."""
+    schema = ctx.schema
+    cases, labels = case_labels(schema), axis_labels(schema)
     title = t("ethical_delta_mpi_header").format(
-        case=ETHICAL_CASE_LABELS[ethical_case],
-        slice=" / ".join(ETHICAL_AXIS_LABELS[a][g] for a, g in ethical_groups.items()),
-        year=schema.ethical_year,
-    )
-    label = t("ethical_delta_mpi_label").format(case=ETHICAL_CASE_LABELS[ethical_case])
+        case=cases[case], slice=group_name(schema, group), year=schema.ethical_year)
+    label = t("ethical_delta_mpi_label").format(case=cases[case])
     if title_with_download(title, "download_ethics" if download else None):
-        download_dialog(label, f"delta_mpi_{ethical_case}.csv",
-                        lambda: delta_dataframe(ctx, result, ethical_case, ETHICAL_AXIS_LABELS))
-    fig = plot_ethics_map(
-        delta_map.values,
-        label=label,
-        column=delta_map.column,
-        year=schema.ethical_year,
-    )
-    st.plotly_chart(fig, width='stretch')
+        download_dialog(label, f"delta_mpi_{case}.csv",
+                        lambda: delta_dataframe(ctx, result, case, labels))
+    values = result.ethics[case][group]
+    c_map, c_histogram = st.columns([3, 2], gap="medium")
+    with c_map:
+        st.plotly_chart(plot_ethics_map(values.values, label=label, column=values.column,
+                                        year=schema.ethical_year), width="stretch")
+    with c_histogram:
+        st.plotly_chart(plot_delta_histogram(values.values.values(), label=label,
+                                             count_label=t("ethics_zones_count")),
+                        width="stretch")
+
+
+def groups(ctx, result, case, area=None):
+    """Delta MPI of every group of the case, with its residents: the city mean, or the
+    statistical ``area`` (its key)."""
+    schema = ctx.schema
+    st.subheader(t("ethics_groups"), help=t("ethics_groups_help"))
+    if area is None:
+        st.markdown(t("ethics_groups_city"))
+    else:
+        name = ctx.areas.set_index("index").loc[area, "name"]
+        st.markdown(t("ethics_groups_area").format(area=name))
+    rows = group_deltas(result.ethics_data[case], area)
+    st.plotly_chart(plot_group_bars(
+        [value for _, value, _ in rows],
+        names=[f"{group_name(schema, g)} ({fmt(residents)})" for g, _, residents in rows]),
+        width="stretch", key="fragility_groups")
+    st.caption(t("ethics_groups_caption"))

@@ -15,6 +15,7 @@ from bdt_mobility.simulation.ui.ethics_thresholds import (
     area_levels,
     case_indicators,
     group_delta,
+    group_deltas,
     member_groups,
     zone_levels,
 )
@@ -106,3 +107,11 @@ def test_zone_levels_on_the_covered_zones():
     before, after = zone_levels(data)
     assert before == {0: 0, 1: 2, 2: 3} and after == {0: 1, 1: 2, 2: 4}
     assert zone_levels(data, zones=[2, 9]) == ({2: 3}, {2: 4})
+
+
+def test_group_deltas_over_the_city_or_one_area():
+    female = (0.4 * 50 + 0.5 * 100 + 0.5 * 50) / 200
+    assert group_deltas(BY_GENDER) == [("female/total", pytest.approx(female), 200.0),
+                                       ("male/total", pytest.approx(0.0), 200.0)]
+    assert group_deltas(BY_GENDER, area=1) == [("female/total", pytest.approx(0.5), 100.0),
+                                               ("male/total", pytest.approx(0.0), 100.0)]

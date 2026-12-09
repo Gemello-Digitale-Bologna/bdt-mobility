@@ -19,6 +19,7 @@ __all__ = [
     "area_levels",
     "case_indicators",
     "group_delta",
+    "group_deltas",
     "member_groups",
     "zone_levels",
 ]
@@ -77,6 +78,22 @@ def group_delta(data, group: str = TOTAL, zones=None) -> float:
     _, baseline, modified, residents = _measures(maps, ("baseline", "modified", "residents"),
                                                  zones)
     return _mean(modified - baseline, residents)
+
+
+def group_deltas(data, area=None) -> list[tuple[str, float, float]]:
+    """``(group, delta MPI, residents)`` of every member group (:func:`member_groups`): the mean
+    over the statistical areas weighted by the residents of the group and all its residents, or
+    the values of the statistical ``area`` (its key) if given."""
+    rows = []
+    for group in member_groups(data):
+        if area is None:
+            residents = area_levels(data, group)["residents"].sum()
+            rows.append((group, group_delta(data, group), float(residents)))
+        else:
+            levels = area_levels(data, group)
+            at = int(np.flatnonzero(levels["area"] == area)[0])
+            rows.append((group, float(levels["delta"][at]), float(levels["residents"][at])))
+    return rows
 
 
 def case_indicators(data) -> dict:

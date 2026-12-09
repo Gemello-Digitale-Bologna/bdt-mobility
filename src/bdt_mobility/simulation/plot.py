@@ -245,3 +245,74 @@ def plot_ethics_map(values_by_zone, *, label, column, year, year_label="anno"):
         coloraxis_colorbar_title_text=None,
     )
     return fig
+
+
+# ---------------------------------------------------------------------------
+# Fragility: levels of the statistical areas, delta MPI, groups
+# ---------------------------------------------------------------------------
+
+POLICY_COLOR = {"light": "#a50f15", "dark": "#ef3b2c"}
+# Very low to very high: grey, then from yellow to red.
+_LEVEL_STEPS = ("#ffd92f", "#fd9b2c", "#f4592a", "#e0101a")
+LEVEL_COLORS = {"light": ("#d9d9d4", *_LEVEL_STEPS), "dark": ("#55554f", *_LEVEL_STEPS)}
+# Statistical areas keeping their level, behind the ones changing it.
+UNCHANGED_COLORS = {"light": "#efefea", "dark": "#3c3c37"}
+_TOP_LEGEND = dict(title_text=None, orientation="h", yanchor="bottom", y=1.0, x=0)
+
+
+def _theme():
+    return "dark" if _dark() else "light"
+
+
+def level_colors():
+    """Color of each fragility level, very low to very high."""
+    return LEVEL_COLORS[_theme()]
+
+
+def unchanged_color():
+    return UNCHANGED_COLORS[_theme()]
+
+
+def plot_area_map(gdf, *, color, hover, labels, discrete=None, height=520, name="name",
+                  zoom=10.6, scale="Reds"):
+    """Areas colored by the ``color`` column: the categories of ``discrete`` (name -> color),
+    else ``scale`` from 0 to the maximum. ``name`` is the title of the hover; the ``key`` column
+    locates the areas and comes back as customdata, for the selection."""
+    west, south, east, north = gdf.total_bounds
+    colors = (dict(color_discrete_map=discrete, category_orders={color: list(discrete)})
+              if discrete else
+              dict(color_continuous_scale=scale, range_color=(0, gdf[color].max() or 1)))
+    fig = px.choropleth_map(
+        gdf, geojson=gdf.set_index("key").geometry, locations="key", color=color,
+        hover_name=name, hover_data={"key": False} | hover, custom_data=["key"],
+        labels=labels, center={"lat": (south + north) / 2, "lon": (west + east) / 2},
+        map_style=_map_style(), zoom=zoom, opacity=0.75, **colors,
+    )
+    fig.update_layout(height=height, margin=dict(l=0, r=0, t=40 if discrete else 0, b=0),
+                      legend=_TOP_LEGEND, coloraxis_colorbar_title_text=None,
+                      hoverlabel=dict(bordercolor="gray"))
+    return fig
+
+
+def plot_delta_histogram(values, *, label, count_label, height=600):
+    """Distribution of delta MPI values, e.g. those of a map."""
+    fig = px.histogram(x=list(values), labels={"x": label},
+                       color_discrete_sequence=[POLICY_COLOR[_theme()]], opacity=0.8)
+    fig.update_layout(height=height, margin=dict(l=20, r=20, t=40, b=20),
+                      yaxis_title_text=count_label, bargap=0.05)
+    return fig
+
+
+def plot_group_bars(values, *, names):
+    """Mean delta MPI per group, one horizontal bar each."""
+    fig = go.Figure(go.Bar(
+        x=values, y=names, orientation="h", texttemplate="%{x:.3f}", textposition="outside",
+        cliponaxis=False, marker_color=POLICY_COLOR[_theme()],
+        hovertemplate="%{y}: %{x:.3f}<extra></extra>",
+    ))
+    high = max(values, default=0)
+    fig.update_layout(height=40 + 45 * len(names), margin=dict(l=20, r=50, t=10, b=10),
+                      font=dict(size=15), bargap=0.3,
+                      xaxis=dict(range=[min([0, *values]), high or 1], visible=False),
+                      yaxis=dict(autorange="reversed", automargin=True))
+    return fig

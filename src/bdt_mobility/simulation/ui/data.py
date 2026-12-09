@@ -53,10 +53,12 @@ def get_schema(lang):
 
 @dataclass(frozen=True)
 class Context:
-    """What the model offers, read once per run: the schema and the zones."""
+    """What the model offers, read once per run: the schema, the zones and, with ethics, the
+    statistical areas."""
 
     schema: DashboardSchema
     zones: gpd.GeoDataFrame
+    areas: gpd.GeoDataFrame
     in_zones: np.ndarray
     zones_to_names: dict
     names_in_to_zones: dict
@@ -65,10 +67,12 @@ class Context:
 def load_context() -> Context:
     schema = guarded(get_schema, get_lang())
     zones = guarded(get_adapter().zones)
+    areas = guarded(get_adapter().areas)
     zones_to_names = dict(zip(zones["index"], zones["name"]))
     return Context(
         schema=schema,
         zones=zones,
+        areas=areas,
         in_zones=zones["index"].to_numpy(),
         zones_to_names=zones_to_names,
         names_in_to_zones={name: z for z, name in zones_to_names.items()},
