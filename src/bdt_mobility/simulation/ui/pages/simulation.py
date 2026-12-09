@@ -10,7 +10,7 @@ from bdt_mobility.simulation.ui.components import ethics, transport
 def render(ctx, params, all_params, zone, time):
     header = scenarios.scenario_header()
 
-    c_kpis, c_plot, c_form = st.columns([1, 2, 0.75])
+    c_kpis, c_plot, c_form = st.columns([1, 2, 1], gap="medium")
     with c_form:
         scenarios.params_panel(params)
     with c_plot:

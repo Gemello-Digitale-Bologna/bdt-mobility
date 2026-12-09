@@ -49,11 +49,14 @@ def title_with_download(title, key=None):
     if key is None:
         st.subheader(title)
         return False
-    c1, c2 = st.columns([3,1])
+    # Title on the left, button in the right corner, centered on the title; columns, so a long
+    # title wraps instead of pushing the button to a new line.
+    c1, c2 = st.columns([3, 1], vertical_alignment="center")
     with c1:
         st.subheader(title)
     with c2:
-        return st.button(t("btn_download"), type="primary", key=key)
+        with st.container(horizontal_alignment="right"):
+            return st.button(t("btn_download"), type="primary", key=key)
 
 
 def _download_js(file_name, df):

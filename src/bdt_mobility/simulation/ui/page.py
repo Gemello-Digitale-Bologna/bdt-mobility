@@ -39,6 +39,14 @@ def style():
             font-size: 28px;
             font-weight: 600;
         }
+        /* language selector beside the title: the title has more padding above */
+        div.st-key-language{
+            margin-top: 20px;
+        }
+        /* download buttons beside a subheader: the subheader has 4px more padding below */
+        div[class*="st-key-download_"]{
+            margin-top: 12px;
+        }
         /* the theme watcher draws nothing: no space for it */
         div.st-key-theme_watcher{
             display: none;
@@ -81,16 +89,16 @@ def watch_theme():
 
 
 def title_and_language():
-    st.title(t("dashboard_title"))
-
-    # Language selector - placed below title to avoid overlap with Streamlit header
-    col_title, col_lang = st.columns([6, 1])
+    col_title, col_lang = st.columns([6, 1], vertical_alignment="center")
+    with col_title:
+        st.title(t("dashboard_title"))
     with col_lang:
         lang_options = {"Italiano": "it", "English": "en"}
         current_lang = get_lang()
         current_label = [k for k, v in lang_options.items() if v == current_lang][0]
         selected_label = st.selectbox("Language", list(lang_options.keys()),
-                                      index=list(lang_options.keys()).index(current_label))
+                                      index=list(lang_options.keys()).index(current_label),
+                                      label_visibility="collapsed", key="language")
         selected_lang = lang_options[selected_label]
         if selected_lang != current_lang:
             st.session_state["__lang__"] = selected_lang
