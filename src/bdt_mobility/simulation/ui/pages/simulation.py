@@ -18,7 +18,7 @@ def render(ctx, params, all_params, zone, time):
         for name in transport.CHARTS:
             transport.chart(ctx, name, [result], zone, time, download=True)
         if ctx.schema.ethics_enabled and result.ethics is not None:
-            ethics.section(ctx.schema, result)
+            ethics.section(ctx, result, download=True)
     with c_kpis:
         st.subheader(t("header_indicators"))
         transport.kpi_list(ctx.schema, result)

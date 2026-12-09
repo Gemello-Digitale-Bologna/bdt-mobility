@@ -121,15 +121,14 @@ def _download_js(file_name, df):
             """ % (file_name, df.to_csv())
 
 
-def _download_body(name, file_name, df_function):
+def _download_body(name, file_name, make_df, options):
     st.write(t("dialog_download_progress").format(name))
-    include_reference = st.checkbox(t("dialog_download_include_ref"), value=True)
-    include_modified = st.checkbox(t("dialog_download_include_mod"), value=True)
-    include_zones = st.checkbox(t("dialog_download_include_zones"), value=False)
-    df = df_function(include_reference, include_modified, include_zones)
+    flags = [st.checkbox(label, value=default) for label, default in options]
+    df = make_df(*flags)
     components.html(_download_js(file_name, df), height=44)
 
 
-def download_dialog(name, file_name, df_function):
+def download_dialog(name, file_name, make_df, options=()):
+    """CSV of ``make_df(*flags)``, one flag per ``(label, default)`` checkbox of ``options``."""
     # Built when opened, so the title follows the language.
-    st.dialog(t("dialog_download_title"))(_download_body)(name, file_name, df_function)
+    st.dialog(t("dialog_download_title"))(_download_body)(name, file_name, make_df, options)

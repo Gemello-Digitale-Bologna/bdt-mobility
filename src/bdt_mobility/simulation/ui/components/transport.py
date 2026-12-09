@@ -100,7 +100,10 @@ def chart(ctx, name, results, zone, time, *, download=False):
     title = t(spec["title"])
     if title_with_download(title, spec["download"] if download else None):
         download_dialog(title, f"{spec['metric']}.csv",
-                        partial(prepare_dataframe, ctx, results[0], spec["metric"]))
+                        partial(prepare_dataframe, ctx, results[0], spec["metric"]),
+                        options=[(t("dialog_download_include_ref"), True),
+                                 (t("dialog_download_include_mod"), True),
+                                 (t("dialog_download_include_zones"), False)])
     figs = [spec["plot"](result, zone, time) for result in results]
     if len(figs) == 1:
         st.plotly_chart(figs[0], width='stretch')
