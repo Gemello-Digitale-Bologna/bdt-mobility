@@ -59,23 +59,64 @@ def title_with_download(title, key=None):
 
 def _download_js(file_name, df):
     return """
+            <style>
+                body { margin: 0; }
+                /* Streamlit primary button */
+                #picker {
+                    background-color: rgb(255, 75, 75);
+                    border: 1px solid rgb(255, 75, 75);
+                    border-radius: 0.5rem;
+                    color: white;
+                    cursor: pointer;
+                    font-family: "Source Sans", sans-serif;
+                    font-size: 1rem;
+                    line-height: 1.6;
+                    min-height: 2.5rem;
+                    padding: 0.25rem 0.75rem;
+                }
+                #picker:hover { filter: brightness(0.92); }
+                #picker:focus-visible { outline: 2px solid rgba(255, 75, 75, 0.5); outline-offset: 2px; }
+            </style>
             <button type="button" id="picker">Download</button>
             <script>
+                const name = '%s';
+                const blob = new Blob([`%s`], {type: 'text/csv'});
+                const close = () => parent.document.querySelector('[aria-label="Close"]').click();
                 async function run() {
-                    const handle = await showSaveFilePicker({
-                        suggestedName: '%s',
-                        types: [{
-                            description: 'CSV Data',
-                            accept: {'text/plain': ['.csv']},
-                        }],
-                    });
-                    const blob = new Blob([`%s`]);
-                    const writableStream = await handle.createWritable();
-                    await writableStream.write(blob);
-                    await writableStream.close();
-                    parent.document.querySelector('[aria-label="Close"]').click()
+                    if (window.showSaveFilePicker) {
+                        const handle = await showSaveFilePicker({
+                            suggestedName: name,
+                            types: [{
+                                description: 'CSV Data',
+                                accept: {'text/plain': ['.csv']},
+                            }],
+                        });
+                        const writableStream = await handle.createWritable();
+                        await writableStream.write(blob);
+                        await writableStream.close();
+                        close();
+                    } else {
+                        // Firefox, Safari: no file picker, plain download from the app page, outside
+                        // the sandbox and the dialog
+                        const doc = parent.document;
+                        const a = doc.createElement('a');
+                        a.href = parent.URL.createObjectURL(new parent.Blob([blob], {type: 'text/csv'}));
+                        a.download = name;
+                        doc.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        setTimeout(() => parent.URL.revokeObjectURL(a.href), 60000);
+                        close();
+                    }
                 }
                 document.getElementById("picker").onclick = run
+                // the srcdoc iframe does not load the app font; Firefox may refuse a font of another
+                // document
+                try {
+                    parent.document.fonts.forEach(f => {
+                        if (f.family.includes('Source Sans')) document.fonts.add(f)
+                    })
+                } catch (e) {}
             </script>
             """ % (file_name, df.to_csv())
 
@@ -86,7 +127,7 @@ def _download_body(name, file_name, df_function):
     include_modified = st.checkbox(t("dialog_download_include_mod"), value=True)
     include_zones = st.checkbox(t("dialog_download_include_zones"), value=False)
     df = df_function(include_reference, include_modified, include_zones)
-    components.html(_download_js(file_name, df), height=30)
+    components.html(_download_js(file_name, df), height=44)
 
 
 def download_dialog(name, file_name, df_function):
