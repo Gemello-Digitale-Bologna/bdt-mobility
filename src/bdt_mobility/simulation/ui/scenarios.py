@@ -41,13 +41,14 @@ def flatten(params):
 
 def restore_widget_state(all_params):
     # Streamlit drops the state of widgets not rendered in a run (any page but the scenario
-    # editor): restore the last evaluated values, not the defaults. Values still there are
-    # written back too: a slider whose label changes (language) is a new widget, which starts
-    # from this value.
-    evaluated = st.session_state.get('__evaluated_params__', {})
+    # editor): restore the values of the last run, so that changes not simulated yet survive a
+    # visit to another page. Values still there are written back too: a slider whose label
+    # changes (language) is a new widget, which starts from this value.
+    last = st.session_state.get('__slider_values__', {})
     for p in all_params:
         st.session_state[p['name']] = st.session_state.get(
-            p['name'], evaluated.get(p['name'], p['value']))
+            p['name'], last.get(p['name'], p['value']))
+    st.session_state['__slider_values__'] = get_params(all_params)
 
 
 def get_params(all_params):
@@ -101,14 +102,17 @@ def init_session(all_params):
                    st.session_state['__evaluated_params__'])
 
 
-def sync_result(all_params):
-    """Evaluate the sliders' values when they changed: the result becomes the active scenario.
-    Called before anything renders, so every part of the page sees the same scenario."""
-    current_params = get_params(all_params)
-    if current_params != st.session_state['__evaluated_params__']:
-        st.session_state['__result__'] = evaluate(all_params, current_params)
-        st.session_state['__evaluated_params__'] = current_params
-        st.session_state['__model_changed__'] = True
+def pending(all_params):
+    """Whether the sliders differ from the parameters of the active scenario."""
+    return get_params(all_params) != st.session_state['__evaluated_params__']
+
+
+def simulate(all_params):
+    """Evaluate the sliders' values: the result becomes the active scenario of every page."""
+    params = get_params(all_params)
+    st.session_state['__result__'] = evaluate(all_params, params)
+    st.session_state['__evaluated_params__'] = params
+    st.session_state['__model_changed__'] = True
 
 
 def active_result():
@@ -205,11 +209,17 @@ def _on_select(all_params):
 
 def scenario_selector(all_params):
     """The active scenario among the saved ones; choosing one loads it. A modified scenario is
-    not saved: the selector shows it as its placeholder, and choosing its origin restores it."""
+    not saved, nor are sliders not simulated yet: the selector shows the scenario as its
+    placeholder, and choosing its origin restores it. Below, a warning while the sliders are
+    a new scenario not simulated yet."""
+    is_pending = pending(all_params)
     st.session_state["active_scenario"] = (
-        None if st.session_state['__model_changed__'] else st.session_state['__model_name__'])
+        None if st.session_state['__model_changed__'] or is_pending
+        else st.session_state['__model_name__'])
     st.selectbox(t("sidebar_scenario"), get_saved_models_list(), key="active_scenario",
                  placeholder=scenario_label(), on_change=_on_select, args=(all_params,))
+    if is_pending:
+        st.warning(t("sidebar_pending"), icon=":material/edit_note:")
 
 
 def _load_body(all_params):

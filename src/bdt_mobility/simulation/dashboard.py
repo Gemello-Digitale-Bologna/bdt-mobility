@@ -30,7 +30,6 @@ params = scenarios.build_params(ctx.schema)
 all_params = scenarios.flatten(params)
 scenarios.restore_widget_state(all_params)
 scenarios.init_session(all_params)
-scenarios.sync_result(all_params)
 
 page.style()
 page.watch_theme()

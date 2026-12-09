@@ -23,6 +23,7 @@ error_service = (
 # ===========================================================================
 # Buttons
 # ===========================================================================
+btn_simulate = "Simulate"
 btn_save = "Save scenario"
 btn_load = "Load scenario"
 btn_download = "Download data"
@@ -35,6 +36,7 @@ nav_emissions = "Emissions"
 nav_ethics = "Ethics"
 nav_comparison = "Comparison"
 sidebar_scenario = "Active scenario"
+sidebar_pending = "You are working on a new scenario: press **Simulate** in *Edit scenarios* to apply it to every page."
 
 # ===========================================================================
 # Parameter groups

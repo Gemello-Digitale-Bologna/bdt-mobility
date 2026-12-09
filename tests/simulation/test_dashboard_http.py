@@ -106,24 +106,48 @@ def test_focus_pages_split_the_kpis(backend):
     assert "Emissioni (" in emissions and "Emissioni (" not in transport
 
 
-def test_slider_change_reevaluates_once_for_every_page(backend):
+def _pending(at: AppTest) -> bool:
+    """The sidebar warns of a new scenario not simulated yet."""
+    return any("Simula" in w.value for w in at.sidebar.warning)
+
+
+def test_sliders_do_not_evaluate_until_simulate(backend):
     at = _app()
     at.run()
     _goto(at, "edit")
     assert len(at.slider) == 23
+    assert at.button(key="simulate").disabled and not _pending(at)  # nothing to simulate
     at.slider(key="exempted vehicles %").set_value(0.30).run()
+    assert not at.exception
+    assert len(backend.calls) == 1  # moving a slider does not evaluate
+    assert _pending(at) and not at.button(key="simulate").disabled
+    assert "modifica" not in at.sidebar.selectbox(key="active_scenario").placeholder
+
+
+def test_simulate_makes_the_result_active_for_every_page(backend):
+    at = _app()
+    at.run()
+    before = at.session_state["__result__"]
+    _goto(at, "edit")
+    at.slider(key="exempted vehicles %").set_value(0.30).run()
+    at.button(key="simulate").click().run()
     assert not at.exception
     assert len(backend.calls) == 2
     assert backend.calls[1]["exempted vehicles %"] == pytest.approx(0.30)
+    assert not _pending(at) and at.button(key="simulate").disabled
     assert "modifica" in at.sidebar.selectbox(key="active_scenario").placeholder
-    at.run()  # an unrelated rerun does not evaluate again
-    _goto(at, "transport")  # nor does another page: it shows the same scenario
+    simulated = at.session_state["__result__"]
+    assert simulated is not before
+    for url_path in ("overview", "transport", "emissions", "ethics", "comparison"):
+        _goto(at, url_path)  # every page shows the simulated scenario, none evaluates again
+        assert not at.exception
+        assert at.session_state["__result__"] is simulated
     assert len(backend.calls) == 2
-    assert at.session_state["__result__"] is not None
 
 
 def test_slider_values_survive_language_switch_and_navigation(backend):
-    """Sliders not rendered in a run lose their widget state: values must be restored."""
+    """Sliders not rendered in a run lose their widget state: changes not simulated yet must
+    be restored, and stay pending."""
     at = _app()
     at.run()
     _goto(at, "edit")
@@ -137,15 +161,17 @@ def test_slider_values_survive_language_switch_and_navigation(backend):
     _goto(at, "edit")  # ... and back
     assert not at.exception
     assert at.session_state["exempted vehicles %"] == pytest.approx(0.30)
-    assert len(backend.calls) == 2  # no re-evaluation along the way
+    assert not at.button(key="simulate").disabled  # still to simulate
+    assert len(backend.calls) == 1  # no evaluation along the way
 
 
-def test_sidebar_loads_a_saved_scenario_without_evaluating(backend):
+def test_loading_a_saved_scenario_sets_the_sliders_without_evaluating(backend):
     at = _app()
     at.run()
     _goto(at, "edit")
     example = at.sidebar.selectbox(key="active_scenario").value
     at.slider(key="exempted vehicles %").set_value(0.30).run()
+    at.button(key="simulate").click().run()
     modified = at.session_state["__result__"]
     params = at.session_state["__evaluated_params__"]
     at.session_state["__saved_models__"]["altro"] = (modified, params)
@@ -153,10 +179,27 @@ def test_sidebar_loads_a_saved_scenario_without_evaluating(backend):
     assert not at.exception
     assert at.session_state["exempted vehicles %"] == pytest.approx(0.15)
     assert at.session_state["__result__"] is not modified
+    assert at.button(key="simulate").disabled  # the sliders are the loaded scenario
     at.sidebar.selectbox(key="active_scenario").set_value("altro").run()
     assert at.session_state["exempted vehicles %"] == pytest.approx(0.30)
     assert at.session_state["__result__"] is modified
     assert len(backend.calls) == 2  # loading never evaluates
+
+
+def test_reselecting_the_scenario_discards_changes_not_simulated(backend):
+    at = _app()
+    at.run()
+    _goto(at, "edit")
+    example = at.sidebar.selectbox(key="active_scenario").value
+    at.slider(key="exempted vehicles %").set_value(0.30).run()
+    assert at.sidebar.selectbox(key="active_scenario").value is None  # a new scenario
+    _goto(at, "overview")  # the warning stays visible on every page
+    assert _pending(at)
+    at.sidebar.selectbox(key="active_scenario").set_value(example).run()
+    assert not at.exception
+    assert at.session_state["exempted vehicles %"] == pytest.approx(0.15)
+    assert not _pending(at)
+    assert len(backend.calls) == 1
 
 
 def test_api_down_shows_a_message_not_a_traceback(api_down):
@@ -176,5 +219,6 @@ def test_model_failure_during_session_shows_a_message(backend, monkeypatch):
     monkeypatch.setattr(backend, "evaluate", broken)
     _goto(at, "edit")
     at.slider(key="exempted vehicles %").set_value(0.30).run()
+    at.button(key="simulate").click().run()
     assert not at.exception
     assert at.error and "servizio di simulazione" in at.error[0].value

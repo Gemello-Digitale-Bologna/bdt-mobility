@@ -1,4 +1,4 @@
-"""Edit scenarios: the parameters of the active scenario, save and load."""
+"""Edit scenarios: tune the parameters, simulate them, save and load scenarios."""
 
 import streamlit as st
 
@@ -9,10 +9,16 @@ from bdt_mobility.simulation.ui.components import transport
 
 def render(ctx, params, all_params):
     st.header(t("nav_edit"))
+    pending = scenarios.pending(all_params)
     with st.container(horizontal=True):
-        if st.button(t("btn_save"), type="primary"):
+        if st.button(t("btn_simulate"), type="primary", icon=":material/play_arrow:",
+                     disabled=not pending, key="simulate"):
+            with st.spinner(t("spinner_evaluating")):
+                scenarios.simulate(all_params)
+            st.rerun()  # the sidebar, drawn before, shows the new active scenario
+        if st.button(t("btn_save"), key="save"):
             scenarios.save_dialog()
-        if st.button(t("btn_load"), type="primary"):
+        if st.button(t("btn_load"), key="load"):
             scenarios.load_dialog(all_params)
     c_params, c_kpis = st.columns([2, 1], gap="medium")
     with c_params:

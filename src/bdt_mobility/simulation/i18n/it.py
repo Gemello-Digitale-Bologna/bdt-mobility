@@ -23,6 +23,7 @@ error_service = (
 # ===========================================================================
 # Buttons
 # ===========================================================================
+btn_simulate = "Simula"
 btn_save = "Salva scenario"
 btn_load = "Carica scenario"
 btn_download = "Scarica dati"
@@ -35,6 +36,7 @@ nav_emissions = "Emissioni"
 nav_ethics = "Etica"
 nav_comparison = "Confronto"
 sidebar_scenario = "Scenario attivo"
+sidebar_pending = "Stai lavorando su un nuovo scenario: premi **Simula** in *Modifica scenari* per applicarlo a tutte le pagine."
 
 # ===========================================================================
 # Parameter groups
