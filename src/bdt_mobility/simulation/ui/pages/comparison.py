@@ -7,7 +7,8 @@ from bdt_mobility.simulation.ui import scenarios
 from bdt_mobility.simulation.ui.components import transport
 
 
-def render(ctx, zone, time):
+def render(ctx):
+    zone, time = transport.header_with_settings(ctx, t("nav_comparison"))
     c1, c2 = st.columns(2)
     with c1:
         result1 = scenarios.scenario_picker(t("scenario_a"))

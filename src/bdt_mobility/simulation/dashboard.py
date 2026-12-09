@@ -13,9 +13,12 @@ if __name__ == "__main__":
 # the model at all. See docs/simulation/architecture.md.
 # (A comment, not a string: Streamlit "magic" would render a bare string literal.)
 
+import streamlit as st
+
+from bdt_mobility.simulation.session_lang import t
 from bdt_mobility.simulation.ui import page, scenarios
 from bdt_mobility.simulation.ui.data import load_context
-from bdt_mobility.simulation.ui.pages import comparison, simulation
+from bdt_mobility.simulation.ui.pages import comparison, edit, focus, overview
 from bdt_mobility.simulation.view import set_map
 
 page.setup()
@@ -27,13 +30,27 @@ params = scenarios.build_params(ctx.schema)
 all_params = scenarios.flatten(params)
 scenarios.restore_widget_state(all_params)
 scenarios.init_session(all_params)
+scenarios.sync_result(all_params)
 
 page.style()
-page.title_and_language()
 page.watch_theme()
-zone, time = page.toolbar(ctx, all_params)
 
-if page.current_view() == page.COMPARISON:
-    comparison.render(ctx, zone, time)
-elif page.current_view() == page.SIMULATION:
-    simulation.render(ctx, params, all_params, zone, time)
+# Function pages: the url_path is the page id (AppTest selects a page by it).
+pages = [
+    st.Page(lambda: overview.render(ctx), title=t("nav_overview"),
+            icon=":material/dashboard:", url_path="overview", default=True),
+    st.Page(lambda: edit.render(ctx, params, all_params), title=t("nav_edit"),
+            icon=":material/tune:", url_path="edit"),
+    st.Page(lambda: focus.transport_page(ctx), title=t("nav_transport"),
+            icon=":material/directions_car:", url_path="transport"),
+    st.Page(lambda: focus.emissions_page(ctx), title=t("nav_emissions"),
+            icon=":material/co2:", url_path="emissions"),
+]
+if ctx.schema.ethics_enabled:
+    pages.append(st.Page(lambda: focus.ethics_page(ctx), title=t("nav_ethics"),
+                         icon=":material/diversity_3:", url_path="ethics"))
+pages.append(st.Page(lambda: comparison.render(ctx), title=t("nav_comparison"),
+                     icon=":material/compare:", url_path="comparison"))
+navigation = st.navigation(pages, position="hidden")
+page.sidebar(pages, all_params)
+navigation.run()

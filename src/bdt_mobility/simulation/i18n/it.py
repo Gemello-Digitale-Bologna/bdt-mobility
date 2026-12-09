@@ -25,10 +25,16 @@ error_service = (
 # ===========================================================================
 btn_save = "Salva scenario"
 btn_load = "Carica scenario"
-btn_compare = ">> Confronto"
-btn_back = "<< Simulazione"
 btn_download = "Scarica dati"
 btn_confirm = "Conferma"
+
+nav_overview = "Panoramica"
+nav_edit = "Modifica scenari"
+nav_transport = "Trasporti"
+nav_emissions = "Emissioni"
+nav_ethics = "Etica"
+nav_comparison = "Confronto"
+sidebar_scenario = "Scenario attivo"
 
 # ===========================================================================
 # Parameter groups
@@ -114,14 +120,14 @@ dialog_save_error_reserved = (
 dialog_save_error_exists = (
     "**Errore:** Il nome \u00e8 gi\u00e0 stato utilizzato: scegliere un altro nome!"
 )
+dialog_load_title = "Caricamento scenario"
+dialog_load_warning = "**Attenzione!** Eventuali modifiche ai parametri andranno perse."
+dialog_load_name = "Nome dello scenario"
+dialog_load_placeholder = "Nessuno scenario disponibile"
 
 # ===========================================================================
 # Load dialog
 # ===========================================================================
-dialog_load_title = "Caricamento scenaro"
-dialog_load_warning = "**Attenzione!** Eventuali modifiche ai parametri andranno perse."
-dialog_load_name = "Nome dello scenario"
-dialog_load_placeholder = "Nessuno scenario disponible"
 
 # ===========================================================================
 # KPI categories

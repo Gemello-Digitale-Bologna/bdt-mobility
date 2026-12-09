@@ -13,6 +13,8 @@ import importlib.util
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from tests.simulation.test_dashboard_http import PAGES, _goto
+
 pytestmark = pytest.mark.simulation
 
 _TIMEOUT = 120  # seconds — covers model init + 100-sample evaluate()
@@ -44,39 +46,26 @@ def test_dashboard_loads(app):
 # ---------------------------------------------------------------------------
 
 def test_dashboard_title(app):
-    # Title should be present (language-agnostic check)
-    assert len(app.title) > 0
+    assert app.sidebar.subheader[0].value.startswith("Digital Twin Studio")
 
 
-def test_dashboard_initial_scenario_header(app):
-    # Scenario header should be present
-    assert len(app.header) > 0
+def test_dashboard_starts_on_the_overview(app):
+    assert app.header[0].value == "Panoramica"
+    assert not app.slider
 
 
-def test_dashboard_simulation_buttons_present(app):
-    # Should have at least 3 buttons (save, load, compare)
-    assert len(app.button) >= 3
+# ---------------------------------------------------------------------------
+# Pages
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("url_path", PAGES)
+def test_every_page_renders(app, url_path):
+    _goto(app, url_path)
+    assert not app.exception
 
 
-def test_dashboard_parameter_sliders_rendered(app):
+def test_edit_page_has_parameters_save_and_load(app):
+    _goto(app, "edit")
     assert len(app.slider) > 0
-
-
-# ---------------------------------------------------------------------------
-# Navigation: Simulazione → Comparazione
-# ---------------------------------------------------------------------------
-
-def test_dashboard_navigation_to_comparison():
-    at = _app()
-    at.run()
-    assert not at.exception
-
-    # Click the compare button (should be the third button)
-    compare_button = at.button[2]
-    compare_button.click()
-    at.run()
-
-    assert not at.exception
-    assert at.session_state["__selected__"] == "Comparazione"
-    # Should now have a back button
-    assert len(at.button) >= 1
+    assert len(app.button) >= 2  # save, load
+    assert app.sidebar.selectbox(key="active_scenario").options

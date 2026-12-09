@@ -41,9 +41,17 @@ def prepare_dataframe(ctx, result, metric, include_ref, include_mod, include_zon
     return df
 
 
-def kpi_list(schema, result):
+def kpi_dimension(group):
+    """``"emissions"`` or ``"transport"``: the focus page of a KPI group."""
+    return "emissions" if any("emissions" in name for name in group["kpis"]) else "transport"
+
+
+def kpi_list(schema, result, dimension=None):
+    """KPIs of the result by group; only the groups of ``dimension`` when given."""
     kpis = result.kpis
     for c in schema.kpi_groups:
+        if dimension and kpi_dimension(c) != dimension:
+            continue
         st.markdown(f'**{c["label"]}**')
         for p, l in c['kpis'].items():
             if p in kpis.keys():
@@ -51,13 +59,13 @@ def kpi_list(schema, result):
 
 
 def viz_settings(ctx):
-    """Settings expander; returns the zone argument of the plots (0 whole area, -1 map, else
+    """Settings popover; returns the zone argument of the plots (0 whole area, -1 map, else
     zone ids) and the time window."""
     ZONE = 0
     TIME = (to_time(0), to_time(3600 * 24))
     names_in_to_zones = ctx.names_in_to_zones
-    with st.container(key="custom_viz_setup_expander"):
-        with st.expander(t("viz_settings"), False):
+    with st.container(horizontal_alignment="right"):
+        with st.popover(t("viz_settings"), icon=":material/tune:"):
             viewtype = st.selectbox(t("viz_type"), [t("viz_full_area"), t("viz_zone_selection"), t("viz_map")])
             if viewtype == t("viz_zone_selection"):
                 multi_zone = st.checkbox(t("viz_multi_zone"))
@@ -91,6 +99,16 @@ def viz_settings(ctx):
                 case _:
                     ZONE = 0
     return ZONE, TIME
+
+
+def header_with_settings(ctx, title):
+    """Page header with the visualization settings on its right; returns them (see
+    :func:`viz_settings`)."""
+    c_title, c_settings = st.columns([3, 1], vertical_alignment="center")
+    with c_title:
+        st.header(title)
+    with c_settings:
+        return viz_settings(ctx)
 
 
 def chart(ctx, name, results, zone, time, *, download=False):

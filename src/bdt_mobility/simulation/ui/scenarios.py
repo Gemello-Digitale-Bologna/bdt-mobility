@@ -40,12 +40,14 @@ def flatten(params):
 
 
 def restore_widget_state(all_params):
-    # Streamlit drops the state of widgets not rendered in a run (comparison view,
-    # st.rerun() on a language switch): restore the last evaluated values, not the defaults.
+    # Streamlit drops the state of widgets not rendered in a run (any page but the scenario
+    # editor): restore the last evaluated values, not the defaults. Values still there are
+    # written back too: a slider whose label changes (language) is a new widget, which starts
+    # from this value.
+    evaluated = st.session_state.get('__evaluated_params__', {})
     for p in all_params:
-        if p['name'] not in st.session_state:
-            st.session_state[p['name']] = st.session_state.get(
-                '__evaluated_params__', {}).get(p['name'], p['value'])
+        st.session_state[p['name']] = st.session_state.get(
+            p['name'], evaluated.get(p['name'], p['value']))
 
 
 def get_params(all_params):
@@ -90,7 +92,6 @@ def init_session(all_params):
             st.session_state['__result__'] = evaluate(all_params, get_params(all_params))
         st.session_state['__evaluated_params__'] = get_params(all_params)
         st.session_state['__saved_models__'] = {}
-        st.session_state['__selected__'] = "Simulazione"
     if "__model_name__" not in st.session_state.keys():
         st.session_state["__model_name_key__"] = "scenario_example"
         st.session_state["__model_name__"] = t("scenario_example")
@@ -100,15 +101,18 @@ def init_session(all_params):
                    st.session_state['__evaluated_params__'])
 
 
-def current_result(all_params, header):
-    """Result of the sliders' values, evaluated when they changed; ``header`` is the placeholder
-    of :func:`scenario_header`, marked modified on a new evaluation."""
+def sync_result(all_params):
+    """Evaluate the sliders' values when they changed: the result becomes the active scenario.
+    Called before anything renders, so every part of the page sees the same scenario."""
     current_params = get_params(all_params)
     if current_params != st.session_state['__evaluated_params__']:
         st.session_state['__result__'] = evaluate(all_params, current_params)
         st.session_state['__evaluated_params__'] = current_params
         st.session_state['__model_changed__'] = True
-        header.header(t("scenario_header_modified").format(get_model_name()))
+
+
+def active_result():
+    """Result of the active scenario, read by every view."""
     return st.session_state['__result__']
 
 
@@ -130,18 +134,14 @@ def get_model_name():
 # Sections
 # ---------------------------------------------------------------------------
 
-def scenario_header():
-    """Header with the scenario name; returns its placeholder (see :func:`current_result`)."""
-    placeholder = st.empty()
-    if st.session_state['__model_changed__']:
-        placeholder.header(t("scenario_header_modified").format(get_model_name()))
-    else:
-        placeholder.header(t("scenario_header").format(get_model_name()))
-    return placeholder
+def scenario_label():
+    """Name of the active scenario, marked when modified."""
+    key = "scenario_header_modified" if st.session_state['__model_changed__'] else "scenario_header"
+    return t(key).format(get_model_name())
 
 
 def params_panel(params):
-    st.header(t("header_parameters"))
+    st.subheader(t("header_parameters"))
     for g in params:
         with st.expander(f'**{g["name"]}**', False):
             for p in g["params"]:
@@ -188,22 +188,40 @@ def save_dialog():
     st.dialog(t("dialog_save_title"))(_save_body)()
 
 
+def load(all_params, name):
+    """Make the saved scenario *name* the active one, sliders included, without evaluating."""
+    st.session_state['__result__'], pvals = get_saved_model(name)
+    set_params(all_params, pvals)
+    st.session_state['__evaluated_params__'] = dict(pvals)
+    st.session_state['__model_name__'] = name
+    st.session_state.pop('__model_name_key__', None)
+    st.session_state['__model_changed__'] = False
+
+
+def _on_select(all_params):
+    if st.session_state["active_scenario"] is not None:
+        load(all_params, st.session_state["active_scenario"])
+
+
+def scenario_selector(all_params):
+    """The active scenario among the saved ones; choosing one loads it. A modified scenario is
+    not saved: the selector shows it as its placeholder, and choosing its origin restores it."""
+    st.session_state["active_scenario"] = (
+        None if st.session_state['__model_changed__'] else st.session_state['__model_name__'])
+    st.selectbox(t("sidebar_scenario"), get_saved_models_list(), key="active_scenario",
+                 placeholder=scenario_label(), on_change=_on_select, args=(all_params,))
+
+
 def _load_body(all_params):
     st.markdown(t("dialog_load_warning"))
-    name = st.selectbox(t("dialog_load_name"),
-                        get_saved_models_list(),
-                        placeholder=t("dialog_load_placeholder"),
-                        )
+    name = st.selectbox(t("dialog_load_name"), get_saved_models_list(),
+                        placeholder=t("dialog_load_placeholder"))
     if st.button(t("btn_confirm"), key="confirm-get-saves-model"):
         if name is not None:
-            st.session_state['__result__'], pvals = get_saved_model(name)
-            set_params(all_params, pvals)
-            st.session_state['__evaluated_params__'] = dict(pvals)
-            st.session_state['__model_name__'] = name
-            st.session_state.pop('__model_name_key__', None)
-            st.session_state['__model_changed__'] = False
+            load(all_params, name)
         st.rerun()
 
 
 def load_dialog(all_params):
+    # Built when opened, so the title follows the language.
     st.dialog(t("dialog_load_title"))(_load_body)(all_params)
