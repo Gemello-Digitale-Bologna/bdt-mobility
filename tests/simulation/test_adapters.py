@@ -128,6 +128,7 @@ def test_http_dashboard_modules_do_not_import_the_model():
         "import sys\n"
         "import bdt_mobility.simulation.http_adapter, bdt_mobility.simulation.view\n"
         "import bdt_mobility.simulation.plot, bdt_mobility.simulation.adapter\n"
+        "import bdt_mobility.simulation.ui.ethics_thresholds\n"
         "bad = sorted(m for m in sys.modules if m.startswith(\n"
         "    ('bdt_mobility.model', 'bdt_mobility.modules', 'civic_digital_twins')))\n"
         "assert not bad, bad\n"

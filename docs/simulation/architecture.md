@@ -13,6 +13,7 @@ src/bdt_mobility/simulation/
   session_lang.py   dashboard language in the Streamlit session (t, get_lang, set_lang)
   adapter.py, local_adapter.py, http_adapter.py
   dashboard.py, view.py, plot.py, utils.py
+  ui/               dashboard frame, pages and components
 ```
 
 ```
@@ -195,6 +196,7 @@ the model build with a startup probe (or a generous initial delay) on `/health/l
 | `http_adapter.py` | `HttpAdapter`: calls the REST API with `httpx` |
 | `dashboard.py` | Streamlit app; picks the adapter from `BDT_MOBILITY_API_URL` |
 | `view.py`, `plot.py` | Figures from `MetricSeries` arrays and the zone shapes |
+| `ui/ethics_thresholds.py` | Ethics indicators from `EthicsData` (numpy only): the levels per area and zone as the model sends them, the indicators of a case, the mean delta MPI of a group. The model computes the levels; what to show is decided here |
 | `session_lang.py` | Current language in the Streamlit session; `t()` over `simulation.i18n` |
 
 Both adapters return the same `DashboardSchema` and `MobilityOutput`, and raise
@@ -215,5 +217,5 @@ the backend and drawn by `plot.plot_ethics_map` from plain per-zone values.
 
 | Marker | Files | Data |
 |---|---|---|
-| `unit` | `tests/simulation/api/`, `backend/`, `test_adapters.py`, `test_views.py`, `test_dashboard_http.py` | none — `tests/fakes.py` provides a fake backend built on real `Index` objects |
+| `unit` | `tests/simulation/api/`, `backend/`, `test_adapters.py`, `test_views.py`, `test_ethics_thresholds.py`, `test_dashboard_http.py` | none — `tests/fakes.py` provides a fake backend built on real `Index` objects |
 | `simulation` | `tests/simulation/test_backend.py` | real data: backend and API against the model |

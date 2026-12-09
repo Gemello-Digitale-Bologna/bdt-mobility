@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from bdt_mobility.model.axis import POPULATION
 from bdt_mobility.simulation.backend.output import ethics_group
 
 pytestmark = pytest.mark.simulation
@@ -169,6 +170,53 @@ def test_ethics_data_on_the_areas_and_the_covered_zones(backend, default_output)
             assert all(set(m.values) == set(delta.values) for m in zone.values())
             for z, d in delta.values.items():
                 assert d == pytest.approx(zone["modified"].values[z] - zone["baseline"].values[z])
+
+
+def _fragility_kpis(m, result, case_id):
+    """The indicators of a case computed on the model's own indexes: the reference of the
+    dashboard's :func:`case_indicators`."""
+    from bdt_mobility.modules.ethics.model import CASES, group_values
+
+    out, expose = m.ethical.outputs, getattr(m.ethical.expose, case_id)
+
+    def mean_delta(**group):
+        residents = group_values(result, out.residents[case_id], **group)
+        delta = group_values(result, expose.area_delta_mpi, **group)
+        return float(np.average(delta, weights=residents)) if residents.sum() else float("nan")
+
+    baseline = group_values(result, out.baseline_levels[case_id])
+    modified = group_values(result, out.modified_levels[case_id])
+    raised = modified > baseline
+    axes = CASES[case_id].axes
+    groups = [dict(zip(axes, combo)) for combo in product(
+        *([g for g in POPULATION[a] if g != g.TOTAL] for a in axes))]
+    means = [mean_delta(**{a.name: g for a, g in group.items()}) for group in groups]
+    top, bottom = int(np.nanargmax(means)), int(np.nanargmin(means))
+
+    def key(group):
+        return ethics_group(*(group.get(a, e.TOTAL).name.lower() for a, e in POPULATION.items()))
+
+    delta = group_values(result, expose.area_delta_mpi)
+    return dict(mean=mean_delta(), max=float(delta.max()), raised=int(raised.sum()),
+                raised_residents=int(group_values(result, out.residents[case_id])[raised].sum()),
+                high=(int((baseline >= 3).sum()), int((modified >= 3).sum())),
+                top=(key(groups[top]), means[top]), bottom=(key(groups[bottom]), means[bottom]))
+
+
+def test_ethics_indicators_match_the_model(backend, default_output):
+    """The dashboard computes the indicators from the output data alone: same numbers as
+    computed on the model's own indexes."""
+    from bdt_mobility.model import evaluate_model
+    from bdt_mobility.modules.ethics.model import CASES
+    from bdt_mobility.simulation.ui.ethics_thresholds import case_indicators
+
+    m = backend.model
+    deltas = [getattr(m.ethical.expose, c).area_delta_mpi for c in CASES]
+    result = evaluate_model(m, None, size=_ENSEMBLE_SIZE, rng=_SEED, extra_indexes=deltas)
+    for case_id in CASES:
+        got = case_indicators(default_output.ethics_data[case_id])
+        expected = _fragility_kpis(m, result, case_id)
+        assert got == pytest.approx(expected, rel=1e-9), case_id
 
 
 def test_fragility_levels_count_the_thresholds_below_the_mpi(default_output):
