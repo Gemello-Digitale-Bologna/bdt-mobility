@@ -171,6 +171,20 @@ def test_ethics_data_on_the_areas_and_the_covered_zones(backend, default_output)
                 assert d == pytest.approx(zone["modified"].values[z] - zone["baseline"].values[z])
 
 
+def test_fragility_levels_count_the_thresholds_below_the_mpi(default_output):
+    """The levels the model sends, on the real data: the number of thresholds each MPI value
+    is above, for every area and covered zone, group, without and with the policy."""
+    for case, data in default_output.ethics_data.items():
+        for group in data.areas:
+            for maps in (data.areas[group], data.zones[group]):
+                for state in ("baseline", "modified"):
+                    keys = sorted(maps[state].values)
+                    mpi = np.array([maps[state].values[k] for k in keys])
+                    levels = [maps[f"{state}_level"].values[k] for k in keys]
+                    expected = (mpi[:, None] > np.array(data.thresholds)).sum(axis=1)
+                    np.testing.assert_array_equal(levels, expected, err_msg=f"{case} {group}")
+
+
 def _deltas(output):
     return {case: {g: np.array(list(m.values.values())) for g, m in maps.items()}
             for case, maps in output.ethics.items()}

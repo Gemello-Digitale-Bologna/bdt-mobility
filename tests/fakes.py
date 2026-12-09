@@ -77,12 +77,18 @@ def fake_output(scale: float = 1.0, ethics: bool = True) -> MobilityOutput:
         # zone 1 not covered; area 1 crosses a threshold with the policy
         data = {"elderly": EthicsData(
             thresholds=[1.0, 2.0, 3.0, 4.0],
-            areas={"total/total": {"baseline": EthicsMap("baseline", {0: 1.5, 1: 2.9}),
-                                   "modified": EthicsMap("modified", {0: 1.5, 1: 3.1}),
-                                   "residents": EthicsMap("residents", {0: 100.0, 1: 50.0})}},
-            zones={"total/total": {"baseline": EthicsMap("zone baseline", {0: 1.5, 2: 2.9}),
-                                   "modified": EthicsMap("zone modified", {0: 1.6, 2: 2.7}),
-                                   "residents": EthicsMap("zone residents", {0: 80.0, 2: 70.0})}},
+            areas={"total/total": {
+                "baseline": EthicsMap("baseline", {0: 1.5, 1: 2.9}),
+                "modified": EthicsMap("modified", {0: 1.5, 1: 3.1}),
+                "baseline_level": EthicsMap("baseline levels", {0: 1.0, 1: 2.0}),
+                "modified_level": EthicsMap("modified levels", {0: 1.0, 1: 3.0}),
+                "residents": EthicsMap("residents", {0: 100.0, 1: 50.0})}},
+            zones={"total/total": {
+                "baseline": EthicsMap("zone baseline", {0: 1.5, 2: 2.9}),
+                "modified": EthicsMap("zone modified", {0: 1.6, 2: 2.7}),
+                "baseline_level": EthicsMap("zone baseline levels", {0: 1.0, 2: 2.0}),
+                "modified_level": EthicsMap("zone modified levels", {0: 1.0, 2: 2.0}),
+                "residents": EthicsMap("zone residents", {0: 80.0, 2: 70.0})}},
         )}
     return MobilityOutput(series=series, kpis=kpis, ethics=maps, ethics_data=data)
 

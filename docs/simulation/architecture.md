@@ -130,10 +130,11 @@ failure of the model.
   `enable_ethics` is off. A group is one group per population axis (`ethical_axes` of the
   schema), joined by `ethics_group`, e.g. `"female/total"`: a case has the groups of the axes it
   carries (`ethical_cases`), `total` on the others;
-- `ethics_data`: `{case: EthicsData}`, the data to read the fragility levels: `thresholds`
-  between the levels and, per group, the `baseline` and `modified` MPI and the `residents` by
-  statistical area (keys: `index` of `areas()`) and by covered zone. Indicators (levels, raised
-  areas, means) are computed by the dashboard from these.
+- `ethics_data`: `{case: EthicsData}`, the fragility data: `thresholds` between the levels and,
+  per group, the `baseline` and `modified` MPI, their fragility levels (`baseline_level`,
+  `modified_level`, computed by the model) and the `residents`, by statistical area (keys:
+  `index` of `areas()`) and by covered zone. Indicators (raised areas, means, groups) are
+  computed by the dashboard from these.
 
 `output.py` imports only numpy, so the HTTP dashboard can build these objects from JSON
 without loading the model.

@@ -47,11 +47,12 @@ class EthicsMap:
 
 @dataclass(eq=False)
 class EthicsData:
-    """Data of one case to read its fragility levels: the ``thresholds`` between the levels
-    (a value above ``k`` thresholds is at level ``k``) and, per group (see :func:`ethics_group`),
-    ``{measure: EthicsMap}`` by statistical area (keys: the rows of the backend's areas) and by
-    zone (covered zones only). Measures: ``baseline``, ``modified`` (MPI without and with the
-    policy), ``residents``."""
+    """Fragility data of one case: the ``thresholds`` between the levels (a value above ``k``
+    thresholds is at level ``k``, as the model computes them) and, per group (see
+    :func:`ethics_group`), ``{measure: EthicsMap}`` by statistical area (keys: the rows of the
+    backend's areas) and by zone (covered zones only). Measures: ``baseline``, ``modified``
+    (MPI without and with the policy), ``baseline_level``, ``modified_level`` (fragility level
+    0–4 without and with the policy), ``residents``."""
 
     thresholds: list[float]
     areas: dict[str, dict[str, EthicsMap]]

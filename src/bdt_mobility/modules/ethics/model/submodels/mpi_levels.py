@@ -24,6 +24,7 @@ from bdt_mobility.model.axis import (
     POPULATION_AXES,
     POPULATION_SHAPE,
     AreaGroupIndex,
+    ZoneInGroupIndex,
 )
 
 from ..utils.data_loader import group_array
@@ -41,8 +42,11 @@ LEVEL_OFFSETS = (-1.0, -0.5, 0.5, 1.0)
 
 @define("MpiLevels")
 class MpiLevelsModel(Model):
-    """Thresholds of the fragility levels, ``center + offset · σ`` (``LEVEL_OFFSETS``): the same
-    for every group, area or zone, baseline or modified MPI (read with :func:`fragility_levels`).
+    """Fragility levels of the MPI: the thresholds between them, ``center + offset · σ``
+    (``LEVEL_OFFSETS``), and the level of the MPI of every area and covered zone, per group,
+    without and with the policy. A value is at level ``k`` when it is above ``k`` thresholds:
+    0 (Very Low) to 4 (Very High). The thresholds are the same for every group, area or zone,
+    baseline or modified MPI; the MPI of a zone is the mean of its areas.
     ``center`` is the MPI of the reference area: structural indicators at the base of their
     normalization (their reference value), perceived ones as in the data. ``σ`` is the
     spread of the baseline MPI of the total group over the areas (ddof 1); with
@@ -52,8 +56,10 @@ class MpiLevelsModel(Model):
     ----------
     mpi_weights :
         MPI weight per indicator.
-    baseline_mpi :
-        MPI per area and group, without the policy.
+    baseline_mpi, modified_mpi :
+        MPI per area and group, without and with the policy.
+    zone_baseline_mpi, zone_modified_mpi :
+        MPI per zone and group, without and with the policy.
     """
 
     @inputs
@@ -62,12 +68,19 @@ class MpiLevelsModel(Model):
 
         mpi_weights: Index
         baseline_mpi: AreaGroupIndex
+        modified_mpi: AreaGroupIndex
+        zone_baseline_mpi: ZoneInGroupIndex
+        zone_modified_mpi: ZoneInGroupIndex
 
     @outputs
     class Outputs:
         """Outputs of :class:`MpiLevelsModel`."""
 
         thresholds: Index
+        baseline_levels: AreaGroupIndex
+        modified_levels: AreaGroupIndex
+        zone_baseline_levels: ZoneInGroupIndex
+        zone_modified_levels: ZoneInGroupIndex
 
     @config
     class Config:
@@ -133,9 +146,25 @@ class MpiLevelsModel(Model):
             np.array(LEVEL_OFFSETS),
             axes=(FRAGILITY_THRESHOLD_AXIS,),
         )
-        return MpiLevelsModel.Outputs(
-            thresholds=Index(
-                f"fragility thresholds {case.name}", center + offsets * sigma,
-                axes=(FRAGILITY_THRESHOLD_AXIS,),
+        thresholds = Index(
+            f"fragility thresholds {case.name}", center + offsets * sigma,
+            axes=(FRAGILITY_THRESHOLD_AXIS,),
+        )
+
+        def levels(index_type, mpi, name):
+            # the number of thresholds the value is above
+            return index_type(
+                f"{name} {case.name}", (mpi > thresholds).sum(axis=FRAGILITY_THRESHOLD_AXIS)
             )
+
+        return MpiLevelsModel.Outputs(
+            thresholds=thresholds,
+            baseline_levels=levels(AreaGroupIndex, inputs.baseline_mpi, "baseline levels"),
+            modified_levels=levels(AreaGroupIndex, inputs.modified_mpi, "modified levels"),
+            zone_baseline_levels=levels(
+                ZoneInGroupIndex, inputs.zone_baseline_mpi, "zone baseline levels"
+            ),
+            zone_modified_levels=levels(
+                ZoneInGroupIndex, inputs.zone_modified_mpi, "zone modified levels"
+            ),
         )

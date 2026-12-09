@@ -70,7 +70,7 @@ Together: `ΔMPI = k · effect · v · Σ mpi_weight · sensibility · x`.
 | `utils/normalization.py` | the techniques `as_is`, `reference_range`, `column_min_max`, `ratio`; `Scale`, `value_range`, `reference_value` |
 | `utils/data_loader.py` | `load_indicators(case)`, `indicator_array`, `group_array`, `zone_crosswalk`, `projection_matrix` |
 | `submodels/` | [H.1] `NormalizationModel`, [H.2] `CareTimeEffectModel`, `TicketBurdenEffectModel`, [H.3] `VulnerabilityModel`, [H.4] `MpiModel`, [H.6] `MpiLevelsModel`, [H.5] `ProjectionModel` |
-| `ethical_model.py` | [H] `EthicalModel`, the three case models; `yearly_indicators_index`, `delta_mpi_map`, `group_values`, `fragility_levels` |
+| `ethical_model.py` | [H] `EthicalModel`, the three case models; `yearly_indicators_index`, `delta_mpi_map`, `group_values` |
 | `submodels/care_ethical_model.py` | [H] `CareEthicalModel` |
 | `submodels/ticket_burden_ethical_model.py` | [H] `TicketBurdenEthicalModel` |
 
@@ -193,21 +193,25 @@ CareEthicalModel (elderly, minors)        Inputs: i_p_* policy window, i_b_* beh
   [H.3] VulnerabilityModel                v = Σ w · x relative to the mean area of the total
   [H.4] MpiModel                          x' = x · (1 + k · effect · sensibility · v)
                                           Σ w · x (baseline) and Σ w · x' (modified); ΔMPI
-  [H.6] MpiLevelsModel                    thresholds of the fragility levels 0–4: center ± 0.5σ / ± 1σ,
-                                          center the MPI of the reference area, σ over the areas
   [H.5] ProjectionModel                   ΔMPI, baseline and modified MPI per area → zones,
                                           Σ w · area / Σ w, w = share · residents of the group
+  [H.6] MpiLevelsModel                    thresholds of the fragility levels 0–4: center ± 0.5σ / ± 1σ,
+                                          center the MPI of the reference area, σ over the areas;
+                                          level of each area and zone MPI, without and with the
+                                          policy: the number of thresholds it is above
 TicketBurdenEthicalModel (income)         Inputs: i_p_cost, euro class split, indicators, weights, k
   [H.1] NormalizationModel                as above
   [H.2] TicketBurdenEffectModel           ticket cost against the acceptable cost of each group's income
                                           (indicators median_income and perfam_r60, not normalized)
   [H.4] MpiModel                          as above, with v = 1
-  [H.6] MpiLevelsModel                    as above
   [H.5] ProjectionModel                   as above
+  [H.6] MpiLevelsModel                    as above
 ```
 
-The outputs of a case model are `delta_mpi`, a `ZoneInGroupIndex`, and `covered` (1 on the zones
-with at least one area); `m.ethical.outputs` has both keyed by case. The root `MobilityModel`
+The outputs of a case model are `delta_mpi`, a `ZoneInGroupIndex`, `covered` (1 on the zones
+with at least one area), and the data of the fragility levels: the MPI per area and zone without
+and with the policy, the thresholds, the levels and the residents; `m.ethical.outputs` has them
+keyed by case. The root `MobilityModel`
 exposes `ethical_delta_mpi`, the `delta_mpi` of `m.ethical`. The results of
 the sub-models of a case are in `m.ethical.expose.<case>`:
 
@@ -234,8 +238,10 @@ indicator not measured on it) is read at `TOTAL`.
 `delta_mpi_map(result, m.ethical.outputs.delta_mpi[case], m.ethical.outputs.covered[case], m.in_zones, **group)` gives
 `{zone: ΔMPI}` for one group on the covered zones, the total on the axes not given; it reads
 the zone MPI (`outputs.zone_baseline_mpi[<case>]`, `zone_modified_mpi`) the same way.
-`group_values(result, index, **group)` gives the values of one group, e.g. the MPI per area;
-`fragility_levels(values, thresholds)` the level of each value on `outputs.fragility_thresholds[<case>]`.
+`group_values(result, index, **group)` gives the values of one group, e.g. the MPI per area.
+The fragility levels are outputs too, computed by the model on `outputs.fragility_thresholds[<case>]`:
+`baseline_levels`, `modified_levels` per area, `zone_baseline_levels`, `zone_modified_levels`
+per zone, 0 (Very Low) to 4 (Very High).
 
 ## Scenarios
 

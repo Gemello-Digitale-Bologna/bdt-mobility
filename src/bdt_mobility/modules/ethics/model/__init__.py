@@ -3,7 +3,6 @@ from .ethical_model import (
     EthicalModel,
     covered_zones,
     delta_mpi_map,
-    fragility_levels,
     group_values,
     yearly_indicators_index,
 )
@@ -38,7 +37,6 @@ __all__ = [
     "TicketBurdenEthicalModel",
     "covered_zones",
     "delta_mpi_map",
-    "fragility_levels",
     "group_values",
     "yearly_indicators_index",
     "Normalization",

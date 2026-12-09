@@ -62,9 +62,12 @@ def _plain(value: Any) -> Any:
 
 
 #: Measures of :class:`~.output.EthicsData` -> the ethical model output, by area and by zone.
-AREA_MEASURES = {"baseline": "baseline_mpi", "modified": "modified_mpi", "residents": "residents"}
+AREA_MEASURES = {"baseline": "baseline_mpi", "modified": "modified_mpi",
+                 "baseline_level": "baseline_levels", "modified_level": "modified_levels",
+                 "residents": "residents"}
 ZONE_MEASURES = {"baseline": "zone_baseline_mpi", "modified": "zone_modified_mpi",
-                 "residents": "zone_residents"}
+                 "baseline_level": "zone_baseline_levels",
+                 "modified_level": "zone_modified_levels", "residents": "zone_residents"}
 
 
 def _ethics_map(index, values: Mapping) -> dict[str, Any]:

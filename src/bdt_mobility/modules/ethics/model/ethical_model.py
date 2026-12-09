@@ -115,6 +115,10 @@ class EthicalModel(Model):
         zone_baseline_mpi: dict[str, ZoneInGroupIndex]
         zone_modified_mpi: dict[str, ZoneInGroupIndex]
         fragility_thresholds: dict[str, Index]
+        baseline_levels: dict[str, AreaGroupIndex]
+        modified_levels: dict[str, AreaGroupIndex]
+        zone_baseline_levels: dict[str, ZoneInGroupIndex]
+        zone_modified_levels: dict[str, ZoneInGroupIndex]
         residents: dict[str, Index]
         zone_residents: dict[str, Index]
 
@@ -238,9 +242,3 @@ def group_values(result: EvaluationResult, index: Index, **group: IntEnum) -> np
     """Expected values of ``index`` for one group; ``group`` as in :func:`delta_mpi_map`."""
     group = {a.name: e.TOTAL for a, e in POPULATION.items()} | group
     return result.labeled(index).sel(**group).values
-
-
-def fragility_levels(values, thresholds) -> np.ndarray:
-    """Level of each MPI value, 0 (Very Low) to 4 (Very High), on the ``thresholds`` of
-    :class:`MpiLevelsModel`; areas or zones alike."""
-    return (np.asarray(values)[..., None] > np.asarray(thresholds)).sum(axis=-1)

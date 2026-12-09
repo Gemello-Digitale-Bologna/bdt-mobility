@@ -91,8 +91,13 @@ class TicketBurdenEthicalModel(Model):
         # MPI per zone, mean over its areas weighted by the crosswalk
         zone_baseline_mpi: ZoneInGroupIndex
         zone_modified_mpi: ZoneInGroupIndex
-        # thresholds of the fragility levels (see :class:`MpiLevelsModel`)
+        # thresholds of the fragility levels and the level of every area and zone, without and
+        # with the policy (see :class:`MpiLevelsModel`)
         fragility_thresholds: Index
+        baseline_levels: AreaGroupIndex
+        modified_levels: AreaGroupIndex
+        zone_baseline_levels: ZoneInGroupIndex
+        zone_modified_levels: ZoneInGroupIndex
         # residents per area and group in ``year``
         residents: Index
         # residents per zone and group: Σ share · residents of the area (uniform density)
@@ -161,18 +166,6 @@ class TicketBurdenEthicalModel(Model):
             ),
             config=MpiModel.Config(case=case),
         )
-        levels = MpiLevelsModel(
-            inputs=MpiLevelsModel.Inputs(
-                mpi_weights=inputs.i_e_mpi_weights, baseline_mpi=mpi.expose.baseline_mpi
-            ),
-            config=MpiLevelsModel.Config(
-                case=case,
-                data=config.data,
-                year=config.year,
-                technique=config.normalization,
-                history_years=config.history_years,
-            ),
-        )
         rows = config.data[config.data["anno"] == config.year]
         areas = rows["codice_area_statistica"]
         residents = group_array(rows, RESIDENTS)
@@ -193,6 +186,22 @@ class TicketBurdenEthicalModel(Model):
         projection = project(mpi.outputs.delta_mpi, "delta_mpi")
         zone_baseline = project(mpi.expose.baseline_mpi, "zone baseline MPI")
         zone_modified = project(mpi.expose.modified_mpi, "zone modified MPI")
+        levels = MpiLevelsModel(
+            inputs=MpiLevelsModel.Inputs(
+                mpi_weights=inputs.i_e_mpi_weights,
+                baseline_mpi=mpi.expose.baseline_mpi,
+                modified_mpi=mpi.expose.modified_mpi,
+                zone_baseline_mpi=zone_baseline.outputs.zone_values,
+                zone_modified_mpi=zone_modified.outputs.zone_values,
+            ),
+            config=MpiLevelsModel.Config(
+                case=case,
+                data=config.data,
+                year=config.year,
+                technique=config.normalization,
+                history_years=config.history_years,
+            ),
+        )
         return (
             TicketBurdenEthicalModel.Outputs(
                 delta_mpi=projection.outputs.zone_values,
@@ -200,6 +209,10 @@ class TicketBurdenEthicalModel(Model):
                 baseline_mpi=mpi.expose.baseline_mpi,
                 modified_mpi=mpi.expose.modified_mpi,
                 fragility_thresholds=levels.outputs.thresholds,
+                baseline_levels=levels.outputs.baseline_levels,
+                modified_levels=levels.outputs.modified_levels,
+                zone_baseline_levels=levels.outputs.zone_baseline_levels,
+                zone_modified_levels=levels.outputs.zone_modified_levels,
                 zone_baseline_mpi=zone_baseline.outputs.zone_values,
                 zone_modified_mpi=zone_modified.outputs.zone_values,
                 residents=ConstIndex(
