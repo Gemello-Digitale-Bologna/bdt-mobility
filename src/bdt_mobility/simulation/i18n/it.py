@@ -233,7 +233,7 @@ ethics_zones_count = "Numero di zone"
 ethics_groups = "Gruppi della popolazione"
 ethics_groups_help = "Media sulle aree statistiche pesata sui residenti di ciascun gruppo, oppure l'area cliccata sulla mappa; tra parentesi i residenti del gruppo."
 ethics_groups_city = "Media della citt\u00e0. Clicca un'area sulla mappa per vedere i gruppi in quell'area."
-ethics_groups_area = "Area **{area}**. Doppio clic sulla mappa per tornare alla media della citt\u00e0."
+ethics_groups_area = "Doppio clic sulla mappa per tornare alla media della citt\u00e0."
 ethics_groups_caption = "Le regole di scelta del viaggio sono le stesse per tutti i gruppi: le differenze vengono dagli indicatori di ciascun gruppo, non da comportamenti diversi."
 ethics_group_all = "Tutta la popolazione"
 

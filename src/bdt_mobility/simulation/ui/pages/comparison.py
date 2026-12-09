@@ -1,10 +1,19 @@
-"""Comparison: two scenarios side by side."""
+"""Comparison: two scenarios side by side, chart by chart."""
 
 import streamlit as st
 
 from bdt_mobility.simulation.session_lang import t
 from bdt_mobility.simulation.ui import scenarios
+from bdt_mobility.simulation.ui.charts import CHARTS
 from bdt_mobility.simulation.ui.components import transport
+
+
+def side_by_side(ctx, results, chart_id, params, key):
+    """The chart ``chart_id`` of :data:`CHARTS` with ``params``, one column per scenario."""
+    st.subheader(CHARTS[chart_id].title(ctx, params))
+    for column, result, side in zip(st.columns(len(results)), results, ("a", "b")):
+        with column:
+            CHARTS[chart_id].draw(ctx, result, params, key=f"{key}_{side}")
 
 
 def render(ctx):
@@ -20,4 +29,4 @@ def render(ctx):
                 with column:
                     transport.kpi_list(ctx.schema, result)
     for name in transport.CHARTS:
-        transport.chart(ctx, name, [result1, result2], zone, time)
+        side_by_side(ctx, (result1, result2), name, {"zone": zone, "time": time}, key=name)

@@ -7,19 +7,15 @@ import pandas as pd
 import streamlit as st
 
 from bdt_mobility.simulation.session_lang import t
-from bdt_mobility.simulation.ui.widgets import download_dialog, title_with_download
+from bdt_mobility.simulation.ui.widgets import download_dialog
 from bdt_mobility.simulation.utils import to_time
 from bdt_mobility.simulation.view import plot_emissions, plot_flow, plot_traffic
 
-# One entry per chart: title, plot, metric of the result (and of the CSV), download button.
-# The key prefixes the widget keys.
+# One entry per chart: title, plot, metric of the result (and of the CSV).
 CHARTS = {
-    "flow": dict(title="header_inflow", plot=plot_flow, metric="inflow",
-                 download="download_inflow"),
-    "traffic": dict(title="header_traffic", plot=plot_traffic, metric="traffic",
-                    download="download_traffic"),
-    "emissions": dict(title="header_emissions", plot=plot_emissions, metric="emissions",
-                      download="download_emissions"),
+    "flow": dict(title="header_inflow", plot=plot_flow, metric="inflow"),
+    "traffic": dict(title="header_traffic", plot=plot_traffic, metric="traffic"),
+    "emissions": dict(title="header_emissions", plot=plot_emissions, metric="emissions"),
 }
 
 time_index = [f"{h:02d}:{m:02d}" for h in range(24) for m in range(0, 60, 5)]
@@ -111,21 +107,35 @@ def header_with_settings(ctx, title):
         return viz_settings(ctx)
 
 
-def chart(ctx, name, results, zone, time, *, download=False):
-    """Title and one chart per scenario, side by side; with ``download`` a button beside the
-    title opens the CSV dialog of the first scenario."""
+def describe_view(ctx, zone, time):
+    """The visualization settings in words, for the titles: the whole area, the zones, or the
+    map at a time (or over a time window)."""
+    if zone == 0:
+        return t("viz_full_area")
+    if zone == -1:
+        times = time if isinstance(time, tuple) else (time,)
+        return f"{t('viz_map')} {'–'.join(x.strftime('%H:%M') for x in times)}"
+    names = [ctx.zones_to_names[z] for z in zone]
+    return ", ".join(names) if len(names) <= 3 else f"{len(names)} {t('viz_zones').lower()}"
+
+
+def chart_title(name, ctx, params):
+    """Title of the chart ``name`` of :data:`CHARTS` with the view of ``params``."""
+    return f"{t(CHARTS[name]['title'])} — {describe_view(ctx, params['zone'], params['time'])}"
+
+
+def draw(name, ctx, result, params, key):
+    """The chart ``name`` of :data:`CHARTS` for one scenario; ``params``: ``zone`` and ``time``
+    of :func:`viz_settings`."""
+    fig = CHARTS[name]["plot"](result, params["zone"], params["time"])
+    st.plotly_chart(fig, width="stretch", key=key)
+
+
+def open_download(name, ctx, result):
+    """The CSV dialog of the series of the chart ``name``."""
     spec = CHARTS[name]
-    title = t(spec["title"])
-    if title_with_download(title, spec["download"] if download else None):
-        download_dialog(title, f"{spec['metric']}.csv",
-                        partial(prepare_dataframe, ctx, results[0], spec["metric"]),
-                        options=[(t("dialog_download_include_ref"), True),
-                                 (t("dialog_download_include_mod"), True),
-                                 (t("dialog_download_include_zones"), False)])
-    figs = [spec["plot"](result, zone, time) for result in results]
-    if len(figs) == 1:
-        st.plotly_chart(figs[0], width='stretch')
-        return
-    for column, fig, side in zip(st.columns(len(figs)), figs, ("left", "right")):
-        with column:
-            st.plotly_chart(fig, width='stretch', key=f"{name}_{side}")
+    download_dialog(t(spec["title"]), f"{spec['metric']}.csv",
+                    partial(prepare_dataframe, ctx, result, spec["metric"]),
+                    options=[(t("dialog_download_include_ref"), True),
+                             (t("dialog_download_include_mod"), True),
+                             (t("dialog_download_include_zones"), False)])

@@ -197,6 +197,7 @@ the model build with a startup probe (or a generous initial delay) on `/health/l
 | `dashboard.py` | Streamlit app; picks the adapter from `BDT_MOBILITY_API_URL` |
 | `view.py`, `plot.py` | Figures from `MetricSeries` arrays and the zone shapes |
 | `ui/ethics_thresholds.py` | Ethics indicators from `EthicsData` (numpy only): the levels per area and zone as the model sends them, the indicators of a case, the mean delta MPI of a group. The model computes the levels; what to show is decided here |
+| `ui/charts.py` | The charts of the focus pages by id (`CHARTS`): a title and a drawing for one scenario, both from the parameters of the view, so that the comparison can draw them again; `chart_section` draws one in a focus page. To add a chart: the figure in `plot.py`, its title and drawing in `ui/components/<dimension>.py`, an entry in `CHARTS`, a `chart_section` in `ui/pages/focus.py` |
 | `session_lang.py` | Current language in the Streamlit session; `t()` over `simulation.i18n` |
 
 Both adapters return the same `DashboardSchema` and `MobilityOutput`, and raise

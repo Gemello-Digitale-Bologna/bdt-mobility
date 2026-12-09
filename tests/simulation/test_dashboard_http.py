@@ -167,8 +167,8 @@ def test_fragility_page_levels_table_delta_and_groups(backend):
     at.toggle(key="fragility_raised_only").set_value(False).run()
     assert at.dataframe[0].value["Area statistica"].tolist() == ["Area B", "Area A"]
     assert any("Media della città" in md.value for md in at.markdown)  # groups: city mean
-    assert at.button(key="download_ethics").label == "Scarica dati"  # the zone CSV
-    assert at.button(key="download_levels").label == "Scarica dati"  # the area CSV
+    assert at.button(key="download_fragility_delta").label == "Scarica dati"  # the zone CSV
+    assert at.button(key="download_fragility_levels").label == "Scarica dati"  # the area CSV
 
 
 def test_levels_csv_has_every_area_and_group(backend):
@@ -184,6 +184,42 @@ def test_levels_csv_has_every_area_and_group(backend):
     assert df["Codice area"].tolist() == [10, 20]
     assert df[["Senza policy", "Con policy"]].values.tolist() == [["Bassa", "Bassa"],
                                                                   ["Media", "Alta"]]
+
+
+def test_chart_titles_carry_the_view(backend):
+    at = _app()
+    at.run()
+    _goto(at, "transport")
+    assert "Veicoli in ingresso — Intera Area Urbana" in [h.value for h in at.subheader]
+    _goto(at, "ethics")
+    titles = [h.value for h in at.subheader]
+    assert "Livello di fragilità per area statistica — Anziani · Tutta la popolazione" in titles
+    assert "Gruppi della popolazione — Anziani" in titles
+
+
+def _draw_every_chart():
+    """Every chart of the registry, drawn for the fake output, as the comparison does."""
+    import streamlit as st
+
+    from bdt_mobility.simulation.ui.charts import CHARTS
+    from bdt_mobility.simulation.ui.data import load_context
+    from bdt_mobility.simulation.utils import to_time
+    from tests.fakes import fake_output
+
+    ctx = load_context()
+    params = {"zone": 0, "time": (to_time(0), to_time(86400)), "case": "elderly",
+              "group": "total/total", "only_raised": False, "area": 1}
+    for chart_id, chart in CHARTS.items():
+        st.subheader(chart.title(ctx, params))
+        chart.draw(ctx, fake_output(), params, key=chart_id)
+
+
+def test_every_chart_draws_from_its_parameters(backend):
+    at = AppTest.from_function(_draw_every_chart, default_timeout=60)
+    at.run()
+    assert not at.exception
+    assert len(at.subheader) == 6
+    assert "Gruppi della popolazione — Anziani · Area B" in [h.value for h in at.subheader]
 
 
 def _pending(at: AppTest) -> bool:

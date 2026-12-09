@@ -229,7 +229,7 @@ ethics_zones_count = "Number of zones"
 ethics_groups = "Population groups"
 ethics_groups_help = "Mean over the statistical areas weighted by the residents of each group, or the area clicked on the map; in brackets the residents of the group."
 ethics_groups_city = "City mean. Click an area on the map to see the groups in that area."
-ethics_groups_area = "Area **{area}**. Double click on the map for the city mean again."
+ethics_groups_area = "Double click on the map for the city mean again."
 ethics_groups_caption = "The travel choice rules are the same for every group: the differences come from each group's indicators, not from different behaviors."
 ethics_group_all = "Whole population"
 
