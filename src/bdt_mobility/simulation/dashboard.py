@@ -36,7 +36,7 @@ page.watch_theme()
 
 # Function pages: the url_path is the page id (AppTest selects a page by it).
 pages = [
-    st.Page(lambda: overview.render(ctx), title=t("nav_overview"),
+    st.Page(lambda: overview.render(ctx, pages_by_path), title=t("nav_overview"),
             icon=":material/dashboard:", url_path="overview", default=True),
     st.Page(lambda: edit.render(ctx, params, all_params), title=t("nav_edit"),
             icon=":material/tune:", url_path="edit"),
@@ -50,6 +50,7 @@ if ctx.schema.ethics_enabled:
                          icon=":material/diversity_3:", url_path="ethics"))
 pages.append(st.Page(lambda: comparison.render(ctx), title=t("nav_comparison"),
                      icon=":material/compare:", url_path="comparison"))
+pages_by_path = {p.url_path: p for p in pages}  # read by the overview, when it runs
 navigation = st.navigation(pages, position="hidden")
 page.sidebar(pages, all_params)
 navigation.run()

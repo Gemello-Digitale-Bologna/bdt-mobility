@@ -69,7 +69,19 @@ def fake_output(scale: float = 1.0, ethics: bool = True) -> MobilityOutput:
                         base_zone=zone, modified_zone=scale * zone)
         for m in ("inflow", "traffic", "emissions")
     }
-    kpis = {"Base inflow [veh/day]": 178696, "Average cost [€/day]": 3.91 * scale}
+    # every KPI of ``compute_kpis``, the modified ones scaled like the series
+    kpis = {
+        "Base inflow [veh/day]": 178696, "Modified inflow [veh/day]": round(139893 * scale),
+        "Inflow difference [veh/day]": round(139893 * scale) - 178696,
+        "Mode-shifted inflow [veh/day]": 11515, "Time-shifted inflow [veh/day]": 6047,
+        "Lost inflow [veh/day]": 27278,
+        "Base traffic [max veh]": 15095, "Modified traffic [max veh]": round(13791 * scale),
+        "Traffic difference [max veh]": round(13791 * scale) - 15095,
+        "Paying inflow [veh/day]": 70885, "Average cost [€/day]": 3.91 * scale,
+        "Collected fees [€/day]": 277301.89,
+        "Base emissions [NOx gr/day]": 1072659, "Emissions [NOx gr/day]": round(993850 * scale),
+        "Emissions difference [NOx gr/day]": round(993850 * scale) - 1072659,
+    }
     maps = data = None
     if ethics:
         maps = {"elderly": {"total/total": EthicsMap("I_delta_MPI_elderly",

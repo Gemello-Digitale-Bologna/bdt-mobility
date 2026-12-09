@@ -80,7 +80,7 @@ def test_dashboard_runs_over_http(backend):
     assert not at.exception
     assert backend.calls == [backend.calls[0]]  # one evaluation of the defaults
     assert not at.slider  # overview first: no parameters
-    assert any("Flusso riferimento" in md.value for md in at.markdown)
+    assert at.metric  # the overview tiles
     assert not any("BDT_MOBILITY_API_URL" in md.value for md in at.markdown)  # no dev notes
 
 
@@ -93,7 +93,7 @@ def test_every_page_renders(backend, url_path):
     assert at.sidebar.subheader[0].value.startswith("Digital Twin Studio")  # on every page
     assert at.header[0].value == {"overview": "Panoramica", "edit": "Modifica scenari",
                                   "transport": "Trasporti", "emissions": "Emissioni",
-                                  "ethics": "Etica", "comparison": "Confronto"}[url_path]
+                                  "ethics": "Fragilità", "comparison": "Confronto"}[url_path]
     assert len(backend.calls) == 1
 
 
@@ -104,6 +104,50 @@ def test_focus_pages_split_the_kpis(backend):
     emissions = " ".join(md.value for md in _goto(at, "emissions").markdown)
     assert "Flusso (" in transport and "Flusso (" not in emissions
     assert "Emissioni (" in emissions and "Emissioni (" not in transport
+
+
+def _tiles(at: AppTest) -> dict[str, tuple[str, str]]:
+    return {m.label: (m.value, m.delta) for m in at.metric}
+
+
+def test_overview_three_rows_of_the_active_scenario(backend):
+    at = _app()
+    at.run()
+    tiles = _tiles(at)
+    assert tiles["Ingressi"] == ("-21,7%", "-38.803 al giorno")
+    assert tiles["Verso il trasporto pubblico"] == ("11.515", "6,4% degli ingressi al giorno")
+    assert tiles["NOₓ al giorno"] == ("-7,3%", "-78,8 kg al giorno")
+    assert tiles["Zone in calo"][0] == "0/3"  # the fake series: no change
+    # the fake case: one area raised from level 2 to 3 (high), with its 50 residents
+    raised = next(m for m in at.metric if m.label == "Anziani")
+    assert (raised.value, raised.delta) == ("1", "+1 in livello alto (0 → 1)")
+    assert "50 residenti" in raised.help
+    assert len(at.metric) == 7  # 3 + 3 + one per case (the fake has one)
+
+    _goto(at, "edit")  # a new scenario: the overview follows the active one
+    at.slider(key="exempted vehicles %").set_value(0.30).run()
+    at.button(key="simulate").click().run()
+    _goto(at, "overview")
+    assert _tiles(at)["Ingressi"] != tiles["Ingressi"]
+
+
+def test_overview_without_ethics_has_two_rows(monkeypatch):
+    backend = FakeBackend(ethics=False)
+    monkeypatch.setattr(registry, "BACKEND_REGISTRY", {"bologna": lambda: backend})
+    registry.reset()
+    real = http_adapter.HttpAdapter
+    monkeypatch.setenv("BDT_MOBILITY_API_URL", "http://api.test")
+    with TestClient(create_app()) as client:
+        monkeypatch.setattr(http_adapter, "HttpAdapter",
+                            lambda base_url, model_key: real(model_key=model_key, client=client))
+        _clear_caches()
+        try:
+            at = _app()
+            at.run()
+            assert not at.exception and len(at.metric) == 6
+        finally:
+            _clear_caches()
+            registry.reset()
 
 
 def _pending(at: AppTest) -> bool:

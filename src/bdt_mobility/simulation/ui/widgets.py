@@ -1,8 +1,18 @@
-"""Widgets shared by the pages: titles with a download button, the CSV download dialog."""
+"""Widgets shared by the pages: number format, titles with a download button, the CSV download
+dialog."""
 
 import streamlit as st
 
-from bdt_mobility.simulation.session_lang import t
+from bdt_mobility.simulation.session_lang import get_lang, t
+
+
+def fmt(x, decimals=0, *, sign=False):
+    """``x`` with the separators of the language (``1.234,5`` in Italian); ``sign`` shows ``+``.
+    The minus stays ASCII: ``st.metric`` reads the direction of a delta from it."""
+    s = f"{x:{'+' if sign else ''},.{decimals}f}"
+    if get_lang() == "it":
+        s = s.replace(",", "_").replace(".", ",").replace("_", ".")
+    return s
 
 
 def title_with_download(title, key=None):
