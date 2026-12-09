@@ -15,7 +15,7 @@ from bdt_mobility.simulation.api import registry
 from bdt_mobility.simulation.api.main import create_app
 from bdt_mobility.simulation.http_adapter import HttpAdapter
 from bdt_mobility.simulation.local_adapter import LocalAdapter
-from tests.fakes import N_STEPS, N_ZONES, FakeBackend
+from tests.fakes import N_AREAS, N_STEPS, N_ZONES, FakeBackend
 
 pytestmark = pytest.mark.unit
 
@@ -69,6 +69,13 @@ def test_zones(adapter):
     assert zones.crs.to_epsg() == 4326
 
 
+def test_areas(adapter):
+    areas = adapter.areas()
+    assert list(areas.columns) == ["index", "code", "name", "geometry"]
+    assert areas["index"].tolist() == list(range(N_AREAS))
+    assert areas.crs.to_epsg() == 4326
+
+
 def test_run(adapter, backend):
     out = adapter.run({"exempted vehicles %": 0.30})
     assert backend.calls == [{"exempted vehicles %": 0.30}]
@@ -86,6 +93,12 @@ def test_http_run_matches_local(local_adapter, http_adapter):
         for f in ("base", "modified", "base_zone", "modified_zone"):
             np.testing.assert_allclose(getattr(a.series[metric], f), getattr(b.series[metric], f))
     assert a.kpis == b.kpis
+    da, db = a.ethics_data["elderly"], b.ethics_data["elderly"]
+    assert da.thresholds == db.thresholds
+    for side in ("areas", "zones"):
+        for group, measures in getattr(da, side).items():
+            for measure, m in measures.items():
+                assert getattr(db, side)[group][measure].values == m.values
 
 
 def test_bad_overrides_raise_invalid_parameters(adapter):

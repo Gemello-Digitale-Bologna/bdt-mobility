@@ -157,6 +157,20 @@ def test_ethics_maps_per_case_and_group(backend, default_output):
             assert m.values and set(m.values) <= zone_ids  # covered zones only
 
 
+def test_ethics_data_on_the_areas_and_the_covered_zones(backend, default_output):
+    areas = backend.areas()
+    assert areas["index"].tolist() == list(range(len(areas))) and areas.geometry.notna().all()
+    for case, data in default_output.ethics_data.items():
+        assert np.all(np.diff(data.thresholds) > 0), case
+        assert set(data.areas) == set(data.zones) == set(default_output.ethics[case])
+        for group, delta in default_output.ethics[case].items():
+            area, zone = data.areas[group], data.zones[group]
+            assert all(set(m.values) == set(areas["index"]) for m in area.values())
+            assert all(set(m.values) == set(delta.values) for m in zone.values())
+            for z, d in delta.values.items():
+                assert d == pytest.approx(zone["modified"].values[z] - zone["baseline"].values[z])
+
+
 def test_api_end_to_end(backend, default_output, monkeypatch):
     from bdt_mobility.simulation.api import registry
     from bdt_mobility.simulation.api.main import create_app

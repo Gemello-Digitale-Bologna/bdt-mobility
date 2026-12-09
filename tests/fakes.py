@@ -10,7 +10,12 @@ from civic_digital_twins.dt_model import Index
 from shapely.geometry import box
 
 from bdt_mobility.model import behavioral_params, policy_params
-from bdt_mobility.simulation.backend.output import EthicsMap, MetricSeries, MobilityOutput
+from bdt_mobility.simulation.backend.output import (
+    EthicsData,
+    EthicsMap,
+    MetricSeries,
+    MobilityOutput,
+)
 from bdt_mobility.simulation.backend.parameters import (
     build_parameter_schema,
     validate_overrides,
@@ -18,6 +23,7 @@ from bdt_mobility.simulation.backend.parameters import (
 from bdt_mobility.simulation.backend.presentation import kpi_groups
 
 N_ZONES = 3
+N_AREAS = 2
 N_STEPS = 288
 
 CONFIG = {"time_shift_strategy": "flexible", "modal_shift_option": "lpt"}
@@ -63,11 +69,21 @@ def fake_output(scale: float = 1.0, ethics: bool = True) -> MobilityOutput:
         for m in ("inflow", "traffic", "emissions")
     }
     kpis = {"Base inflow [veh/day]": 178696, "Average cost [€/day]": 3.91 * scale}
-    maps = None
+    maps = data = None
     if ethics:
         maps = {"elderly": {"total/total": EthicsMap("I_delta_MPI_elderly",
                                                      {0: 0.1, 1: float("nan"), 2: -0.2})}}
-    return MobilityOutput(series=series, kpis=kpis, ethics=maps)
+        # zone 1 not covered; area 1 crosses a threshold with the policy
+        data = {"elderly": EthicsData(
+            thresholds=[1.0, 2.0, 3.0, 4.0],
+            areas={"total/total": {"baseline": EthicsMap("baseline", {0: 1.5, 1: 2.9}),
+                                   "modified": EthicsMap("modified", {0: 1.5, 1: 3.1}),
+                                   "residents": EthicsMap("residents", {0: 100.0, 1: 50.0})}},
+            zones={"total/total": {"baseline": EthicsMap("zone baseline", {0: 1.5, 2: 2.9}),
+                                   "modified": EthicsMap("zone modified", {0: 1.6, 2: 2.7}),
+                                   "residents": EthicsMap("zone residents", {0: 80.0, 2: 70.0})}},
+        )}
+    return MobilityOutput(series=series, kpis=kpis, ethics=maps, ethics_data=data)
 
 
 class FakeBackend:
@@ -103,6 +119,14 @@ class FakeBackend:
              "name": ["Centro", "Nord", "Sud"],
              "geometry": [box(11.33 + 0.01 * z, 44.49, 11.34 + 0.01 * z, 44.50)
                           for z in range(N_ZONES)]},
+            geometry="geometry", crs="EPSG:4326",
+        )
+
+    def areas(self) -> gpd.GeoDataFrame:
+        return gpd.GeoDataFrame(
+            {"index": list(range(N_AREAS)), "code": [10, 20], "name": ["Area A", "Area B"],
+             "geometry": [box(11.33, 44.49 + 0.01 * a, 11.34, 44.50 + 0.01 * a)
+                          for a in range(N_AREAS)]},
             geometry="geometry", crs="EPSG:4326",
         )
 

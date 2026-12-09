@@ -54,6 +54,17 @@ def get_zones(model_key: str) -> dict[str, Any]:
     return json.loads(backend.zones().to_json(drop_id=True))
 
 
+@router.get("/{model_key}/areas", response_model=dict[str, Any])
+def get_areas(model_key: str) -> dict[str, Any]:
+    """Statistical areas of the ethical model, as a GeoJSON FeatureCollection (lat/long); empty
+    without ethics.
+
+    Feature properties: ``index`` (key of the areas in ``ethics_data``), ``code``, ``name``.
+    """
+    backend = _get_backend_or_404(model_key)
+    return json.loads(backend.areas().to_json(drop_id=True))
+
+
 @router.post("/{model_key}/evaluate", response_model=EvaluateResponse)
 def evaluate(model_key: str, body: EvaluateRequest) -> EvaluateResponse:
     """Evaluate the model under the given parameter overrides.

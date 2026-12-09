@@ -35,9 +35,10 @@ from civic_digital_twins.dt_model import (
 
 from bdt_mobility.model import MOBILITY_FUNCTIONS, MobilityModel, compute_kpis, fold_cost_overrides
 from bdt_mobility.model.axis import POPULATION
-from bdt_mobility.modules.ethics.model import CASES, delta_mpi_map
+from bdt_mobility.modules.ethics.model import CASES, delta_mpi_map, group_values
 from bdt_mobility.simulation.backend.output import (
     METRICS,
+    EthicsData,
     EthicsMap,
     MetricSeries,
     MobilityOutput,
@@ -58,6 +59,24 @@ def _plain(value: Any) -> Any:
     return value.item() if isinstance(value, np.generic) else value
 
 
+#: Measures of :class:`~.output.EthicsData` -> the ethical model output, by area and by zone.
+AREA_MEASURES = {"baseline": "baseline_mpi", "modified": "modified_mpi", "residents": "residents"}
+ZONE_MEASURES = {"baseline": "zone_baseline_mpi", "modified": "zone_modified_mpi",
+                 "residents": "zone_residents"}
+
+
+def _ethics_map(index, values: Mapping) -> dict[str, Any]:
+    return {"column": index.name, "values": {str(int(k)): float(v) for k, v in values.items()}}
+
+
+def _ethics_maps(maps: Mapping[str, Mapping[str, Any]]) -> dict[str, EthicsMap]:
+    return {
+        key: EthicsMap(column=m["column"],
+                       values={int(k): float(v) for k, v in m["values"].items()})
+        for key, m in maps.items()
+    }
+
+
 @dataclass(eq=False)
 class MobilityModelOutput(ModelOutput):
     """Output of one evaluation, as a CDT :class:`ModelOutput`.
@@ -66,7 +85,9 @@ class MobilityModelOutput(ModelOutput):
     apply: ``base``, ``modified`` (totals, ``(T,)``), ``base_zone``,
     ``modified_zone`` (per zone, ``(Z, T)``) are keyed by metric; ``ethics``
     is ``{case: {group: {"column": str, "values": {zone: value}}}}`` (zone
-    keys as strings, NaN = no value) or ``None``.
+    keys as strings, NaN = no value) or ``None``; ``ethics_data`` is
+    ``{case: {"thresholds": [...], "areas"|"zones": {group: {measure: map}}}}``
+    with maps as in ``ethics`` (see :class:`~.output.EthicsData`) or ``None``.
     """
 
     base: dict[str, np.ndarray]
@@ -75,6 +96,7 @@ class MobilityModelOutput(ModelOutput):
     modified_zone: dict[str, np.ndarray]
     kpis: dict[str, Any]
     ethics: dict[str, dict[str, dict[str, Any]]] | None = None
+    ethics_data: dict[str, dict[str, Any]] | None = None
 
     def __post_init__(self) -> None:
         ModelOutput.__init__(self)
@@ -89,12 +111,15 @@ class MobilityModelOutput(ModelOutput):
             },
             kpis=dict(self.kpis),
             ethics=None if self.ethics is None else {
-                case: {
-                    group: EthicsMap(column=m["column"],
-                                     values={int(z): float(v) for z, v in m["values"].items()})
-                    for group, m in maps.items()
-                }
-                for case, maps in self.ethics.items()
+                case: _ethics_maps(maps) for case, maps in self.ethics.items()
+            },
+            ethics_data=None if self.ethics_data is None else {
+                case: EthicsData(
+                    thresholds=list(d["thresholds"]),
+                    areas={g: _ethics_maps(maps) for g, maps in d["areas"].items()},
+                    zones={g: _ethics_maps(maps) for g, maps in d["zones"].items()},
+                )
+                for case, d in self.ethics_data.items()
             },
         )
 
@@ -176,22 +201,36 @@ class MobilityEvaluator(ModelEvaluator[MobilityModel, MobilityModelOutput]):
         }
         assert tuple(indexes) == METRICS
 
-        ethics = None
+        ethics = ethics_data = None
         if self.ethics_enabled:
-            ethics = {}
+            ethics, ethics_data = {}, {}
+            out = m.ethical.outputs
             for name, case in CASES.items():
-                delta_mpi = m.ethical.outputs.delta_mpi[name]
-                covered = m.ethical.outputs.covered[name]
+                covered = out.covered[name]
+
+                def zone_map(index, group):
+                    return _ethics_map(index, delta_mpi_map(result, index, covered, m.in_zones,
+                                                            **group))
+
+                def area_map(index, group):
+                    return _ethics_map(index, dict(enumerate(group_values(result, index, **group))))
+
                 # The groups of the axes the case carries, the total on the others.
                 axes = [list(e) if a in case.axes else [e.TOTAL] for a, e in POPULATION.items()]
-                ethics[name] = {}
+                ethics[name], areas, zones = {}, {}, {}
                 for groups in product(*axes):
-                    values = delta_mpi_map(result, delta_mpi, covered, m.in_zones,
-                                           **{a.name: g for a, g in zip(POPULATION, groups)})
-                    ethics[name][ethics_group(*(g.name.lower() for g in groups))] = {
-                        "column": delta_mpi.name,
-                        "values": {str(int(z)): float(v) for z, v in values.items()},
-                    }
+                    group = {a.name: g for a, g in zip(POPULATION, groups)}
+                    key = ethics_group(*(g.name.lower() for g in groups))
+                    ethics[name][key] = zone_map(out.delta_mpi[name], group)
+                    areas[key] = {measure: area_map(getattr(out, field)[name], group)
+                                  for measure, field in AREA_MEASURES.items()}
+                    zones[key] = {measure: zone_map(getattr(out, field)[name], group)
+                                  for measure, field in ZONE_MEASURES.items()}
+                ethics_data[name] = {
+                    "thresholds": ev(out.fragility_thresholds[name]).tolist(),
+                    "areas": areas,
+                    "zones": zones,
+                }
 
         return MobilityModelOutput(
             base={k: ev(i[0]) for k, i in indexes.items()},
@@ -200,4 +239,5 @@ class MobilityEvaluator(ModelEvaluator[MobilityModel, MobilityModelOutput]):
             modified_zone={k: ev(i[3]) for k, i in indexes.items()},
             kpis={k: _plain(v) for k, v in compute_kpis(m, result).items()},
             ethics=ethics,
+            ethics_data=ethics_data,
         )

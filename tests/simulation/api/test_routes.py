@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from bdt_mobility.simulation.api import registry
 from bdt_mobility.simulation.api.main import create_app
-from tests.fakes import N_STEPS, N_ZONES
+from tests.fakes import N_AREAS, N_STEPS, N_ZONES
 
 pytestmark = pytest.mark.unit
 
@@ -54,6 +54,12 @@ def test_zones_geojson(client):
     assert fc["features"][0]["geometry"]["type"] == "Polygon"
 
 
+def test_areas_geojson(client):
+    fc = client.get("/models/bologna/areas").json()
+    assert [f["properties"]["index"] for f in fc["features"]] == list(range(N_AREAS))
+    assert fc["features"][1]["properties"]["name"] == "Area B"
+
+
 def test_evaluate_defaults(client, fake_backend):
     data = client.post("/models/bologna/evaluate", json={}).json()
     assert fake_backend.calls == [{}]
@@ -66,6 +72,10 @@ def test_evaluate_defaults(client, fake_backend):
     assert isinstance(data["kpis"]["Base inflow [veh/day]"], int)
     # non-finite ethics values travel as null
     assert data["ethics"]["elderly"]["total/total"]["values"] == {"0": 0.1, "1": None, "2": -0.2}
+    ethics = data["ethics_data"]["elderly"]
+    assert ethics["thresholds"] == [1.0, 2.0, 3.0, 4.0]
+    assert ethics["areas"]["total/total"]["residents"]["values"] == {"0": 100.0, "1": 50.0}
+    assert set(ethics["zones"]["total/total"]["modified"]["values"]) == {"0", "2"}
 
 
 def test_evaluate_passes_overrides(client, fake_backend):

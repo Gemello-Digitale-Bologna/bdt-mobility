@@ -38,11 +38,11 @@ the backend and its frontends: no `Index` objects, no `EvaluationResult`.
 
 | Module | Contents |
 |---|---|
-| `backend.py` | `MobilityBackend`, `load_zones()` |
+| `backend.py` | `MobilityBackend`, `load_zones()`, `load_areas()` |
 | `evaluator.py` | `MobilityEvaluator` (CDT `ModelEvaluator`), `MobilityModelOutput` (CDT `ModelOutput`) |
 | `parameters.py` | `MobilityParameterMeta`, `build_parameter_schema()`, `parameter_indexes()`, `validate_overrides()` |
 | `errors.py` | `InvalidParameters` (no dependencies) |
-| `output.py` | `MobilityOutput`, `MetricSeries`, `EthicsMap`, `METRICS`, `ethics_group` (numpy only) |
+| `output.py` | `MobilityOutput`, `MetricSeries`, `EthicsMap`, `EthicsData`, `METRICS`, `ethics_group` (numpy only) |
 | `presentation.py` | KPI groups and display names |
 
 ### Scenario-runner protocol of CDT
@@ -72,6 +72,7 @@ backend = MobilityBackend()                 # config_params from bdt_mobility.mo
 backend.parameter_schema(lang="it")         # list[MobilityParameterMeta]
 backend.schema(lang="it")                   # {"metadata": {...}, "indexes": [...]}
 backend.zones()                             # GeoDataFrame: index, id_zone, name, geometry
+backend.areas()                             # GeoDataFrame: index, code, name, geometry
 backend.evaluate({"start time": 28800})     # MobilityOutput
 backend.evaluator, backend.eval_config      # the CDT evaluator and its EvaluationConfig
 ```
@@ -125,7 +126,11 @@ failure of the model.
 - `ethics`: `{case: {group: EthicsMap}}` with the Δ-MPI per covered zone, or `None` when
   `enable_ethics` is off. A group is one group per population axis (`ethical_axes` of the
   schema), joined by `ethics_group`, e.g. `"female/total"`: a case has the groups of the axes it
-  carries (`ethical_cases`), `total` on the others.
+  carries (`ethical_cases`), `total` on the others;
+- `ethics_data`: `{case: EthicsData}`, the data to read the fragility levels: `thresholds`
+  between the levels and, per group, the `baseline` and `modified` MPI and the `residents` by
+  statistical area (keys: `index` of `areas()`) and by covered zone. Indicators (levels, raised
+  areas, means) are computed by the dashboard from these.
 
 `output.py` imports only numpy, so the HTTP dashboard can build these objects from JSON
 without loading the model.
@@ -146,6 +151,7 @@ keyed by `{model_key}`; `bdt_mobility.simulation.api.registry` maps keys to back
 | `GET /models` | `[{key, title}]` |
 | `GET /models/{model_key}/schema?lang=it\|en` | `{metadata: {kpi_groups, ethics_enabled, ethical_year, ethical_cases, ethical_axes, ensemble_size}, indexes: [parameter, ...]}` |
 | `GET /models/{model_key}/zones` | GeoJSON FeatureCollection (lat/long); properties `index`, `id_zone`, `name` |
+| `GET /models/{model_key}/areas` | statistical areas of the ethical model, same format; properties `index`, `code`, `name` (empty without ethics) |
 | `POST /models/{model_key}/evaluate` | `{param_overrides: {name: value}}` → `{series, kpis, ethics}` (as `MobilityOutput`, plain JSON lists; non-finite values as `null`) |
 | `GET /health/live` | `200` while the process answers |
 | `GET /health/ready` | `200` once every backend is built (see below) |
@@ -180,7 +186,7 @@ the model build with a startup probe (or a generous initial delay) on `/health/l
 
 | Module | Contents |
 |---|---|
-| `adapter.py` | `MobilityAdapter` (abstract: `schema(lang)`, `zones()`, `run(overrides)`), `ParameterSpec`, `DashboardSchema`, `AdapterError` |
+| `adapter.py` | `MobilityAdapter` (abstract: `schema(lang)`, `zones()`, `areas()`, `run(overrides)`), `ParameterSpec`, `DashboardSchema`, `AdapterError` |
 | `local_adapter.py` | `LocalAdapter`: wraps `MobilityBackend` in-process |
 | `http_adapter.py` | `HttpAdapter`: calls the REST API with `httpx` |
 | `dashboard.py` | Streamlit app; picks the adapter from `BDT_MOBILITY_API_URL` |

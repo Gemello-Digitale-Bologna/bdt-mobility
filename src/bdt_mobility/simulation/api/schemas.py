@@ -11,7 +11,12 @@ from typing import Any
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field
 
-from bdt_mobility.simulation.backend.output import EthicsMap, MetricSeries, MobilityOutput
+from bdt_mobility.simulation.backend.output import (
+    EthicsData,
+    EthicsMap,
+    MetricSeries,
+    MobilityOutput,
+)
 
 
 class ModelInfo(BaseModel):
@@ -111,18 +116,36 @@ class EthicsMapModel(BaseModel):
         return cls(column=e.column, values={z: _json_float(v) for z, v in e.values.items()})
 
 
+class EthicsDataModel(BaseModel):
+    """Thresholds of the fragility levels and ``{group: {measure: map}}`` by area and zone."""
+
+    thresholds: list[float]
+    areas: dict[str, dict[str, EthicsMapModel]]
+    zones: dict[str, dict[str, EthicsMapModel]]
+
+    @classmethod
+    def from_data(cls, d: EthicsData) -> EthicsDataModel:
+        def maps(by_group):
+            return {g: {m: EthicsMapModel.from_map(e) for m, e in measures.items()}
+                    for g, measures in by_group.items()}
+        return cls(thresholds=d.thresholds, areas=maps(d.areas), zones=maps(d.zones))
+
+
 class EvaluateResponse(BaseModel):
     """Plain-JSON counterpart of ``MobilityOutput``.
 
     ``series`` is keyed by metric (``inflow``, ``traffic``, ``emissions``);
     zone rows are in the order of ``GET /models/{model_key}/zones``.
     ``ethics`` is ``{case: {group: map}}`` (group as ``"female/total"``, one group per
-    ``ethical_axes`` of the schema), or ``null`` when disabled.
+    ``ethical_axes`` of the schema), or ``null`` when disabled. ``ethics_data`` is
+    ``{case: data}``: thresholds, and MPI and residents by area (rows of
+    ``GET /models/{model_key}/areas``) and by zone.
     """
 
     series: dict[str, MetricSeriesModel]
     kpis: dict[str, int | float]
     ethics: dict[str, dict[str, EthicsMapModel]] | None = None
+    ethics_data: dict[str, EthicsDataModel] | None = None
 
     @classmethod
     def from_output(cls, output: MobilityOutput) -> EvaluateResponse:
@@ -132,5 +155,8 @@ class EvaluateResponse(BaseModel):
             ethics=None if output.ethics is None else {
                 case: {g: EthicsMapModel.from_map(e) for g, e in maps.items()}
                 for case, maps in output.ethics.items()
+            },
+            ethics_data=None if output.ethics_data is None else {
+                case: EthicsDataModel.from_data(d) for case, d in output.ethics_data.items()
             },
         )
