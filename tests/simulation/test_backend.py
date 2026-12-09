@@ -6,9 +6,13 @@ Requires real data (same as the simulation model). Run with:
 
 from __future__ import annotations
 
+from itertools import product
+
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
+
+from bdt_mobility.simulation.backend.output import ethics_group
 
 pytestmark = pytest.mark.simulation
 
@@ -141,13 +145,16 @@ def test_zones(backend):
     assert zones.crs.to_epsg() == 4326
 
 
-def test_ethics_maps_cover_all_zones(backend, default_output):
+def test_ethics_maps_per_case_and_group(backend, default_output):
     zone_ids = set(backend.zones()["index"])
-    assert set(default_output.ethics) == {"elderly", "minors", "income"}
-    for maps in default_output.ethics.values():
-        assert set(maps) == {"None", "male", "female"}
+    metadata = backend.schema()["metadata"]
+    assert set(default_output.ethics) == set(metadata["ethical_cases"]) == {"elderly", "minors", "income"}
+    for case, maps in default_output.ethics.items():
+        carried = metadata["ethical_cases"][case]
+        groups = [g if a in carried else ["total"] for a, g in metadata["ethical_axes"].items()]
+        assert set(maps) == {ethics_group(*c) for c in product(*groups)}
         for m in maps.values():
-            assert set(m.values) == zone_ids
+            assert m.values and set(m.values) <= zone_ids  # covered zones only
 
 
 def test_api_end_to_end(backend, default_output, monkeypatch):

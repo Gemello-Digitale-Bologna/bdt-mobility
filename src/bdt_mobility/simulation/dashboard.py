@@ -22,6 +22,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from bdt_mobility.simulation.adapter import AdapterError, InvalidParameters, MobilityAdapter
+from bdt_mobility.simulation.backend.output import ethics_group
 from bdt_mobility.simulation.utils import to_number, to_time
 from bdt_mobility.simulation.view import plot_flow, plot_traffic, plot_emissions, set_map
 from bdt_mobility.simulation.plot import plot_ethics_map
@@ -537,26 +538,41 @@ if st.session_state['__selected__'] == "Simulazione":
 
         if schema.ethics_enabled and result.ethics is not None:
             # selection to navigate the cases
-            ETHICAL_CASE_LABELS = {"elderly": t("ethical_case_elderly"), "minors": t("ethical_case_minors"), "income": t("ethical_case_income")}
-            ETHICAL_GENDER_LABELS = {"None": t("ethical_gender_aggregate"), "female": t("ethical_gender_female"), "male": t("ethical_gender_male")}
-            ec1, ec2 = st.columns(2)
-            with ec1:
+            ETHICAL_CASE_LABELS = {case: t(f"ethical_case_{case}") for case in schema.ethical_cases}
+            # One selector per axis; "total" is the whole population.
+            ETHICAL_AXIS_LABELS = {
+                axis: {g: t(f"ethical_{axis}_{g}") for g in groups}
+                for axis, groups in schema.ethical_axes.items()
+            }
+            ethical_columns = st.columns(1 + len(ETHICAL_AXIS_LABELS))
+            with ethical_columns[0]:
                 ethical_case = st.selectbox(
                     t("ethical_select_case"),
                     list(ETHICAL_CASE_LABELS.keys()),
                     format_func=lambda k: ETHICAL_CASE_LABELS[k],
                 )
-            with ec2:
-                ethical_gender = st.selectbox(
-                    t("ethical_select_gender"),
-                    list(ETHICAL_GENDER_LABELS.keys()),
-                    format_func=lambda k: ETHICAL_GENDER_LABELS[k],
-                )
+            ethical_selection = {}
+            for column, (axis, labels) in zip(ethical_columns[1:], ETHICAL_AXIS_LABELS.items()):
+                with column:
+                    ethical_selection[axis] = st.selectbox(
+                        t(f"ethical_select_{axis}"),
+                        list(labels.keys()),
+                        format_func=lambda k, labels=labels: labels[k],
+                    )
 
-            delta_map = result.ethics[ethical_case][ethical_gender]
+            # Axes the case does not carry show the total.
+            ethical_groups = {
+                axis: group if axis in schema.ethical_cases[ethical_case] else "total"
+                for axis, group in ethical_selection.items()
+            }
+            delta_map = result.ethics[ethical_case][ethics_group(*ethical_groups.values())]
 
             # plot the delta map
-            st.subheader(t("ethical_delta_mpi_header").format(case=ETHICAL_CASE_LABELS[ethical_case], gender=ETHICAL_GENDER_LABELS[ethical_gender], year=schema.ethical_year))
+            st.subheader(t("ethical_delta_mpi_header").format(
+                case=ETHICAL_CASE_LABELS[ethical_case],
+                slice=" / ".join(ETHICAL_AXIS_LABELS[a][g] for a, g in ethical_groups.items()),
+                year=schema.ethical_year,
+            ))
             fig = plot_ethics_map(
                 delta_map.values,
                 label=t("ethical_delta_mpi_label").format(case=ETHICAL_CASE_LABELS[ethical_case]),

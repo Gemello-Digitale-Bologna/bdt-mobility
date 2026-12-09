@@ -27,6 +27,8 @@ from bdt_mobility.model import (
 from bdt_mobility.model import (
     config_params as default_config_params,
 )
+from bdt_mobility.model.axis import POPULATION
+from bdt_mobility.modules.ethics.model import CASES
 from bdt_mobility.simulation.backend.evaluator import MobilityEvaluator
 from bdt_mobility.simulation.backend.output import MobilityOutput
 from bdt_mobility.simulation.backend.parameters import (
@@ -127,6 +129,9 @@ class MobilityBackend:
                 "kpi_groups": kpi_groups(lang),
                 "ethics_enabled": self.ethics_enabled,
                 "ethical_year": ETHICAL_YEAR,
+                # case -> the population axes it carries; axis -> its groups
+                "ethical_cases": {name: [a.name for a in case.axes] for name, case in CASES.items()},
+                "ethical_axes": {a.name: [g.name.lower() for g in e] for a, e in POPULATION.items()},
                 "ensemble_size": self._eval_config.ensemble_size,
             },
             "indexes": self.parameter_schema(lang),

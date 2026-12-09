@@ -55,7 +55,7 @@ def test_map_view(result, time):
 
 
 def test_ethics_map(result):
-    m = result.ethics["elderly"]["None"]
+    m = result.ethics["elderly"]["total/total"]
     fig = plot_ethics_map(m.values, label="ΔMPI", column=m.column, year=2023)
     assert fig.data[0].type == "choroplethmap"
 

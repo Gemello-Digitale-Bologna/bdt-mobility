@@ -29,6 +29,8 @@ def test_schema_shape_and_language(client):
 
     assert it["metadata"]["ethics_enabled"] is True
     assert it["metadata"]["ethical_year"] == 2023
+    assert it["metadata"]["ethical_cases"] == {"elderly": []}
+    assert it["metadata"]["ethical_axes"]["gender"][0] == "total"
     assert it["metadata"]["kpi_groups"][0]["label"].startswith("Flusso")
     assert en["metadata"]["kpi_groups"][0]["label"].startswith("Flow")
 
@@ -63,7 +65,7 @@ def test_evaluate_defaults(client, fake_backend):
     assert data["kpis"]["Base inflow [veh/day]"] == 178696
     assert isinstance(data["kpis"]["Base inflow [veh/day]"], int)
     # non-finite ethics values travel as null
-    assert data["ethics"]["elderly"]["None"]["values"] == {"0": 0.1, "1": None, "2": -0.2}
+    assert data["ethics"]["elderly"]["total/total"]["values"] == {"0": 0.1, "1": None, "2": -0.2}
 
 
 def test_evaluate_passes_overrides(client, fake_backend):

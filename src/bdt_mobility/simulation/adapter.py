@@ -81,6 +81,9 @@ class DashboardSchema:
     kpi_groups: list[dict[str, Any]] = field(default_factory=list)
     ethics_enabled: bool = False
     ethical_year: int | None = None
+    # case -> the population axes it carries; axis -> its groups, ``total`` first
+    ethical_cases: dict[str, list[str]] = field(default_factory=dict)
+    ethical_axes: dict[str, list[str]] = field(default_factory=dict)
 
     @classmethod
     def from_json(cls, d: dict[str, Any]) -> DashboardSchema:
@@ -90,6 +93,8 @@ class DashboardSchema:
             kpi_groups=metadata.get("kpi_groups", []),
             ethics_enabled=bool(metadata.get("ethics_enabled", False)),
             ethical_year=metadata.get("ethical_year"),
+            ethical_cases=metadata.get("ethical_cases", {}),
+            ethical_axes=metadata.get("ethical_axes", {}),
         )
 
 

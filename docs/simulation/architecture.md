@@ -42,7 +42,7 @@ the backend and its frontends: no `Index` objects, no `EvaluationResult`.
 | `evaluator.py` | `MobilityEvaluator` (CDT `ModelEvaluator`), `MobilityModelOutput` (CDT `ModelOutput`) |
 | `parameters.py` | `MobilityParameterMeta`, `build_parameter_schema()`, `parameter_indexes()`, `validate_overrides()` |
 | `errors.py` | `InvalidParameters` (no dependencies) |
-| `output.py` | `MobilityOutput`, `MetricSeries`, `EthicsMap`, `METRICS` (numpy only) |
+| `output.py` | `MobilityOutput`, `MetricSeries`, `EthicsMap`, `METRICS`, `ethics_group` (numpy only) |
 | `presentation.py` | KPI groups and display names |
 
 ### Scenario-runner protocol of CDT
@@ -122,8 +122,10 @@ failure of the model.
   the ZOI, shape `(288,)` (5-minute steps), and `base_zone` / `modified_zone`, shape
   `(zones, 288)`, rows in the order of `zones()` (`index` column);
 - `kpis`: the dict of `compute_kpis()`;
-- `ethics`: `{case: {gender: EthicsMap}}` with the Δ-MPI per zone, or `None` when
-  `enable_ethics` is off.
+- `ethics`: `{case: {group: EthicsMap}}` with the Δ-MPI per covered zone, or `None` when
+  `enable_ethics` is off. A group is one group per population axis (`ethical_axes` of the
+  schema), joined by `ethics_group`, e.g. `"female/total"`: a case has the groups of the axes it
+  carries (`ethical_cases`), `total` on the others.
 
 `output.py` imports only numpy, so the HTTP dashboard can build these objects from JSON
 without loading the model.
@@ -142,7 +144,7 @@ keyed by `{model_key}`; `bdt_mobility.simulation.api.registry` maps keys to back
 | Endpoint | Description |
 |---|---|
 | `GET /models` | `[{key, title}]` |
-| `GET /models/{model_key}/schema?lang=it\|en` | `{metadata: {kpi_groups, ethics_enabled, ethical_year, ensemble_size}, indexes: [parameter, ...]}` |
+| `GET /models/{model_key}/schema?lang=it\|en` | `{metadata: {kpi_groups, ethics_enabled, ethical_year, ethical_cases, ethical_axes, ensemble_size}, indexes: [parameter, ...]}` |
 | `GET /models/{model_key}/zones` | GeoJSON FeatureCollection (lat/long); properties `index`, `id_zone`, `name` |
 | `POST /models/{model_key}/evaluate` | `{param_overrides: {name: value}}` → `{series, kpis, ethics}` (as `MobilityOutput`, plain JSON lists; non-finite values as `null`) |
 | `GET /health/live` | `200` while the process answers |

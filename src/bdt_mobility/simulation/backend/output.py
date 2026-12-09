@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-__all__ = ["METRICS", "EthicsMap", "MetricSeries", "MobilityOutput"]
+__all__ = ["METRICS", "EthicsMap", "MetricSeries", "MobilityOutput", "ethics_group"]
 
 #: Metrics with a time series, in display order.
 METRICS: tuple[str, ...] = ("inflow", "traffic", "emissions")
@@ -31,6 +31,12 @@ class MetricSeries:
     modified_zone: np.ndarray
 
 
+def ethics_group(*groups: str) -> str:
+    """Key of a population group in ``MobilityOutput.ethics``: its group on each population
+    axis, in the order of the schema's ``ethical_axes``, e.g. ``"female/total"``."""
+    return "/".join(groups)
+
+
 @dataclass(eq=False)
 class EthicsMap:
     """Per-zone values of one ethics output (zone index -> value; NaN = no value)."""
@@ -43,8 +49,10 @@ class EthicsMap:
 class MobilityOutput:
     """Result of one evaluation of the mobility model.
 
-    ``ethics`` is ``{case: {gender: EthicsMap}}`` with the Δ-MPI maps, or
-    ``None`` when the ethics module is disabled.
+    ``ethics`` is ``{case: {group: EthicsMap}}`` with the Δ-MPI maps (see
+    :func:`ethics_group`), or ``None`` when the ethics module is disabled. A case has the
+    groups of the axes it carries, ``total`` on the others; zones it does not cover have no
+    value.
     """
 
     series: dict[str, MetricSeries]
