@@ -2,8 +2,8 @@
 the delta MPI of the population groups, the delta MPI by zone (map and histogram).
 
 Each chart has a title and a drawing from the parameters of the view (``*_title``, ``draw_*``,
-registered in :mod:`~bdt_mobility.simulation.ui.charts`); the focus page draws the interactive
-versions (:func:`where`, :func:`delta`).
+declared in :data:`CHARTS`); the focus page draws the interactive versions (:func:`where`,
+:func:`delta`).
 
 The levels and the values come from the model (``MobilityOutput.ethics_data``); what to show is
 chosen in :mod:`~bdt_mobility.simulation.ui.ethics_thresholds`.
@@ -25,6 +25,7 @@ from bdt_mobility.simulation.plot import (
     unchanged_color,
 )
 from bdt_mobility.simulation.session_lang import t
+from bdt_mobility.simulation.ui.components import Chart
 from bdt_mobility.simulation.ui.ethics_thresholds import area_levels, group_deltas
 from bdt_mobility.simulation.ui.widgets import download_dialog, fmt, view_key
 
@@ -321,3 +322,14 @@ def open_delta_download(ctx, result, params):
     label = t("ethical_delta_mpi_label").format(case=case_labels(ctx.schema)[params["case"]])
     download_dialog(label, f"delta_mpi_{params['case']}.csv",
                     lambda: delta_dataframe(ctx, result, params["case"], axis_labels(ctx.schema)))
+
+
+CHARTS = {
+    "fragility_levels": Chart(
+        title=levels_title, draw=draw_levels, help="ethics_where_help",
+        download=open_levels_download),
+    "fragility_groups": Chart(
+        title=groups_title, draw=draw_groups, help="ethics_groups_help"),
+    "fragility_delta": Chart(
+        title=delta_title, draw=draw_delta, download=open_delta_download),
+}

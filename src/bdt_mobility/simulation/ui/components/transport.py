@@ -1,4 +1,7 @@
-"""Transport: KPIs, visualization settings, inflow/traffic/emissions charts and their CSV."""
+"""Transport: KPIs, visualization settings, the inflow and traffic charts and their CSV.
+
+The series of the transport model (inflow, traffic, emissions) are drawn on the same settings:
+:func:`series_chart` makes the chart of one, here and in :mod:`.emissions`."""
 
 from datetime import timedelta
 from functools import partial
@@ -7,16 +10,10 @@ import pandas as pd
 import streamlit as st
 
 from bdt_mobility.simulation.session_lang import t
+from bdt_mobility.simulation.ui.components import Chart
 from bdt_mobility.simulation.ui.widgets import download_dialog, view_key
 from bdt_mobility.simulation.utils import to_time
-from bdt_mobility.simulation.view import plot_emissions, plot_flow, plot_traffic
-
-# One entry per chart: title, plot, metric of the result (and of the CSV).
-CHARTS = {
-    "flow": dict(title="header_inflow", plot=plot_flow, metric="inflow"),
-    "traffic": dict(title="header_traffic", plot=plot_traffic, metric="traffic"),
-    "emissions": dict(title="header_emissions", plot=plot_emissions, metric="emissions"),
-}
+from bdt_mobility.simulation.view import plot_flow, plot_traffic
 
 time_index = [f"{h:02d}:{m:02d}" for h in range(24) for m in range(0, 60, 5)]
 
@@ -113,23 +110,28 @@ def describe_view(ctx, zone, time):
     return ", ".join(names) if len(names) <= 3 else f"{len(names)} {t('viz_zones').lower()}"
 
 
-def chart_title(name, ctx, params):
-    """Title of the chart ``name`` of :data:`CHARTS` with the view of ``params``."""
-    return f"{t(CHARTS[name]['title'])} — {describe_view(ctx, params['zone'], params['time'])}"
+def series_chart(metric, title, plot):
+    """The chart of the series ``metric`` of the output, with the ``title`` key, drawn by
+    ``plot(result, zone, time)`` on the view of ``params``: ``zone`` and ``time`` of
+    :func:`viz_settings`; its CSV has the series without and with the policy, by zone."""
+
+    def chart_title(ctx, params):
+        return f"{t(title)} — {describe_view(ctx, params['zone'], params['time'])}"
+
+    def draw(ctx, result, params, key):
+        st.plotly_chart(plot(result, params["zone"], params["time"]), width="stretch", key=key)
+
+    def download(ctx, result, params):
+        download_dialog(t(title), f"{metric}.csv",
+                        partial(prepare_dataframe, ctx, result, metric),
+                        options=[(t("dialog_download_include_ref"), True),
+                                 (t("dialog_download_include_mod"), True),
+                                 (t("dialog_download_include_zones"), False)])
+
+    return Chart(title=chart_title, draw=draw, download=download)
 
 
-def draw(name, ctx, result, params, key):
-    """The chart ``name`` of :data:`CHARTS` for one scenario; ``params``: ``zone`` and ``time``
-    of :func:`viz_settings`."""
-    fig = CHARTS[name]["plot"](result, params["zone"], params["time"])
-    st.plotly_chart(fig, width="stretch", key=key)
-
-
-def open_download(name, ctx, result):
-    """The CSV dialog of the series of the chart ``name``."""
-    spec = CHARTS[name]
-    download_dialog(t(spec["title"]), f"{spec['metric']}.csv",
-                    partial(prepare_dataframe, ctx, result, spec["metric"]),
-                    options=[(t("dialog_download_include_ref"), True),
-                             (t("dialog_download_include_mod"), True),
-                             (t("dialog_download_include_zones"), False)])
+CHARTS = {
+    "flow": series_chart("inflow", "header_inflow", plot_flow),
+    "traffic": series_chart("traffic", "header_traffic", plot_traffic),
+}

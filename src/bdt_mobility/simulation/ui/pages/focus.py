@@ -1,8 +1,9 @@
 """Focus pages: one dimension of the active scenario in depth.
 
 The same frame on every page: the header (with the visualization settings where they apply), the
-filters, then sections of charts (:func:`~bdt_mobility.simulation.ui.charts.chart_section`),
-each from the parameters of the view. To add a chart, see :mod:`~bdt_mobility.simulation.ui.charts`.
+filters, then the sections of the charts of its component (``CHARTS``, drawn
+by :func:`~bdt_mobility.simulation.ui.charts.chart_section`), each from the parameters of the
+view. To add a chart, see :mod:`~bdt_mobility.simulation.ui.charts`.
 """
 
 import streamlit as st
@@ -10,7 +11,7 @@ import streamlit as st
 from bdt_mobility.simulation.session_lang import t
 from bdt_mobility.simulation.ui import scenarios
 from bdt_mobility.simulation.ui.charts import chart_section
-from bdt_mobility.simulation.ui.components import ethics, transport
+from bdt_mobility.simulation.ui.components import emissions, ethics, transport
 from bdt_mobility.simulation.ui.widgets import view_key
 
 
@@ -24,17 +25,16 @@ def _transport_dimension(ctx, title, dimension, charts):
         st.subheader(t("header_indicators"))
         transport.kpi_list(ctx.schema, result, dimension)
     with c_plot:
-        for name in charts:
-            chart_section(ctx, result, name, params,
-                          download=lambda name=name: transport.open_download(name, ctx, result))
+        for chart_id in charts:
+            chart_section(ctx, result, chart_id, params)
 
 
 def transport_page(ctx):
-    _transport_dimension(ctx, "nav_transport", "transport", ("flow", "traffic"))
+    _transport_dimension(ctx, "nav_transport", "transport", transport.CHARTS)
 
 
 def emissions_page(ctx):
-    _transport_dimension(ctx, "nav_emissions", "emissions", ("emissions",))
+    _transport_dimension(ctx, "nav_emissions", "emissions", emissions.CHARTS)
 
 
 def ethics_page(ctx):
@@ -47,10 +47,8 @@ def ethics_page(ctx):
 
     levels = {"case": case, "group": group,
               "only_raised": st.session_state[view_key("ethics", "raised_only", True)]}
-    area = chart_section(
-        ctx, result, "fragility_levels", levels, help=t("ethics_where_help"),
-        download=lambda: ethics.open_levels_download(ctx, result, levels),
-        body=lambda: ethics.where(ctx, result, levels))
+    area = chart_section(ctx, result, "fragility_levels", levels,
+                         body=lambda: ethics.where(ctx, result, levels))
     st.space("medium")
 
     def groups_body():
@@ -59,9 +57,8 @@ def ethics_page(ctx):
         st.caption(t("ethics_groups_caption"))
 
     chart_section(ctx, result, "fragility_groups", {"case": case, "area": area},
-                  help=t("ethics_groups_help"), body=groups_body)
+                  body=groups_body)
     st.space("medium")
     delta = {"case": case, "group": group}
     chart_section(ctx, result, "fragility_delta", delta,
-                  download=lambda: ethics.open_delta_download(ctx, result, delta),
                   body=lambda: ethics.delta(ctx, result, delta))

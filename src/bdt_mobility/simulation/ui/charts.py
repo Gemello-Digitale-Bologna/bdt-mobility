@@ -1,17 +1,15 @@
-"""The charts of the focus pages, by id.
-
-A chart has a title and a drawing for one scenario, both from the parameters of the view
-(the zones and time of the visualization settings, the case and group of the fragility…), so that
-the same chart can be drawn again, with the same parameters, for another scenario.
+"""The charts of the focus pages, by id: those declared by the components (``CHARTS`` of
+:mod:`~bdt_mobility.simulation.ui.components.transport`, ``.emissions`` and ``.ethics``), each a
+:class:`~bdt_mobility.simulation.ui.components.Chart` drawn from the parameters of its view, so
+that the same chart can be drawn again, with the same parameters, for another scenario.
 
 To add a chart to a focus page:
 
 1. the figure in ``plot.py`` (or ``view.py``), from the data of a ``MobilityOutput``;
-2. its title and drawing in the component of its dimension (``components/``), taking
-   ``params``: plain values of the view;
-3. an entry in :data:`CHARTS`;
-4. a :func:`chart_section` in its page (``pages/focus.py``): its title, download and pin
-   buttons, then the chart.
+2. a ``Chart`` in ``CHARTS`` of the component of its dimension (``components/``): its title,
+   drawing, description, help and download, from ``params``, plain values of the view;
+3. a :func:`chart_section` in its page (``pages/focus.py``): its title with the download and pin
+   buttons, its description, then the chart.
 
 Pinned with the parameters of its view, a chart is drawn again in the comparison for two
 scenarios (:mod:`~bdt_mobility.simulation.ui.pins`).
@@ -19,52 +17,30 @@ scenarios (:mod:`~bdt_mobility.simulation.ui.pins`).
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from dataclasses import dataclass
-from functools import partial
-from typing import Any
-
 import streamlit as st
 
 from bdt_mobility.simulation.session_lang import t
 from bdt_mobility.simulation.ui import pins
-from bdt_mobility.simulation.ui.components import ethics, transport
+from bdt_mobility.simulation.ui.components import Chart, emissions, ethics, transport
 from bdt_mobility.simulation.ui.widgets import title_with_actions
 
-
-@dataclass(frozen=True)
-class Chart:
-    """``title(ctx, params)``, in the current language, and ``draw(ctx, result, params, key)``,
-    in the current container (``key`` prefixes the keys of its elements)."""
-
-    title: Callable[[Any, dict], str]
-    draw: Callable[[Any, Any, dict, str], None]
+CHARTS: dict[str, Chart] = {**transport.CHARTS, **emissions.CHARTS, **ethics.CHARTS}
 
 
-def _transport(name):
-    return Chart(title=partial(transport.chart_title, name), draw=partial(transport.draw, name))
-
-
-CHARTS: dict[str, Chart] = {
-    **{name: _transport(name) for name in transport.CHARTS},
-    "fragility_levels": Chart(title=ethics.levels_title, draw=ethics.draw_levels),
-    "fragility_groups": Chart(title=ethics.groups_title, draw=ethics.draw_groups),
-    "fragility_delta": Chart(title=ethics.delta_title, draw=ethics.draw_delta),
-}
-
-
-def chart_section(ctx, result, chart_id, params, *, help=None, download=None, body=None):
-    """Title of the chart (with its ``help``) beside a download button, when ``download`` (a
-    callable opening the dialog) is given, and the pin button of the chart with ``params``; then
-    ``body()``, e.g. an interactive version, or the chart's own drawing. Returns what ``body``
-    returns."""
+def chart_section(ctx, result, chart_id, params, *, body=None):
+    """Title of the chart (with its help) beside its download button, if it has one, and the
+    pin button of the chart with ``params``; then its description, then ``body()``, e.g. an
+    interactive version, or the chart's own drawing. Returns what ``body`` returns."""
     chart = CHARTS[chart_id]
-    actions = title_with_actions(chart.title(ctx, params), chart_id, help=help)
+    actions = title_with_actions(chart.title(ctx, params), chart_id,
+                                 help=t(chart.help) if chart.help else None)
     with actions:
-        if download is not None and st.button(t("btn_download"), type="primary",
-                                               key=f"download_{chart_id}"):
-            download()
+        if chart.download is not None and st.button(t("btn_download"), type="primary",
+                                                     key=f"download_{chart_id}"):
+            chart.download(ctx, result, params)
         pin_button(chart_id, params)
+    if chart.description is not None:
+        st.caption(chart.description(ctx, params))
     if body is not None:
         return body()
     chart.draw(ctx, result, params, key=chart_id)
