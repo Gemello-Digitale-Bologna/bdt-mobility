@@ -223,7 +223,7 @@ ui/
     comparison.py     rows of the modules against a reference; the pinned charts
   modules/            one package per module of the model; __init__.py: MODULES, CHARTS
     transport/        inflow, traffic, emissions
-      indicators.py   numbers from the output (numpy only): emissions peak, fleet effect
+      indicators.py   numbers from the output (numpy only): emissions peak, zones in drop
       plots.py        the figures of the series, as in the first dashboard (plot.py)
       series.py       shared by its charts: visualization settings, KPIs, CSV, series_chart
       charts.py       FLOW, TRAFFIC, EMISSIONS

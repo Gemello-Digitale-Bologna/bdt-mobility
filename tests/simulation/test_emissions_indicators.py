@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from bdt_mobility.simulation.backend.output import MetricSeries
-from bdt_mobility.simulation.ui.modules.transport.indicators import emission_effects, peak
+from bdt_mobility.simulation.ui.modules.transport.indicators import peak, zone_drops
 from bdt_mobility.simulation.ui.utils.timesteps import step_time
 
 pytestmark = pytest.mark.unit
@@ -18,25 +18,14 @@ def _series(base, modified):
                         base_zone=base[None], modified_zone=modified[None])
 
 
-# Four steps: the policy acts on steps 1 and 2, with fewer vehicles and a cleaner fleet (factor
-# 2 -> 1.5 g per vehicle); no traffic on the last step.
-TRAFFIC = _series([10, 10, 10, 0], [10, 8, 6, 0])
-EMISSIONS = _series([20, 20, 20, 0], [20, 12, 9, 0])
-
-
-def test_the_change_splits_into_traffic_and_fleet():
-    e = emission_effects(TRAFFIC, EMISSIONS)
-    assert e["total"] == pytest.approx(-19.0)
-    assert e["traffic"] == pytest.approx(2 * (-2) + 2 * (-4))  # base factor x fewer vehicles
-    assert e["fleet"] == pytest.approx(8 * -0.5 + 6 * -0.5)  # policy traffic x cleaner factor
-    assert e["traffic"] + e["fleet"] == pytest.approx(e["total"])
-    assert e["steps"] == (1, 2)
-    assert e["factor"] == pytest.approx((2.0, 1.5))
-
-
-def test_no_fleet_change_without_the_policy():
-    e = emission_effects(TRAFFIC, _series([20, 20, 20, 0], [20, 16, 12, 0]))
-    assert e["fleet"] == pytest.approx(0.0) and e["steps"] is None
+def test_zone_drops_count_the_zones_and_find_the_largest():
+    emissions = MetricSeries(base=np.zeros(2), modified=np.zeros(2),
+                             base_zone=np.array([[10.0, 10.0], [20.0, 20.0], [5.0, 5.0]]),
+                             modified_zone=np.array([[10.0, 10.0], [14.0, 20.0], [4.0, 5.0]]))
+    drops = zone_drops(emissions)
+    assert (drops["down"], drops["zones"]) == (2, 3)
+    assert drops["largest"] == (1, pytest.approx(-15.0))
+    assert zone_drops(_series([1, 1], [1, 1]))["largest"] is None  # nothing drops
 
 
 def test_peak_and_its_time():

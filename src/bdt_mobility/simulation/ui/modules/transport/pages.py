@@ -7,7 +7,7 @@ import streamlit as st
 from bdt_mobility.simulation.ui.charts import chart_section
 from bdt_mobility.simulation.ui.i18n import t
 from bdt_mobility.simulation.ui.modules.transport import charts, series
-from bdt_mobility.simulation.ui.modules.transport.indicators import emission_effects
+from bdt_mobility.simulation.ui.modules.transport.indicators import zone_drops
 from bdt_mobility.simulation.ui.state import scenarios
 from bdt_mobility.simulation.ui.utils.format import fmt, percent_change
 
@@ -25,11 +25,11 @@ def _transport_now(result):
 
 def _emissions_now(result):
     k = result.kpis
-    e = emission_effects(result.series["traffic"], result.series["emissions"])
+    drops = zone_drops(result.series["emissions"])
     return t("focus_emissions_now").format(
         total=fmt(k["Emissions difference [NOx gr/day]"] / 1000, 1, sign=True),
         pct=percent_change(k["Base emissions [NOx gr/day]"], k["Emissions [NOx gr/day]"]),
-        traffic=fmt(e["traffic"] / 1000, 1, sign=True), fleet=fmt(e["fleet"] / 1000, 1, sign=True))
+        down=drops["down"], zones=drops["zones"])
 
 
 def _transport_dimension(ctx, title, dimension, charts, now):

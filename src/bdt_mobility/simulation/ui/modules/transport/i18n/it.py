@@ -29,19 +29,9 @@ overview_emissions = "Emissioni"
 overview_nox_day = "NO\u2093 al giorno"
 overview_nox_day_help = (
     "Emissioni di NO\u2093 dei veicoli in circolazione nell'area sull'intera giornata, con la "
-    "policy rispetto a senza. Zone con emissioni in calo: {down} su {zones}."
+    "policy rispetto a senza."
 )
 overview_nox_peak_at = "alle {after} (prima {before})"
-overview_fleet = "Effetto del parco veicoli"
-overview_fleet_share = "{share}% della variazione"
-overview_fleet_help = (
-    "Quanta parte della variazione delle emissioni viene da un parco veicoli pi\u00f9 pulito, e "
-    "non dal minor traffico. Le emissioni sono traffico \u00d7 fattore medio del parco in "
-    "circolazione (dalle classi Euro, che la policy cambia): la variazione si divide in meno "
-    "veicoli ({traffic} kg) e parco pi\u00f9 pulito ({fleet} kg); il fattore medio cambia del "
-    "{factor}%{window}. Prova da validare con il gruppo trasporti."
-)
-overview_fleet_window = " tra le {start} e le {end}"
 overview_nox_peak_help = (
     "Massimo delle emissioni in 5 minuti nella giornata e la sua ora, con e senza la policy."
 )
@@ -79,9 +69,8 @@ focus_emissions_intro = (
     "entrambi: quanti veicoli circolano e quali."
 )
 focus_emissions_now = (
-    "Con lo scenario attivo le emissioni del giorno cambiano di **{total} kg** ({pct}): "
-    "{traffic} kg dal cambio del traffico e {fleet} kg dal cambio del parco veicoli (una stima "
-    "da validare con il gruppo trasporti)."
+    "Con lo scenario attivo le emissioni del giorno cambiano di **{total} kg** ({pct}) e calano "
+    "in {down} zone su {zones}."
 )
 chart_inflow_description = "Veicoli che entrano nell'area, all'ora."
 chart_traffic_description = "Veicoli in circolazione nell'area nello stesso momento."
@@ -107,3 +96,12 @@ plot_emissions_unit = "NOx gr/ora"
 plot_emissions_map_unit = "NOx gr/giorno"
 plot_reference = "Riferimento"
 plot_modified = "Modificata (mediana)"
+overview_zones_down = "Zone in calo"
+overview_zones_of = "{down} su {zones}"
+overview_zones_largest = "{pct}% a {zone}"
+overview_zones_none = "nessuna zona in calo"
+overview_zones_down_help = (
+    "Zone di traffico in cui le emissioni di NO\u2093 del giorno calano con la policy; sotto, la "
+    "zona con il calo maggiore."
+)
+overview_unit_zones = "zone"

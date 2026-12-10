@@ -15,13 +15,13 @@ def _open(state):
 
 
 def _tile(column, page, key, state=None, **metric):
-    """``st.metric`` of ``metric`` with a link to ``page``, opened with the session ``state``."""
-    with column.container(border=True):
-        st.metric(**metric)
-        with st.container(horizontal_alignment="right"):
-            if st.button(t("overview_open"), key=f"open_{key}", icon=":material/arrow_forward:",
-                         type="tertiary", help=page.title, on_click=_open, args=(state or {},)):
-                st.switch_page(page)
+    """``st.metric`` of ``metric`` with a link to ``page`` on its right, opened with the session
+    ``state``."""
+    with column.container(border=True, horizontal=True, vertical_alignment="center"):
+        st.metric(**metric, width="stretch")
+        if st.button(t("overview_open"), key=f"open_{key}", icon=":material/arrow_forward:",
+                     type="tertiary", help=page.title, on_click=_open, args=(state or {},)):
+            st.switch_page(page)
 
 
 def render(ctx, pages):
