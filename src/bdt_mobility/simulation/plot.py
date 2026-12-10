@@ -1,4 +1,5 @@
 import itertools
+import json
 import math
 import numpy as np
 import pandas as pd
@@ -291,6 +292,23 @@ def plot_area_map(gdf, *, color, hover, labels, discrete=None, height=520, name=
     fig.update_layout(height=height, margin=dict(l=0, r=0, t=40 if discrete else 0, b=0),
                       legend=_TOP_LEGEND, coloraxis_colorbar_title_text=None,
                       hoverlabel=dict(bordercolor="gray"))
+    return fig
+
+
+#: Outline of the area picked on a map, against the light or the dark map.
+HIGHLIGHT_COLOR = {"light": "#000000", "dark": "#ffffff"}
+
+
+def highlight_area(fig, gdf, key):
+    """Outline of the area ``key`` of ``gdf`` on a map of :func:`plot_area_map`; a click on it
+    selects it again, with its ``key`` as customdata."""
+    area = gdf.loc[[key]]
+    fig.add_trace(go.Choroplethmap(
+        geojson=json.loads(area.set_index("key").geometry.to_json()), locations=area["key"],
+        z=[0], colorscale=[[0, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,0)"]], showscale=False,
+        marker_line_width=4, marker_line_color=HIGHLIGHT_COLOR[_theme()],
+        customdata=[[key]], hoverinfo="skip", showlegend=False,
+    ))
     return fig
 
 

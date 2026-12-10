@@ -6,6 +6,7 @@ Data-free: exercises the whole dashboard -> HTTP adapter -> API -> backend chain
 from __future__ import annotations
 
 import importlib.util
+import json
 
 import httpx
 import pytest
@@ -195,6 +196,28 @@ def test_fragility_page_levels_table_delta_and_groups(backend):
     assert any("Media della città" in md.value for md in at.markdown)  # groups: city mean
     assert at.button(key="download_fragility_delta").label == "Scarica dati"  # the zone CSV
     assert at.button(key="download_fragility_levels").label == "Scarica dati"  # the area CSV
+
+
+def test_the_area_picked_is_outlined_on_the_map_and_first_in_the_table(backend):
+    at = _app()
+    at.run()
+    _goto(at, "ethics")
+    assert at.dataframe[0].value["Area statistica"].tolist() == ["Area B"]  # only the raised
+    at.session_state["view_ethics_area"] = 0  # Area A, as a click does: not raised ...
+    at.run()
+    table = at.dataframe[0].value
+    assert table["Area statistica"].tolist() == ["Area A", "Area B"]  # ... still in the table
+    assert any("**Area A**" in md.value for md in at.markdown)
+    outline = json.loads(at.get("plotly_chart")[0].proto.spec)["data"][-1]
+    assert outline["marker"]["line"]["width"] == 4 and outline["customdata"] == [[0]]
+    _goto(at, "overview")  # the pick is kept with the page
+    _goto(at, "ethics")
+    assert at.dataframe[0].value["Area statistica"].tolist()[0] == "Area A"
+    at.button(key="fragility_clear_area").click().run()
+    assert at.session_state["view_ethics_area"] is None
+    assert at.dataframe[0].value["Area statistica"].tolist() == ["Area B"]
+    traces = json.loads(at.get("plotly_chart")[0].proto.spec)["data"]
+    assert all(tr.get("marker", {}).get("line", {}).get("width") != 4 for tr in traces)
 
 
 def test_levels_csv_has_every_area_and_group(backend):
