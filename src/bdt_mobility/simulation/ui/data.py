@@ -14,7 +14,7 @@ from bdt_mobility.simulation.adapter import (
     InvalidParameters,
     MobilityAdapter,
 )
-from bdt_mobility.simulation.session_lang import get_lang, t
+from bdt_mobility.simulation.ui.i18n import get_lang, t
 
 
 @st.cache_resource(show_spinner=t("spinner_loading_model"))

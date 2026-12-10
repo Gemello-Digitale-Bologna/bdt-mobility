@@ -1,7 +1,7 @@
 """Numbers in the format of the language, and changes in words: against the scenario without the
 policy (the overview) or against a reference scenario (the comparison)."""
 
-from bdt_mobility.simulation.session_lang import get_lang, t
+from bdt_mobility.simulation.ui.i18n import get_lang, t
 
 __all__ = ["change", "fmt", "percent", "percent_change"]
 

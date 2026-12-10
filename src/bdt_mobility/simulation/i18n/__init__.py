@@ -1,8 +1,8 @@
-"""Translation tables shared by the dashboard and the REST API.
+"""The names of the model in each language, which the REST API sends with the parameters and the
+KPIs (parameters, KPIs, cases and indicators of the fragility): :func:`translate`, without
+Streamlit, in the language of the request.
 
-Streamlit-free: the dashboard's session-aware ``t()`` lives in
-:mod:`bdt_mobility.simulation.session_lang`, the API calls :func:`translate` with the
-language of the request.
+The texts of the dashboard are in :mod:`bdt_mobility.simulation.ui.i18n`, which reads these too.
 """
 
 from __future__ import annotations

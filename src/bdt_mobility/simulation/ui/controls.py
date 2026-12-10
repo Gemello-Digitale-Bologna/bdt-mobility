@@ -4,7 +4,7 @@ for the comparison."""
 
 import streamlit as st
 
-from bdt_mobility.simulation.session_lang import t
+from bdt_mobility.simulation.ui.i18n import t
 from bdt_mobility.simulation.ui.state import scenarios
 from bdt_mobility.simulation.ui.state.views import view_key
 

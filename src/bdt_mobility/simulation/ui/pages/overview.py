@@ -5,7 +5,7 @@ links to the page that details it, opened with the state of the tile (e.g. its c
 
 import streamlit as st
 
-from bdt_mobility.simulation.session_lang import t
+from bdt_mobility.simulation.ui.i18n import t
 from bdt_mobility.simulation.ui.modules import MODULES
 from bdt_mobility.simulation.ui.state import scenarios
 

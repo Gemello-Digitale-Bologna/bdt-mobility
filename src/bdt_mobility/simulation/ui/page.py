@@ -2,8 +2,8 @@
 
 import streamlit as st
 
-from bdt_mobility.simulation.session_lang import get_lang, t
 from bdt_mobility.simulation.ui import controls
+from bdt_mobility.simulation.ui.i18n import get_lang, t
 
 
 def setup():

@@ -2,7 +2,7 @@
 
 import streamlit as st
 
-from bdt_mobility.simulation.session_lang import t
+from bdt_mobility.simulation.ui.i18n import t
 
 
 def title_with_actions(title, key, *, help=None):

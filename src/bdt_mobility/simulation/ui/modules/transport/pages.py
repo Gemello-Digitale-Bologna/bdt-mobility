@@ -4,8 +4,8 @@ zones and time of the visualization settings of the page."""
 
 import streamlit as st
 
-from bdt_mobility.simulation.session_lang import t
 from bdt_mobility.simulation.ui.charts import chart_section
+from bdt_mobility.simulation.ui.i18n import t
 from bdt_mobility.simulation.ui.modules.transport import charts, series
 from bdt_mobility.simulation.ui.modules.transport.indicators import emission_effects
 from bdt_mobility.simulation.ui.state import scenarios

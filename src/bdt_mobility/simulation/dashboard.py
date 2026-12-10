@@ -15,9 +15,9 @@ if __name__ == "__main__":
 
 import streamlit as st
 
-from bdt_mobility.simulation.session_lang import t
 from bdt_mobility.simulation.ui import page
 from bdt_mobility.simulation.ui.data import load_context
+from bdt_mobility.simulation.ui.i18n import t
 from bdt_mobility.simulation.ui.modules import MODULES
 from bdt_mobility.simulation.ui.pages import comparison, edit, overview
 from bdt_mobility.simulation.ui.state import pins, scenarios

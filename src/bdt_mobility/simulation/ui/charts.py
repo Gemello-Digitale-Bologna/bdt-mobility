@@ -22,7 +22,7 @@ from typing import Any
 
 import streamlit as st
 
-from bdt_mobility.simulation.session_lang import t
+from bdt_mobility.simulation.ui.i18n import t
 from bdt_mobility.simulation.ui.state import pins
 from bdt_mobility.simulation.ui.widgets import title_with_actions
 

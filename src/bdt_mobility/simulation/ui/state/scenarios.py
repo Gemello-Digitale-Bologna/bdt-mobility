@@ -5,8 +5,8 @@ from datetime import timedelta
 
 import streamlit as st
 
-from bdt_mobility.simulation.session_lang import t
 from bdt_mobility.simulation.ui.data import get_adapter, guarded
+from bdt_mobility.simulation.ui.i18n import t
 from bdt_mobility.simulation.ui.utils.timesteps import to_number, to_time
 
 # ---------------------------------------------------------------------------

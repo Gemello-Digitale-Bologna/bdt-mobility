@@ -1,7 +1,7 @@
 """What the fragility module shows of a scenario in the overview (a tile per case) and in the
 comparison (a row per case), from the levels of the statistical areas in the output."""
 
-from bdt_mobility.simulation.session_lang import t
+from bdt_mobility.simulation.ui.i18n import t
 from bdt_mobility.simulation.ui.modules.ethics.indicators import case_indicators, level_changes
 from bdt_mobility.simulation.ui.state.views import VIEW
 from bdt_mobility.simulation.ui.utils.format import fmt

@@ -15,8 +15,8 @@ import streamlit as st
 from plotly import graph_objects as go
 from scipy import stats
 
-from bdt_mobility.simulation.session_lang import t
 from bdt_mobility.simulation.ui.charts import Chart
+from bdt_mobility.simulation.ui.i18n import t
 from bdt_mobility.simulation.ui.state.views import view_key
 from bdt_mobility.simulation.ui.utils.style import ink, map_style
 from bdt_mobility.simulation.ui.utils.timesteps import LABELS, STEP_MINUTES, to_number, to_time

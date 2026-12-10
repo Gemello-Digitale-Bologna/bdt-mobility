@@ -10,8 +10,8 @@ modules, each with the parameters of the view it was pinned from.
 import pandas as pd
 import streamlit as st
 
-from bdt_mobility.simulation.session_lang import t
 from bdt_mobility.simulation.ui import controls
+from bdt_mobility.simulation.ui.i18n import t
 from bdt_mobility.simulation.ui.modules import CHARTS, MODULES
 from bdt_mobility.simulation.ui.state import pins
 from bdt_mobility.simulation.ui.widgets import title_with_actions

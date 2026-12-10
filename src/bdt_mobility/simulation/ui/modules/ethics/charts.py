@@ -18,8 +18,8 @@ import streamlit as st
 from plotly import graph_objects as go
 
 from bdt_mobility.simulation.backend.output import ethics_group
-from bdt_mobility.simulation.session_lang import t
 from bdt_mobility.simulation.ui.charts import Chart, text
+from bdt_mobility.simulation.ui.i18n import t
 from bdt_mobility.simulation.ui.modules.ethics.indicators import area_levels, group_deltas
 from bdt_mobility.simulation.ui.state.views import view_key
 from bdt_mobility.simulation.ui.utils.format import fmt

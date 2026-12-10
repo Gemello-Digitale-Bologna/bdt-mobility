@@ -1,7 +1,7 @@
 """What the transport module shows of a scenario in the overview (its rows of tiles) and in the
 comparison (its rows of the table), from the KPIs and the series of the output."""
 
-from bdt_mobility.simulation.session_lang import t
+from bdt_mobility.simulation.ui.i18n import t
 from bdt_mobility.simulation.ui.modules.transport.indicators import emission_effects, peak
 from bdt_mobility.simulation.ui.utils.format import change, fmt, percent, percent_change
 from bdt_mobility.simulation.ui.utils.timesteps import step_time
