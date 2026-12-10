@@ -28,12 +28,14 @@ def pinned_charts(ctx, results):
     """The pinned charts, each with its unpin button; a button unpins them all."""
     with st.container(horizontal=True, vertical_alignment="center"):
         st.caption(t("comparison_pinned").format(n=len(pins.pins())))
-        st.button(t("comparison_unpin_all"), key="unpin_all", icon=":material/keep_off:",
+        st.button(t("comparison_unpin_all"), key="unpin_all", type="secondary",
+                  icon=":material/keep_off:",
                   on_click=pins.clear)
     for pin in list(pins.pins()):
         chart, params = CHARTS[pin["chart"]], pin["params"]
         with title_with_actions(chart.title(ctx, params), f"pinned_{pin['id']}"):
-            st.button(t("btn_unpin"), key=f"unpin_{pin['id']}", icon=":material/keep_off:",
+            st.button(t("btn_unpin"), key=f"unpin_{pin['id']}", type="secondary",
+                      icon=":material/keep_off:",
                       on_click=pins.unpin, args=(pin["id"],))
         side_by_side(ctx, results, pin["chart"], params, key=f"pinned_{pin['id']}")
 

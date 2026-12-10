@@ -17,9 +17,9 @@ def render(ctx, params, all_params):
             with st.spinner(t("spinner_evaluating")):
                 scenarios.simulate(all_params)
             st.rerun()  # the sidebar, drawn before, shows the new active scenario
-        if st.button(t("btn_save"), key="save"):
+        if st.button(t("btn_save"), type="primary", icon=":material/save:", key="save"):
             controls.save_dialog()
-        if st.button(t("btn_load"), key="load"):
+        if st.button(t("btn_load"), type="primary", icon=":material/folder_open:", key="load"):
             controls.load_dialog(all_params)
     c_params, c_kpis = st.columns([2, 1], gap="medium")
     with c_params:

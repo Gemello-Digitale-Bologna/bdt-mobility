@@ -350,7 +350,7 @@ def where(ctx, result, params):
                 st.markdown(t("ethics_selected").format(
                     area=a["name"], transition=a["transition"], delta=fmt(a["delta"], 3),
                     residents=fmt(a["residents"])))
-                st.button(t("ethics_clear_area"), icon=":material/close:", type="tertiary",
+                st.button(t("ethics_clear_area"), icon=":material/close:", type="secondary",
                           key="fragility_clear_area", on_click=_clear)
         rows = gdf[gdf["raised"]] if only_raised else gdf
         if rows.empty and selected is None:

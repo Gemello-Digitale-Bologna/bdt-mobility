@@ -1,4 +1,12 @@
-"""Widgets shared by the pages: titles with a row of buttons, the CSV download dialog."""
+"""Widgets shared by the pages: titles with a row of buttons, the CSV download dialog.
+
+The buttons of the dashboard follow one style, with an icon saying what they do:
+
+- ``type="primary"`` (red): an action that does something: simulate, save, load, download, pin,
+  confirm;
+- ``type="secondary"`` (outlined): an action that takes something away: unpin, clear;
+- ``type="tertiary"`` (text) or ``st.page_link``: a move to another page, with an arrow.
+"""
 
 import streamlit as st
 
@@ -15,7 +23,7 @@ def title_with_actions(title, key, *, help=None):
     return c2.container(horizontal=True, horizontal_alignment="right", key=f"actions_{key}")
 
 
-def _download_js(file_name, df):
+def _download_js(label, file_name, df):
     return """
             <style>
                 body { margin: 0; }
@@ -35,7 +43,7 @@ def _download_js(file_name, df):
                 #picker:hover { filter: brightness(0.92); }
                 #picker:focus-visible { outline: 2px solid rgba(255, 75, 75, 0.5); outline-offset: 2px; }
             </style>
-            <button type="button" id="picker">Download</button>
+            <button type="button" id="picker">&darr;&nbsp; %s</button>
             <script>
                 const name = '%s';
                 const blob = new Blob([`%s`], {type: 'text/csv'});
@@ -76,14 +84,14 @@ def _download_js(file_name, df):
                     })
                 } catch (e) {}
             </script>
-            """ % (file_name, df.to_csv())
+            """ % (label, file_name, df.to_csv())
 
 
 def _download_body(name, file_name, make_df, options):
     st.write(t("dialog_download_progress").format(name))
     flags = [st.checkbox(label, value=default) for label, default in options]
     df = make_df(*flags)
-    st.iframe(_download_js(file_name, df), height=44)
+    st.iframe(_download_js(t("btn_download"), file_name, df), height=44)
 
 
 def download_dialog(name, file_name, make_df, options=()):

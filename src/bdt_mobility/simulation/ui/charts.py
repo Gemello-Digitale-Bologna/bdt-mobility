@@ -63,6 +63,7 @@ def chart_section(ctx, result, chart, params, *, body=None):
                                  help=t(chart.help) if chart.help else None)
     with actions:
         if chart.download is not None and st.button(t("btn_download"), type="primary",
+                                                     icon=":material/download:",
                                                      key=f"download_{chart.id}"):
             chart.download(ctx, result, params)
         pin_button(chart.id, params)
@@ -78,5 +79,6 @@ def pin_button(chart_id, params):
     """Pin the chart with ``params`` to the comparison, or unpin it."""
     pinned = pins.is_pinned(chart_id, params)
     st.button(t("btn_unpin" if pinned else "btn_pin"), key=f"pin_{chart_id}",
+              type="secondary" if pinned else "primary",
               icon=":material/keep_off:" if pinned else ":material/keep:",
               help=t("btn_pin_help"), on_click=pins.toggle, args=(chart_id, params))

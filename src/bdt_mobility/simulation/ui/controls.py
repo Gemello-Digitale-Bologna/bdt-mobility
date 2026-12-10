@@ -40,7 +40,8 @@ def scenario_picker(title, name):
 def _save_body():
     name = st.text_input(t("dialog_save_name"))
     existing = name in scenarios.get_saved_models_list()
-    if st.button(t("btn_confirm"), key="confirm-save-model"):
+    if st.button(t("btn_confirm"), type="primary", icon=":material/check:",
+                 key="confirm-save-model"):
         if name == "":
             st.toast(t("dialog_save_error_empty"))
         elif name == t("scenario_current"):
@@ -76,7 +77,7 @@ def scenario_selector(all_params, edit_page):
         with st.container(border=True):
             notes = [t("sidebar_unsimulated")] if is_pending else []
             st.warning("\n\n".join([t("sidebar_unsaved"), *notes]), icon=":material/edit_note:")
-            st.page_link(edit_page, label=t("sidebar_go_edit"), icon=":material/tune:")
+            st.page_link(edit_page, label=t("sidebar_go_edit"), icon=":material/arrow_forward:")
             if not is_pending and st.button(t("btn_save"), type="primary", key="sidebar_save",
                                             icon=":material/save:"):
                 save_dialog()
@@ -86,7 +87,8 @@ def _load_body(all_params):
     st.markdown(t("dialog_load_warning"))
     name = st.selectbox(t("dialog_load_name"), scenarios.get_saved_models_list(),
                         placeholder=t("dialog_load_placeholder"))
-    if st.button(t("btn_confirm"), key="confirm-get-saves-model"):
+    if st.button(t("btn_confirm"), type="primary", icon=":material/check:",
+                 key="confirm-get-saves-model"):
         if name is not None:
             scenarios.load(all_params, name)
         st.rerun()
