@@ -224,8 +224,8 @@ ui/
   modules/            one package per module of the model; __init__.py: MODULES, CHARTS
     transport/        inflow, traffic, emissions
       indicators.py   numbers from the output (numpy only): emissions peak, fleet effect
-      series.py       shared by its charts: figures over the day and on the zone map,
-                      visualization settings, KPIs, CSV, series_chart
+      plots.py        the figures of the series, as in the first dashboard (plot.py)
+      series.py       shared by its charts: visualization settings, KPIs, CSV, series_chart
       charts.py       FLOW, TRAFFIC, EMISSIONS
       overview.py     its overview tiles and comparison rows
       pages.py        the Transport and Emissions pages

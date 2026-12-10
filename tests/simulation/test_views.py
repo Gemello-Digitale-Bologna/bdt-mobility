@@ -7,7 +7,7 @@ import datetime
 import pytest
 
 from bdt_mobility.simulation.ui.modules.ethics.charts import plot_ethics_map
-from bdt_mobility.simulation.ui.modules.transport.series import series_figure
+from bdt_mobility.simulation.ui.modules.transport.plots import series_figure
 from tests.fakes import FakeBackend, fake_output
 
 pytestmark = pytest.mark.unit
