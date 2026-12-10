@@ -145,7 +145,7 @@ def test_comparison_of_a_scenario_against_a_reference(backend):
     at.slider(key="exempted vehicles %").set_value(0.30).run()
     at.button(key="simulate").click().run()
     _goto(at, "comparison")
-    at.main.selectbox[0].set_value("Politica di esempio").run()  # the reference
+    at.selectbox(key="view_comparison_reference").set_value("Politica di esempio").run()
     table = at.main.dataframe[0].value.set_index("Indicatori")
     assert list(table.columns) == ["Dimensione", "Politica di esempio", "Nuovo scenario",
                                    "Variazione"]
@@ -183,14 +183,14 @@ def test_fragility_page_levels_table_delta_and_groups(backend):
     _goto(at, "ethics")
     assert not at.exception
     # the case carries no population axis: both group filters off, on the total
-    assert at.button_group(key="fragility_gender").disabled
-    assert at.button_group(key="fragility_citizenship").disabled
+    assert at.button_group(key="view_ethics_gender").disabled
+    assert at.button_group(key="view_ethics_citizenship").disabled
     assert any("**1** aree salgono di livello (50 residenti)" in md.value for md in at.markdown)
     assert any("alto o molto alto: 0 → 1" in md.value for md in at.markdown)
     table = at.dataframe[0].value
     assert table["Area statistica"].tolist() == ["Area B"]  # only the raised areas
     assert table[["Senza policy", "Con policy"]].values.tolist() == [["Media", "Alta"]]
-    at.toggle(key="fragility_raised_only").set_value(False).run()
+    at.toggle(key="view_ethics_raised_only").set_value(False).run()
     assert at.dataframe[0].value["Area statistica"].tolist() == ["Area B", "Area A"]
     assert any("Media della città" in md.value for md in at.markdown)  # groups: city mean
     assert at.button(key="download_fragility_delta").label == "Scarica dati"  # the zone CSV
@@ -261,8 +261,7 @@ def test_pin_the_same_chart_with_two_views_and_unpin_them(backend):
     assert at.button(key="pin_flow").label == "Fissa"
     at.button(key="pin_flow").click().run()  # the whole area
     assert at.button(key="pin_flow").label == "Togli"  # pinned, with this view
-    view_type = next(sb for sb in at.selectbox if sb.label == "Tipo di visualizzazione")
-    view_type.set_value("Mappa").run()
+    at.selectbox(key="view_transport_type").set_value("map").run()
     assert at.button(key="pin_flow").label == "Fissa"  # another view: not pinned yet
     at.button(key="pin_flow").click().run()
     titles = _pinned_titles(at)
@@ -273,19 +272,58 @@ def test_pin_the_same_chart_with_two_views_and_unpin_them(backend):
 
     at.button(key=f"unpin_{at.session_state['__pinned__'][0]['id']}").click().run()
     assert _pinned_titles(at) == titles[1:]  # the other pin stays
-    _goto(at, "transport")  # the focus page agrees: its view (the whole area) is unpinned
-    assert at.button(key="pin_flow").label == "Fissa"
+    _goto(at, "transport")  # the focus page agrees: its view (the map, kept) is pinned ...
+    assert at.button(key="pin_flow").label == "Togli"
+    at.selectbox(key="view_transport_type").set_value("area").run()
+    assert at.button(key="pin_flow").label == "Fissa"  # ... the whole area no more
     _goto(at, "comparison")
     at.button(key="unpin_all").click().run()
     assert not at.session_state["__pinned__"]
     assert any("Nessun grafico fissato" in i.value for i in at.info)
 
 
+def test_multiple_zones_without_any_picked_show_every_zone(backend):
+    at = _app()
+    at.run()
+    _goto(at, "transport")
+    at.selectbox(key="view_transport_type").set_value("zones").run()
+    at.checkbox(key="view_transport_multi_zone").check().run()
+    assert not at.exception
+    assert "Veicoli in ingresso — Centro, Nord, Sud" in [h.value for h in at.main.subheader]
+    at.button(key="pin_flow").click().run()  # pinned with every zone
+    _goto(at, "comparison")
+    assert not at.exception
+
+
+def test_every_view_keeps_its_settings_across_pages_and_languages(backend):
+    at = _app()
+    at.run()
+    _goto(at, "transport")
+    at.selectbox(key="view_transport_type").set_value("map").run()
+    _goto(at, "ethics")
+    at.toggle(key="view_ethics_raised_only").set_value(False).run()
+    _goto(at, "comparison")
+    at.selectbox(key="view_comparison_reference").set_value("Politica di esempio").run()
+    _goto(at, "emissions")  # its own settings: the whole area
+    assert at.selectbox(key="view_emissions_type").value == "area"
+    _goto(at, "transport")  # the language changes here: the browser sends the label "Mappa"
+    at.radio(key="language").set_value("EN").run()
+    assert at.selectbox(key="view_transport_type").value == "map"
+    for url_path in ("ethics", "comparison", "transport"):
+        _goto(at, url_path)
+        assert not at.exception
+    assert "Inflow — Map 06:00" in [h.value for h in at.main.subheader]
+    _goto(at, "ethics")
+    assert at.toggle(key="view_ethics_raised_only").value is False
+    _goto(at, "comparison")
+    assert at.selectbox(key="view_comparison_reference").value == "Politica di esempio"
+
+
 def test_pinned_fragility_charts_keep_their_parameters(backend):
     at = _app()
     at.run()
     _goto(at, "ethics")
-    at.toggle(key="fragility_raised_only").set_value(False).run()
+    at.toggle(key="view_ethics_raised_only").set_value(False).run()
     for chart in ("fragility_levels", "fragility_groups", "fragility_delta"):
         at.button(key=f"pin_{chart}").click().run()
     pinned = at.session_state["__pinned__"]

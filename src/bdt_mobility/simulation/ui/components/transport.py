@@ -7,7 +7,7 @@ import pandas as pd
 import streamlit as st
 
 from bdt_mobility.simulation.session_lang import t
-from bdt_mobility.simulation.ui.widgets import download_dialog
+from bdt_mobility.simulation.ui.widgets import download_dialog, view_key
 from bdt_mobility.simulation.utils import to_time
 from bdt_mobility.simulation.view import plot_emissions, plot_flow, plot_traffic
 
@@ -54,57 +54,51 @@ def kpi_list(schema, result, dimension=None):
                 st.write(f'- {l}: {kpis[p]:_}'.replace('_', '$\\,$'))
 
 
-def viz_settings(ctx):
-    """Settings popover; returns the zone argument of the plots (0 whole area, -1 map, else
-    zone ids) and the time window."""
-    ZONE = 0
-    TIME = (to_time(0), to_time(3600 * 24))
-    names_in_to_zones = ctx.names_in_to_zones
+#: The types of view of the settings, by code (their labels follow the language).
+VIEW_TYPES = {"area": "viz_full_area", "zones": "viz_zone_selection", "map": "viz_map"}
+
+
+def viz_settings(ctx, page):
+    """Settings popover of ``page`` (kept while visiting the other pages); returns the zone
+    argument of the plots (0 whole area, -1 map, else zone ids) and the time window."""
+    day = (to_time(0), to_time(3600 * 24))
+    names = sorted(ctx.names_in_to_zones)
+    time_slider = dict(min_value=day[0], max_value=day[1], step=timedelta(seconds=900),
+                       format="HH:mm")
     with st.container(horizontal_alignment="right"):
         with st.popover(t("viz_settings"), icon=":material/tune:"):
-            viewtype = st.selectbox(t("viz_type"), [t("viz_full_area"), t("viz_zone_selection"), t("viz_map")])
-            if viewtype == t("viz_zone_selection"):
-                multi_zone = st.checkbox(t("viz_multi_zone"))
-                if multi_zone:
-                    zone = st.multiselect(t("viz_zones"), sorted(names_in_to_zones), placeholder=t("viz_zones_placeholder"))
+            labels = {v: t(label) for v, label in VIEW_TYPES.items()}
+            view = st.selectbox(t("viz_type"), list(labels), format_func=labels.get,
+                                key=view_key(page, "type", "area"))
+            if view == "zones":
+                if st.checkbox(t("viz_multi_zone"), key=view_key(page, "multi_zone", False)):
+                    zones = st.multiselect(t("viz_zones"), names,
+                                           placeholder=t("viz_zones_placeholder"),
+                                           key=view_key(page, "zones", []))
                 else:
-                    zone = st.selectbox(t("viz_zone"), sorted(names_in_to_zones))
-            if viewtype == t("viz_map"):
-                time_interval = st.checkbox(t("viz_time_interval"))
-                if time_interval:
-                    time = st.slider(t("viz_time"), value=TIME,
-                                     min_value=to_time(0), max_value=to_time(3600 * 24), step=timedelta(seconds=900),
-                                     format="HH:mm")
+                    zones = [st.selectbox(t("viz_zone"), names,
+                                          key=view_key(page, "zone", names[0]))]
+                ids = [ctx.names_in_to_zones[z] for z in zones] if zones else ctx.in_zones
+                return [int(z) for z in ids], day  # none picked: every zone
+            if view == "map":
+                if st.checkbox(t("viz_time_interval"), key=view_key(page, "interval", False)):
+                    time = st.slider(t("viz_time"), key=view_key(page, "window", day),
+                                     **time_slider)
                 else:
-                    time = st.slider(t("viz_time"), value=to_time(3600 * 6),
-                                     min_value=to_time(0), max_value=to_time(3600 * 24), step=timedelta(seconds=900),
-                                     format="HH:mm")
-            match viewtype:
-                case view if view == t("viz_full_area"):
-                    ZONE = 0
-                case view if view == t("viz_zone_selection"):
-                    if not zone:
-                        ZONE = ctx.in_zones
-                    elif type(zone) is list:
-                        ZONE = [names_in_to_zones[z] for z in zone]
-                    else:
-                        ZONE = [names_in_to_zones[zone]]
-                case view if view == t("viz_map"):
-                    ZONE = -1
-                    TIME = time
-                case _:
-                    ZONE = 0
-    return ZONE, TIME
+                    time = st.slider(t("viz_time"), key=view_key(page, "time", to_time(6 * 3600)),
+                                     **time_slider)
+                return -1, time
+    return 0, day
 
 
-def header_with_settings(ctx, title):
-    """Page header with the visualization settings on its right; returns them (see
+def header_with_settings(ctx, title, page):
+    """Page header with the visualization settings of ``page`` on its right; returns them (see
     :func:`viz_settings`)."""
     c_title, c_settings = st.columns([3, 1], vertical_alignment="center")
     with c_title:
         st.header(title)
     with c_settings:
-        return viz_settings(ctx)
+        return viz_settings(ctx, page)
 
 
 def describe_view(ctx, zone, time):

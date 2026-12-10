@@ -116,9 +116,9 @@ def render(ctx):
     st.header(t("nav_comparison"))
     c1, c2 = st.columns(2)
     with c1:
-        a = scenarios.scenario_picker(t("scenario_a"))
+        a = scenarios.scenario_picker(t("scenario_a"), "reference")
     with c2:
-        b = scenarios.scenario_picker(t("scenario_b"))
+        b = scenarios.scenario_picker(t("scenario_b"), "scenario")
     indicators(ctx, a, b)
     if pins.pins():
         pinned_charts(ctx, (a[1], b[1]))

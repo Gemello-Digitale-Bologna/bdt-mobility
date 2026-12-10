@@ -9,6 +9,7 @@ import streamlit as st
 
 from bdt_mobility.simulation.session_lang import t
 from bdt_mobility.simulation.ui.data import get_adapter, guarded
+from bdt_mobility.simulation.ui.widgets import view_key
 from bdt_mobility.simulation.utils import to_number, to_time
 
 # ---------------------------------------------------------------------------
@@ -143,19 +144,24 @@ def params_panel(params):
                           format=time_format, key=p['name'])
 
 
-def scenario_picker(title):
-    """Current or saved scenario; returns its ``(name, result)``, the current one named as the
-    active scenario (:data:`scenario_new` if not saved)."""
+#: The current scenario among the saved ones of :func:`scenario_picker`.
+CURRENT = "__current__"
+
+
+def scenario_picker(title, name):
+    """Current or saved scenario, picked under ``title`` (kept as ``name`` of the comparison);
+    returns its ``(name, result)``, the current one named as the active scenario
+    (:data:`scenario_new` if not saved)."""
     st.subheader(title)
-    name = st.selectbox(title,
-                        [t("scenario_current")] + get_saved_models_list(),
-                        label_visibility="collapsed")
-    if name == t("scenario_current"):
+    labels = {CURRENT: t("scenario_current")} | {n: n for n in get_saved_models_list()}
+    picked = st.selectbox(title, list(labels), format_func=labels.get,
+                          label_visibility="collapsed", key=view_key("comparison", name, CURRENT))
+    if picked == CURRENT:
         new = st.session_state['__model_changed__']
         return (t("scenario_new") if new else st.session_state['__model_name__'],
                 st.session_state['__result__'])
-    result, _ = get_saved_model(name)
-    return name, result
+    result, _ = get_saved_model(picked)
+    return picked, result
 
 
 def _save_body():

@@ -23,7 +23,7 @@ from bdt_mobility.simulation.plot import (
 )
 from bdt_mobility.simulation.session_lang import t
 from bdt_mobility.simulation.ui.ethics_thresholds import area_levels, group_deltas
-from bdt_mobility.simulation.ui.widgets import download_dialog, fmt
+from bdt_mobility.simulation.ui.widgets import download_dialog, fmt, view_key
 
 # Row of the area clicked on the map, in the table.
 SELECTED = "background-color: rgba(255, 75, 75, 0.25)"
@@ -115,16 +115,16 @@ def filters(schema):
     labels = axis_labels(schema)
     columns = st.columns([2] + [1] * len(labels))
     with columns[0]:
-        case = st.segmented_control(t("ethics_case"), list(cases), default=next(iter(cases)),
-                                    format_func=cases.get, required=True, key="fragility_case")
+        case = st.segmented_control(t("ethics_case"), list(cases), format_func=cases.get,
+                                    required=True,
+                                    key=view_key("ethics", "case", next(iter(cases))))
     groups = []
     for column, (axis, members) in zip(columns[1:], labels.items()):
         carried = axis in schema.ethical_cases[case]
         with column:
             value = st.segmented_control(
-                t(f"ethics_axis_{axis}"), list(members), default="total",
-                format_func=members.get, required=True, disabled=not carried,
-                key=f"fragility_{axis}",
+                t(f"ethics_axis_{axis}"), list(members), format_func=members.get,
+                required=True, disabled=not carried, key=view_key("ethics", axis, "total"),
                 help=None if carried else t(f"ethics_not_carried_{axis}"))
         groups.append(value if carried else "total")
     return case, ethics_group(*groups)
@@ -176,7 +176,7 @@ def where(ctx, result, params):
     data = result.ethics_data[params["case"]]
     gdf = area_frame(ctx, data, params["group"])
     _counts(data, gdf)
-    only_raised = st.toggle(t("ethics_raised_only"), value=True, key="fragility_raised_only")
+    only_raised = st.toggle(t("ethics_raised_only"), key=view_key("ethics", "raised_only", True))
     fig = levels_figure(ctx, gdf, len(data.thresholds) - 1, only_raised)
     selection = st.session_state.get("fragility_map")
     points = selection.selection.points if selection else []

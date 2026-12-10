@@ -11,11 +11,12 @@ from bdt_mobility.simulation.session_lang import t
 from bdt_mobility.simulation.ui import scenarios
 from bdt_mobility.simulation.ui.charts import chart_section
 from bdt_mobility.simulation.ui.components import ethics, transport
+from bdt_mobility.simulation.ui.widgets import view_key
 
 
 def _transport_dimension(ctx, title, dimension, charts):
     """KPIs of the dimension beside its charts, on the zones and time of the settings."""
-    zone, time = transport.header_with_settings(ctx, t(title))
+    zone, time = transport.header_with_settings(ctx, t(title), dimension)
     result = scenarios.active_result()
     params = {"zone": zone, "time": time}
     c_kpis, c_plot = st.columns([1, 3], gap="medium")
@@ -45,7 +46,7 @@ def ethics_page(ctx):
     case, group = ethics.filters(ctx.schema)
 
     levels = {"case": case, "group": group,
-              "only_raised": st.session_state.get("fragility_raised_only", True)}
+              "only_raised": st.session_state[view_key("ethics", "raised_only", True)]}
     area = chart_section(
         ctx, result, "fragility_levels", levels, help=t("ethics_where_help"),
         download=lambda: ethics.open_levels_download(ctx, result, levels),
