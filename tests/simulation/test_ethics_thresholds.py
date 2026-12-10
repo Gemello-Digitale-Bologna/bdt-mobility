@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from bdt_mobility.simulation.backend.output import EthicsData, EthicsMap
-from bdt_mobility.simulation.ui.ethics_thresholds import (
+from bdt_mobility.simulation.ui.modules.ethics.indicators import (
     area_levels,
     case_indicators,
     group_delta,

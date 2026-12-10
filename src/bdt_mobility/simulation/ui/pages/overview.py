@@ -5,8 +5,8 @@ details it (a fragility tile opens it on its case)."""
 import streamlit as st
 
 from bdt_mobility.simulation.session_lang import t
-from bdt_mobility.simulation.ui.emissions_indicators import emission_effects, peak
-from bdt_mobility.simulation.ui.ethics_thresholds import case_indicators
+from bdt_mobility.simulation.ui.modules.ethics.indicators import case_indicators
+from bdt_mobility.simulation.ui.modules.transport.indicators import emission_effects, peak
 from bdt_mobility.simulation.ui.state import scenarios
 from bdt_mobility.simulation.ui.state.views import VIEW
 from bdt_mobility.simulation.ui.utils.format import fmt
@@ -72,7 +72,7 @@ def transport_row(result, page):
 
 def emissions_row(result, page):
     """Emissions of the day, their peak, and the part of the change due to the fleet (a trial,
-    see :mod:`~bdt_mobility.simulation.ui.emissions_indicators`)."""
+    see :mod:`~bdt_mobility.simulation.ui.modules.transport.indicators`)."""
     k, series = result.kpis, result.series["emissions"]
     day, highest, fleet = _row(t("overview_emissions"), t("overview_change_caption"))
     zone_change = series.modified_zone.sum(axis=1) - series.base_zone.sum(axis=1)

@@ -255,8 +255,8 @@ def test_focus_pages_describe_what_they_show_and_the_active_scenario(backend):
 
 
 def test_levels_csv_has_every_area_and_group(backend):
-    from bdt_mobility.simulation.ui.components.ethics import levels_dataframe
     from bdt_mobility.simulation.ui.data import load_context
+    from bdt_mobility.simulation.ui.modules.ethics.charts import levels_dataframe
     from tests.fakes import fake_output
 
     at = _app()
@@ -284,8 +284,8 @@ def _draw_every_chart():
     """Every chart of the registry, drawn for the fake output, as the comparison does."""
     import streamlit as st
 
-    from bdt_mobility.simulation.ui.charts import CHARTS
     from bdt_mobility.simulation.ui.data import load_context
+    from bdt_mobility.simulation.ui.modules import CHARTS
     from bdt_mobility.simulation.ui.utils.timesteps import to_time
     from tests.fakes import fake_output
 

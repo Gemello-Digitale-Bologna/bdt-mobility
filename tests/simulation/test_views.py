@@ -6,16 +6,18 @@ import datetime
 
 import pytest
 
-from bdt_mobility.simulation.plot import plot_ethics_map, set_map
-from bdt_mobility.simulation.view import plot_emissions, plot_flow, plot_traffic
+from bdt_mobility.simulation.ui.modules.ethics.charts import plot_ethics_map
+from bdt_mobility.simulation.ui.modules.transport.series import series_figure
 from tests.fakes import FakeBackend, fake_output
 
 pytestmark = pytest.mark.unit
 
+LABELS = dict(label="x", unit="u", map_label="x", map_unit="u")
 
-@pytest.fixture(scope="module", autouse=True)
+
+@pytest.fixture(scope="module")
 def zones():
-    set_map(FakeBackend().zones())
+    return FakeBackend().zones()
 
 
 @pytest.fixture
@@ -23,22 +25,22 @@ def result():
     return fake_output(scale=0.5)
 
 
-@pytest.mark.parametrize("plot", [plot_flow, plot_traffic, plot_emissions])
-def test_total_view(plot, result):
-    fig = plot(result, 0)
+@pytest.mark.parametrize("metric", ["inflow", "traffic", "emissions"])
+def test_total_view(metric, result, zones):
+    fig = series_figure(result.series[metric], 0, None, zones, **LABELS)
     names = [trace.type for trace in fig.data]
     assert names == ["heatmap", "scatter", "scatter"]
     reference, modified = fig.data[1].y, fig.data[2].y
     assert modified[10] == pytest.approx(0.5 * reference[10])
 
 
-def test_flow_is_per_hour(result):
-    fig = plot_flow(result, 0)
+def test_per_hour(result, zones):
+    fig = series_figure(result.series["inflow"], 0, None, zones, per_hour=True, **LABELS)
     assert fig.data[2].y[0] == pytest.approx(12 * result.series["inflow"].modified[0])
 
 
-def test_zone_selection_sums_rows(result):
-    fig = plot_traffic(result, [0, 2])
+def test_zone_selection_sums_rows(result, zones):
+    fig = series_figure(result.series["traffic"], [0, 2], None, zones, **LABELS)
     s = result.series["traffic"]
     assert fig.data[2].y[5] == pytest.approx(s.modified_zone[0, 5] + s.modified_zone[2, 5])
     assert fig.data[1].y[5] == pytest.approx(s.base_zone[0, 5] + s.base_zone[2, 5])
@@ -48,18 +50,18 @@ def test_zone_selection_sums_rows(result):
     datetime.datetime(2000, 1, 1, 6, 0),
     (datetime.datetime(2000, 1, 1, 6, 0), datetime.datetime(2000, 1, 1, 9, 0)),
 ])
-def test_map_view(result, time):
-    fig = plot_emissions(result, -1, time)
+def test_map_view(result, zones, time):
+    fig = series_figure(result.series["emissions"], -1, time, zones, **LABELS)
     assert fig.data[0].type == "choroplethmap"
     assert len(fig.data[0].z) == 3
 
 
-def test_ethics_map(result):
+def test_ethics_map(result, zones):
     m = result.ethics["elderly"]["total/total"]
-    fig = plot_ethics_map(m.values, label="ΔMPI", column=m.column, year=2023)
+    fig = plot_ethics_map(m.values, zones, label="ΔMPI", column=m.column, year=2023)
     assert fig.data[0].type == "choroplethmap"
 
 
-def test_ethics_map_rejects_unknown_zone():
+def test_ethics_map_rejects_unknown_zone(zones):
     with pytest.raises(ValueError, match="Unexpected zone keys"):
-        plot_ethics_map({99: 1.0}, label="x", column="c", year=2023)
+        plot_ethics_map({99: 1.0}, zones, label="x", column="c", year=2023)

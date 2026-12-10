@@ -208,7 +208,7 @@ def test_ethics_indicators_match_the_model(backend, default_output):
     computed on the model's own indexes."""
     from bdt_mobility.model import evaluate_model
     from bdt_mobility.modules.ethics.model import CASES
-    from bdt_mobility.simulation.ui.ethics_thresholds import case_indicators
+    from bdt_mobility.simulation.ui.modules.ethics.indicators import case_indicators
 
     m = backend.model
     deltas = [getattr(m.ethical.expose, c).area_delta_mpi for c in CASES]

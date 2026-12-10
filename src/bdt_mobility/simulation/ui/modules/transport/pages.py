@@ -1,0 +1,62 @@
+"""The pages of the transport module, Transport and Emissions: what the page shows and the
+changes of the active scenario in words, the KPIs of the dimension beside its charts, on the
+zones and time of the visualization settings of the page."""
+
+import streamlit as st
+
+from bdt_mobility.simulation.session_lang import t
+from bdt_mobility.simulation.ui.charts import chart_section
+from bdt_mobility.simulation.ui.modules.transport import charts, series
+from bdt_mobility.simulation.ui.modules.transport.indicators import emission_effects
+from bdt_mobility.simulation.ui.state import scenarios
+from bdt_mobility.simulation.ui.utils.format import fmt
+
+
+def _change(diff, base):
+    return f"{fmt(100 * diff / base if base else 0.0, 1, sign=True)}%"
+
+
+def _transport_now(result):
+    """The changes of the active scenario, in words."""
+    k = result.kpis
+    return t("focus_transport_now").format(
+        inflow=fmt(k["Inflow difference [veh/day]"], sign=True),
+        pct=_change(k["Inflow difference [veh/day]"], k["Base inflow [veh/day]"]),
+        mode=fmt(k["Mode-shifted inflow [veh/day]"]), lost=fmt(k["Lost inflow [veh/day]"]),
+        time=fmt(k["Time-shifted inflow [veh/day]"]),
+        traffic=fmt(k["Traffic difference [max veh]"], sign=True))
+
+
+def _emissions_now(result):
+    k = result.kpis
+    e = emission_effects(result.series["traffic"], result.series["emissions"])
+    return t("focus_emissions_now").format(
+        total=fmt(k["Emissions difference [NOx gr/day]"] / 1000, 1, sign=True),
+        pct=_change(k["Emissions difference [NOx gr/day]"], k["Base emissions [NOx gr/day]"]),
+        traffic=fmt(e["traffic"] / 1000, 1, sign=True), fleet=fmt(e["fleet"] / 1000, 1, sign=True))
+
+
+def _transport_dimension(ctx, title, dimension, charts, now):
+    """What the page shows and the changes of the active scenario (``now``), then the KPIs of
+    the dimension beside its charts, on the zones and time of the settings."""
+    zone, time = series.header_with_settings(ctx, t(title), dimension)
+    result = scenarios.active_result()
+    st.markdown(t(f"focus_{dimension}_intro"))
+    st.markdown(now(result))
+    params = {"zone": zone, "time": time}
+    c_kpis, c_plot = st.columns([1, 3], gap="medium")
+    with c_kpis:
+        st.subheader(t("header_indicators"))
+        series.kpi_list(ctx.schema, result, dimension)
+    with c_plot:
+        for chart in charts:
+            chart_section(ctx, result, chart, params)
+
+
+def transport_page(ctx):
+    _transport_dimension(ctx, "nav_transport", "transport", (charts.FLOW, charts.TRAFFIC),
+                         _transport_now)
+
+
+def emissions_page(ctx):
+    _transport_dimension(ctx, "nav_emissions", "emissions", (charts.EMISSIONS,), _emissions_now)

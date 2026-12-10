@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from bdt_mobility.simulation.backend.output import MetricSeries
-from bdt_mobility.simulation.ui.emissions_indicators import emission_effects, peak
+from bdt_mobility.simulation.ui.modules.transport.indicators import emission_effects, peak
 from bdt_mobility.simulation.ui.utils.timesteps import step_time
 
 pytestmark = pytest.mark.unit

@@ -1,38 +1,149 @@
 """Fragility: filters of case and group, the levels of the statistical areas beside their table,
 the delta MPI of the population groups, the delta MPI by zone (map and histogram).
 
-Each chart has a title and a drawing from the parameters of the view (``*_title``, ``draw_*``,
-declared in :data:`CHARTS`); the focus page draws the interactive versions (:func:`where`,
+Each chart has a figure, a title and a drawing from the parameters of the view (``*_title``,
+``draw_*``, declared in :data:`CHARTS`); the page draws the interactive versions (:func:`where`,
 :func:`delta`).
 
 The levels and the values come from the model (``MobilityOutput.ethics_data``); what to show is
-chosen in :mod:`~bdt_mobility.simulation.ui.ethics_thresholds`.
+chosen in :mod:`.indicators`.
 """
 
+import json
 from functools import partial
 
 import pandas as pd
+import plotly.express as px
 import streamlit as st
+from plotly import graph_objects as go
 
 from bdt_mobility.simulation.backend.output import ethics_group
-from bdt_mobility.simulation.plot import (
-    highlight_area,
-    level_colors,
-    plot_area_map,
-    plot_delta_histogram,
-    plot_ethics_map,
-    plot_group_bars,
-    unchanged_color,
-)
 from bdt_mobility.simulation.session_lang import t
-from bdt_mobility.simulation.ui.components import Chart, text
-from bdt_mobility.simulation.ui.ethics_thresholds import area_levels, group_deltas
+from bdt_mobility.simulation.ui.charts import Chart, text
+from bdt_mobility.simulation.ui.modules.ethics.indicators import area_levels, group_deltas
 from bdt_mobility.simulation.ui.state.views import view_key
 from bdt_mobility.simulation.ui.utils.format import fmt
+from bdt_mobility.simulation.ui.utils.style import (
+    TOP_LEGEND,
+    highlight_color,
+    map_style,
+    policy_color,
+    theme,
+)
 from bdt_mobility.simulation.ui.widgets import download_dialog
 
 # Row of the area clicked on the map, in the table.
 SELECTED = "background-color: rgba(255, 75, 75, 0.25)"
+
+# ---------------------------------------------------------------------------
+# Figures
+# ---------------------------------------------------------------------------
+
+# Very low to very high: grey, then from yellow to red.
+_LEVEL_STEPS = ("#ffd92f", "#fd9b2c", "#f4592a", "#e0101a")
+LEVEL_COLORS = {"light": ("#d9d9d4", *_LEVEL_STEPS), "dark": ("#55554f", *_LEVEL_STEPS)}
+# Statistical areas keeping their level, behind the ones changing it.
+UNCHANGED_COLORS = {"light": "#efefea", "dark": "#3c3c37"}
+
+
+def level_colors():
+    """Color of each fragility level, very low to very high."""
+    return LEVEL_COLORS[theme()]
+
+
+def unchanged_color():
+    return UNCHANGED_COLORS[theme()]
+
+
+def plot_area_map(gdf, *, color, hover, labels, discrete=None, height=520, name="name",
+                  zoom=10.6, scale="Reds"):
+    """Areas colored by the ``color`` column: the categories of ``discrete`` (name -> color),
+    else ``scale`` from 0 to the maximum. ``name`` is the title of the hover; the ``key`` column
+    locates the areas and comes back as customdata, for the selection."""
+    west, south, east, north = gdf.total_bounds
+    colors = (dict(color_discrete_map=discrete, category_orders={color: list(discrete)})
+              if discrete else
+              dict(color_continuous_scale=scale, range_color=(0, gdf[color].max() or 1)))
+    fig = px.choropleth_map(
+        gdf, geojson=gdf.set_index("key").geometry, locations="key", color=color,
+        hover_name=name, hover_data={"key": False} | hover, custom_data=["key"],
+        labels=labels, center={"lat": (south + north) / 2, "lon": (west + east) / 2},
+        map_style=map_style(), zoom=zoom, opacity=0.75, **colors,
+    )
+    fig.update_layout(height=height, margin=dict(l=0, r=0, t=40 if discrete else 0, b=0),
+                      legend=TOP_LEGEND, coloraxis_colorbar_title_text=None,
+                      hoverlabel=dict(bordercolor="gray"))
+    return fig
+
+
+def highlight_area(fig, gdf, key):
+    """Outline of the area ``key`` of ``gdf`` on a map of :func:`plot_area_map`; a click on it
+    selects it again, with its ``key`` as customdata."""
+    area = gdf.loc[[key]]
+    fig.add_trace(go.Choroplethmap(
+        geojson=json.loads(area.set_index("key").geometry.to_json()), locations=area["key"],
+        z=[0], colorscale=[[0, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,0)"]], showscale=False,
+        marker_line_width=4, marker_line_color=highlight_color(),
+        customdata=[[key]], hoverinfo="skip", showlegend=False,
+    ))
+    return fig
+
+
+def plot_delta_histogram(values, *, label, count_label, height=600):
+    """Distribution of delta MPI values, e.g. those of a map."""
+    fig = px.histogram(x=list(values), labels={"x": label},
+                       color_discrete_sequence=[policy_color()], opacity=0.8)
+    fig.update_layout(height=height, margin=dict(l=20, r=20, t=40, b=20),
+                      yaxis_title_text=count_label, bargap=0.05)
+    return fig
+
+
+def plot_group_bars(values, *, names):
+    """Mean delta MPI per group, one horizontal bar each."""
+    fig = go.Figure(go.Bar(
+        x=values, y=names, orientation="h", texttemplate="%{x:.3f}", textposition="outside",
+        cliponaxis=False, marker_color=policy_color(),
+        hovertemplate="%{y}: %{x:.3f}<extra></extra>",
+    ))
+    high = max(values, default=0)
+    fig.update_layout(height=40 + 45 * len(names), margin=dict(l=20, r=50, t=10, b=10),
+                      font=dict(size=15), bargap=0.3,
+                      xaxis=dict(range=[min([0, *values]), high or 1], visible=False),
+                      yaxis=dict(autorange="reversed", automargin=True))
+    return fig
+
+
+def plot_ethics_map(values_by_zone, zones, *, label, column, year, year_label="anno"):
+    """Choropleth of per-zone ethics values (zone index -> value) over ``zones``, the zone shapes
+    of the context."""
+    gdf = zones.copy().set_index("index")
+    unknown = sorted(int(z) for z in values_by_zone if int(z) not in gdf.index)
+    if unknown:
+        raise ValueError(f"Unexpected zone keys: {unknown[:10]}")
+    gdf[column] = gdf.index.map(values_by_zone)
+    gdf[year_label] = year
+    fig = px.choropleth_map(
+        gdf,
+        geojson=gdf.geometry,
+        locations=gdf.index,
+        color=column,
+        hover_name="name",
+        hover_data={"id_zone": True, year_label: True, column: True},
+        labels={column: label},
+        center={"lat": 44.4949, "lon": 11.3426},
+        map_style=map_style(),
+        zoom=11.3,
+        opacity=0.55,
+        color_continuous_scale="Reds",
+    )
+    fig.update_layout(
+        height=600,
+        margin=dict(l=20, r=20, t=40, b=20),
+        hoverlabel=dict(bordercolor="gray"),
+        coloraxis_colorbar_title_text=None,
+    )
+    return fig
+
 
 # ---------------------------------------------------------------------------
 # Behavior
@@ -299,7 +410,7 @@ def delta_figures(ctx, result, params, height=600):
     ``group``."""
     label = t("ethical_delta_mpi_label").format(case=case_labels(ctx.schema)[params["case"]])
     values = result.ethics[params["case"]][params["group"]]
-    return (plot_ethics_map(values.values, label=label, column=values.column,
+    return (plot_ethics_map(values.values, ctx.zones, label=label, column=values.column,
                             year=ctx.schema.ethical_year),
             plot_delta_histogram(values.values.values(), label=label,
                                  count_label=t("ethics_zones_count"), height=height))
@@ -326,14 +437,14 @@ def open_delta_download(ctx, result, params):
                     lambda: delta_dataframe(ctx, result, params["case"], axis_labels(ctx.schema)))
 
 
-CHARTS = {
-    "fragility_levels": Chart(
-        title=levels_title, draw=draw_levels, help="ethics_where_help",
-        description=text("chart_fragility_levels_description"), download=open_levels_download),
-    "fragility_groups": Chart(
-        title=groups_title, draw=draw_groups, help="ethics_groups_help",
-        description=text("chart_fragility_groups_description")),
-    "fragility_delta": Chart(
-        title=delta_title, draw=draw_delta,
-        description=text("chart_fragility_delta_description"), download=open_delta_download),
-}
+LEVELS = Chart(
+    id="fragility_levels", title=levels_title, draw=draw_levels, help="ethics_where_help",
+    description=text("chart_fragility_levels_description"), download=open_levels_download)
+GROUPS = Chart(
+    id="fragility_groups", title=groups_title, draw=draw_groups, help="ethics_groups_help",
+    description=text("chart_fragility_groups_description"))
+DELTA = Chart(
+    id="fragility_delta", title=delta_title, draw=draw_delta,
+    description=text("chart_fragility_delta_description"), download=open_delta_download)
+
+CHARTS = (LEVELS, GROUPS, DELTA)

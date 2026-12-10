@@ -12,9 +12,9 @@ import streamlit as st
 
 from bdt_mobility.simulation.session_lang import t
 from bdt_mobility.simulation.ui import controls
-from bdt_mobility.simulation.ui.charts import CHARTS
-from bdt_mobility.simulation.ui.emissions_indicators import emission_effects, peak
-from bdt_mobility.simulation.ui.ethics_thresholds import case_indicators, level_changes
+from bdt_mobility.simulation.ui.modules import CHARTS
+from bdt_mobility.simulation.ui.modules.ethics.indicators import case_indicators, level_changes
+from bdt_mobility.simulation.ui.modules.transport.indicators import emission_effects, peak
 from bdt_mobility.simulation.ui.state import pins
 from bdt_mobility.simulation.ui.utils.format import fmt
 from bdt_mobility.simulation.ui.utils.timesteps import step_time
