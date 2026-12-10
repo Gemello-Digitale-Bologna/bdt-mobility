@@ -9,11 +9,10 @@ stage of the preparation → extraction → model → simulation workflow:
 src/bdt_mobility/simulation/
   backend/          computation backend over the model
   api/              REST API over the backend
-  i18n/             translation tables (Streamlit-free, shared by API and dashboard)
-  session_lang.py   dashboard language in the Streamlit session (t, get_lang, set_lang)
+  i18n/             names of the model sent by the API (parameters, KPIs, cases, indicators)
   adapter.py, local_adapter.py, http_adapter.py
-  dashboard.py, view.py, plot.py, utils.py
-  ui/               dashboard frame, pages and components
+  dashboard.py      entry point of the dashboard: the navigation over the pages of ui/
+  ui/               all that the dashboard shows (see "Frontend" below)
 ```
 
 ```
@@ -194,15 +193,66 @@ the model build with a startup probe (or a generous initial delay) on `/health/l
 | `adapter.py` | `MobilityAdapter` (abstract: `schema(lang)`, `zones()`, `areas()`, `run(overrides)`), `ParameterSpec`, `DashboardSchema`, `AdapterError` |
 | `local_adapter.py` | `LocalAdapter`: wraps `MobilityBackend` in-process |
 | `http_adapter.py` | `HttpAdapter`: calls the REST API with `httpx` |
-| `dashboard.py` | Streamlit app; picks the adapter from `BDT_MOBILITY_API_URL` |
-| `view.py`, `plot.py` | Figures from `MetricSeries` arrays and the zone shapes |
-| `ui/ethics_thresholds.py` | Ethics indicators from `EthicsData` (numpy only): the levels per area and zone as the model sends them, the indicators of a case, the mean delta MPI of a group. The model computes the levels; what to show is decided here |
-| `ui/emissions_indicators.py` | Emissions indicators from the traffic and emissions series (numpy only): the peak and its time, and the change of the day split into fewer vehicles and a cleaner fleet (emissions / traffic is the mean factor of the fleet). A trial, to validate with the transport group |
-| `ui/components/` | One component per dimension, `transport.py`, `emissions.py`, `ethics.py` (the fragility): each draws its views and declares its charts in `CHARTS`, `{id: Chart}`. A `Chart` (`components/__init__.py`) is the title, drawing, description, help and CSV download of a chart, all from the parameters of its view; the series of the transport model (inflow, traffic, emissions) share `transport.series_chart` and the visualization settings |
-| `ui/charts.py` | The registry of the charts (`CHARTS`, those of the components), so that the comparison can draw a chart again for another scenario; `chart_section` draws one in a focus page: title, download and pin buttons, description, chart. To add a chart: the figure in `plot.py`, a `Chart` in `CHARTS` of its component, a `chart_section` in `ui/pages/focus.py` |
-| `ui/pins.py` | Charts pinned to the comparison: a chart id with a copy of the parameters of the view it was pinned from, so the same chart with other parameters (another group, area or zones) is another pin. The comparison draws each pin for scenarios A and B, with an unpin button and one to unpin all; the pin button of a focus page unpins its view too |
-| `ui/widgets.py` | Widgets shared by the pages; `view_key(page, name, default)`: the key of a widget whose value outlives its page (the settings of every view, kept by `keep_view_state` at every run, across pages and languages: the options are codes, the labels follow the language) |
-| `session_lang.py` | Current language in the Streamlit session; `t()` over `simulation.i18n` |
+| `dashboard.py` | Entry point of the Streamlit dashboard (`python -m bdt_mobility.simulation.dashboard`): the navigation over the common pages and those of the modules |
+| `ui/` | Everything the dashboard shows. Outside `ui/` it reads only the adapters, the output format and the names of the model in `i18n/` |
+
+The dashboard follows the modules of the model (`bdt_mobility.modules`): one package per module
+under `ui/modules/`, holding all that the module shows, so that who works on one touches
+neither the others nor the common frame. What the modules share is in packages named for it.
+
+```
+ui/
+  data.py             the adapter (from BDT_MOBILITY_API_URL) and the context: zones, areas
+  charts.py           Chart (figure, title, description, help, download from the view's
+                      parameters) and chart_section, which draws one in a page
+  controls.py         widgets on the scenarios: sliders, active scenario, save/load, picker
+  widgets.py          generic widgets: title with buttons, CSV download
+  page.py             the frame: page setup, style, theme watcher, sidebar
+  i18n/               common texts (it.py, en.py) and t(), which reads the modules' texts too
+  state/              the session state, nothing drawn
+    scenarios.py      parameters, evaluation, the active scenario and the saved ones
+    pins.py           charts pinned to the comparison, with the parameters of their view
+    views.py          the settings of every view, kept across pages and languages
+  utils/              generic helpers, reusable by every module
+    timesteps.py      the 5-minute steps of the series: times, seconds, labels
+    format.py         numbers in the language's format; changes in words, with a tone
+    style.py          light/dark theme, colors, map style
+  pages/              the common pages, gathering what the modules declare
+    overview.py       rows of tiles of the modules
+    edit.py           sliders, simulate, save, load
+    comparison.py     rows of the modules against a reference; the pinned charts
+  modules/            one package per module of the model; __init__.py: MODULES, CHARTS
+    transport/        inflow, traffic, emissions
+      indicators.py   numbers from the output (numpy only): emissions peak, fleet effect
+      series.py       shared by its charts: figures over the day and on the zone map,
+                      visualization settings, KPIs, CSV, series_chart
+      charts.py       FLOW, TRAFFIC, EMISSIONS
+      overview.py     its overview tiles and comparison rows
+      pages.py        the Transport and Emissions pages
+      i18n/           its texts
+    ethics/           the fragility
+      indicators.py   numbers from the output (numpy only): levels, raised areas, groups
+      charts.py       figures, filters, the map and table of the areas; LEVELS, GROUPS, DELTA
+      overview.py, pages.py, i18n/
+```
+
+A module declares in its `__init__.py` its charts (`CHARTS`), its pages (`pages(ctx)`), its
+rows in the overview (`overview_rows`) and in the comparison (`comparison_rows`); see
+`ui/modules/__init__.py`. To add a chart: a `Chart` in the `charts.py` of its module and a
+`chart_section` in one of its pages. To add a module: its package, as these, and a line in
+`MODULES`.
+
+The levels are layered: `utils`, `state` and the `indicators` of the modules draw nothing; the
+charts, controls and widgets draw; the pages compose them.
+
+**Settings kept per view.** `state.views.view_key(page, name, default)` keys a widget whose
+value outlives its page; `keep_view_state` writes them back at every run (Streamlit drops the
+state of the widgets not drawn). The options are codes, their labels follow the language.
+
+**Pins.** A pin is a chart id with a copy of the parameters of the view it was pinned from, so
+the same chart with other parameters (another group, area or zones) is another pin. The
+comparison draws each pin for the reference and the scenario, with an unpin button and one to
+unpin all; the pin button of a page unpins its view too.
 
 Both adapters return the same `DashboardSchema` and `MobilityOutput`, and raise
 `InvalidParameters` on rejected overrides; `HttpAdapter` raises `AdapterError` when the
@@ -216,11 +266,12 @@ new configuration is picked up without restarting the dashboard.
 In HTTP mode the dashboard process imports neither `bdt_mobility.model` nor
 `civic_digital_twins`, and the API does not import Streamlit (both checked by
 `tests/simulation/test_adapters.py`). For the same reason the Δ-MPI maps are computed by
-the backend and drawn by `plot.plot_ethics_map` from plain per-zone values.
+the backend and drawn by `ui/modules/ethics/charts.py` (`plot_ethics_map`) from plain
+per-zone values.
 
 ## Tests
 
 | Marker | Files | Data |
 |---|---|---|
-| `unit` | `tests/simulation/api/`, `backend/`, `test_adapters.py`, `test_views.py`, `test_ethics_thresholds.py`, `test_emissions_indicators.py`, `test_dashboard_http.py` | none — `tests/fakes.py` provides a fake backend built on real `Index` objects |
+| `unit` | `tests/simulation/api/`, `backend/`, `test_adapters.py`, `test_views.py`, `test_ethics_thresholds.py`, `test_emissions_indicators.py`, `test_texts.py`, `test_dashboard_http.py` | none — `tests/fakes.py` provides a fake backend built on real `Index` objects |
 | `simulation` | `tests/simulation/test_backend.py` | real data: backend and API against the model |

@@ -77,7 +77,7 @@ Together: `ΔMPI = k · effect · v · Σ mpi_weight · sensibility · x`.
 Outside the module: `model/axis.py` has the group axes, their enums (`Gender`, `Citizenship`,
 `POPULATION`, `POPULATION_AXES`) and the typed `AreaGroupIndex`, `ZoneInGroupIndex`; `model/config_vars.py` the
 `i_e_*` parameters; `model/model.py` loads the data in `default_config`, builds the indicators in
-`default_inputs` and the `EthicalModel` in `compute`; `simulation/view.py` draws the ΔMPI map.
+`default_inputs` and the `EthicalModel` in `compute`; the dashboard draws the ΔMPI map (`simulation/ui/modules/ethics`).
 
 ## Data flow
 
