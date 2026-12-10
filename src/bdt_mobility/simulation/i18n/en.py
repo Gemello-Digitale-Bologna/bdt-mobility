@@ -56,6 +56,21 @@ nav_transport = "Transport"
 nav_emissions = "Emissions"
 nav_ethics = "Fragility"
 nav_comparison = "Comparison"
+overview_inflow_help = (
+    "Vehicles entering the policy area each day, with the policy against without. The trips "
+    "moving to public transport ({mode}) and those given up ({lost}) drop; those moving their "
+    "time ({time}) still enter."
+)
+overview_traffic_help = (
+    "Highest number of vehicles circulating at the same time in the area during the day, with "
+    "the policy against without."
+)
+overview_mode_shift_help = (
+    "Trips a day moving from the car to public transport with the policy; below, their share of "
+    "the inflow without the policy."
+)
+overview_area = "area"
+overview_areas = "areas"
 overview_open = "Details"
 overview_change_caption = "Change from the scenario without the policy, over the whole day."
 overview_ethics_caption = "Statistical areas raised a fragility level by the policy."
@@ -69,16 +84,18 @@ overview_unit_vehicles = "vehicles"
 overview_emissions = "Emissions"
 overview_nox_day = "NO\u2093 per day"
 overview_nox_day_help = (
-    "NO\u2093 emissions of the circulating vehicles, over the whole day. Zones with lower "
-    "emissions: {down} of {zones}."
+    "NO\u2093 emissions of the vehicles circulating in the area over the whole day, with the "
+    "policy against without. Zones with lower emissions: {down} of {zones}."
 )
 overview_nox_peak_at = "at {after} (before {before})"
 overview_fleet = "Fleet effect"
 overview_fleet_share = "{share}% of the change"
 overview_fleet_help = (
-    "Trial, to validate. Emissions are traffic \u00d7 the mean factor of the circulating fleet: "
-    "the change splits into fewer vehicles ({traffic} kg) and a cleaner fleet by euro class "
-    "({fleet} kg). Mean factor {factor}%{window}."
+    "How much of the change of the emissions comes from a cleaner fleet, not from less traffic. "
+    "The emissions are traffic \u00d7 mean factor of the circulating fleet (from its euro "
+    "classes, which the policy changes): the change splits into fewer vehicles ({traffic} kg) "
+    "and a cleaner fleet ({fleet} kg); the mean factor changes by {factor}%{window}. A trial, to "
+    "validate with the transport group."
 )
 overview_fleet_window = " from {start} to {end}"
 overview_nox_peak_help = (
@@ -89,7 +106,9 @@ overview_unit_kg_day = "kg per day"
 overview_ethics = "Fragility"
 overview_high = "{net} at a high level ({before} \u2192 {after})"
 overview_case_help = (
-    "{residents} residents in the areas raised a level. High level: high or very high."
+    "Statistical areas where the fragility of the population of the case (MPI) rises by at least "
+    "one level with the policy; below, the areas at a high or very high level before \u2192 "
+    "after. Residents of the areas raised: {residents}."
 )
 sidebar_scenario = "Active scenario"
 sidebar_unsaved = "New scenario **not saved**."

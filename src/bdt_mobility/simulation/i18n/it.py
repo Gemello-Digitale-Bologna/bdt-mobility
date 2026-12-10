@@ -58,6 +58,21 @@ nav_transport = "Trasporti"
 nav_emissions = "Emissioni"
 nav_ethics = "Fragilità"
 nav_comparison = "Confronto"
+overview_inflow_help = (
+    "Veicoli che entrano ogni giorno nell'area della policy, con la policy rispetto a senza. "
+    "Calano i viaggi che passano al trasporto pubblico ({mode}) e quelli a cui si rinuncia "
+    "({lost}); chi sposta l'orario ({time}) entra comunque."
+)
+overview_traffic_help = (
+    "Numero massimo di veicoli in circolazione nello stesso momento nell'area durante la "
+    "giornata, con la policy rispetto a senza."
+)
+overview_mode_shift_help = (
+    "Viaggi al giorno che con la policy passano dall'auto al trasporto pubblico; sotto, la loro "
+    "quota sugli ingressi senza policy."
+)
+overview_area = "area"
+overview_areas = "aree"
 overview_open = "Dettaglio"
 overview_change_caption = "Variazione rispetto allo scenario senza policy, sull'intera giornata."
 overview_ethics_caption = "Aree statistiche che salgono di livello di fragilit\u00e0 con la policy."
@@ -71,16 +86,18 @@ overview_unit_vehicles = "veicoli"
 overview_emissions = "Emissioni"
 overview_nox_day = "NO\u2093 al giorno"
 overview_nox_day_help = (
-    "Emissioni di NO\u2093 dei veicoli in circolazione, sull'intera giornata. Zone con emissioni "
-    "in calo: {down} su {zones}."
+    "Emissioni di NO\u2093 dei veicoli in circolazione nell'area sull'intera giornata, con la "
+    "policy rispetto a senza. Zone con emissioni in calo: {down} su {zones}."
 )
 overview_nox_peak_at = "alle {after} (prima {before})"
 overview_fleet = "Effetto del parco veicoli"
 overview_fleet_share = "{share}% della variazione"
 overview_fleet_help = (
-    "Prova da validare. Le emissioni sono traffico \u00d7 fattore medio del parco in "
-    "circolazione: la variazione si divide in meno veicoli ({traffic} kg) e parco pi\u00f9 pulito "
-    "per classi Euro ({fleet} kg). Fattore medio {factor}%{window}."
+    "Quanta parte della variazione delle emissioni viene da un parco veicoli pi\u00f9 pulito, e "
+    "non dal minor traffico. Le emissioni sono traffico \u00d7 fattore medio del parco in "
+    "circolazione (dalle classi Euro, che la policy cambia): la variazione si divide in meno "
+    "veicoli ({traffic} kg) e parco pi\u00f9 pulito ({fleet} kg); il fattore medio cambia del "
+    "{factor}%{window}. Prova da validare con il gruppo trasporti."
 )
 overview_fleet_window = " tra le {start} e le {end}"
 overview_nox_peak_help = (
@@ -91,7 +108,9 @@ overview_unit_kg_day = "kg al giorno"
 overview_ethics = "Fragilità"
 overview_high = "{net} in livello alto ({before} \u2192 {after})"
 overview_case_help = (
-    "{residents} residenti nelle aree che salgono di livello. Livello alto: alto o molto alto."
+    "Aree statistiche in cui la fragilit\u00e0 della popolazione del caso (MPI) sale di almeno "
+    "un livello con la policy; sotto, le aree a livello alto o molto alto prima \u2192 dopo. "
+    "Residenti nelle aree che salgono: {residents}."
 )
 sidebar_scenario = "Scenario attivo"
 sidebar_unsaved = "Nuovo scenario **non salvato**."

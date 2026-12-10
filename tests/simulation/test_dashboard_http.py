@@ -122,8 +122,9 @@ def test_overview_three_rows_of_the_active_scenario(backend):
     assert tiles["Picco di NOₓ"][1].startswith("alle ")
     # the fake case: one area raised from level 2 to 3 (high), with its 50 residents
     raised = next(m for m in at.metric if m.label == "Anziani")
-    assert (raised.value, raised.delta) == ("1", "+1 in livello alto (0 → 1)")
-    assert "50 residenti" in raised.help
+    assert (raised.value, raised.delta) == ("1 area", "+1 in livello alto (0 → 1)")
+    assert "Residenti nelle aree che salgono: 50" in raised.help
+    assert all(m.help for m in at.metric)  # every tile explains its indicator
     assert len(at.metric) == 7  # 3 + 3 + one per case (the fake has one)
 
     _goto(at, "edit")  # a new scenario: the overview follows the active one
@@ -156,6 +157,19 @@ def test_comparison_of_a_scenario_against_a_reference(backend):
     assert table.loc["Anziani", "Variazione"] == "invariato"
     assert not at.main.subheader[2:] and at.info  # no pins: no charts
     assert not at.exception
+
+
+def test_a_tile_opens_its_focus_page_a_fragility_one_on_its_case(backend):
+    at = _app()
+    at.run()
+    at.button(key="open_nox_day").click().run()
+    assert at.header[0].value == "Emissioni" and not at.exception
+    _goto(at, "overview")
+    at.session_state["view_ethics_case"] = "other"  # as if another case had been looked at
+    at.button(key="open_case_elderly").click().run()
+    assert at.header[0].value == "Fragilità" and not at.exception
+    assert at.session_state["view_ethics_case"] == "elderly"
+    assert at.button_group(key="view_ethics_case").value == "elderly"
 
 
 def test_overview_without_ethics_has_two_rows(monkeypatch):
