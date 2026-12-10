@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import json
 
 import pytest
 
@@ -65,3 +66,16 @@ def test_ethics_map(result, zones):
 def test_ethics_map_rejects_unknown_zone(zones):
     with pytest.raises(ValueError, match="Unexpected zone keys"):
         plot_ethics_map({99: 1.0}, zones, label="x", column="c", year=2023)
+
+
+def test_the_csv_of_a_download_is_a_safe_javascript_string():
+    import pandas as pd
+
+    from bdt_mobility.simulation.ui.widgets import _download_js
+
+    tricky = pd.DataFrame({"zona": ["a`b ${x} \\ ' </script>"]})
+    html = _download_js("Scarica", "dati.csv", tricky)
+    assert html.count("</script>") == 1  # only the closing tag of the script
+    literal = html.split("new Blob([", 1)[1].split("], {type", 1)[0]
+    assert json.loads(literal.replace("<\\/", "</")) == tricky.to_csv()  # the CSV, unchanged
+    assert 'const name = "dati.csv";' in html

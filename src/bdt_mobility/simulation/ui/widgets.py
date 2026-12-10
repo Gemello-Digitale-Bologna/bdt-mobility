@@ -8,6 +8,8 @@ The buttons of the dashboard follow one style, with an icon saying what they do:
 - ``type="tertiary"`` (text) or ``st.page_link``: a move to another page, with an arrow.
 """
 
+import json
+
 import streamlit as st
 
 from bdt_mobility.simulation.ui.i18n import t
@@ -21,6 +23,11 @@ def title_with_actions(title, key, *, help=None):
     with c1:
         st.subheader(title, help=help)
     return c2.container(horizontal=True, horizontal_alignment="right", key=f"actions_{key}")
+
+
+def _js_string(text):
+    """``text`` as a JavaScript string inside a ``<script>``: JSON, without ``</``."""
+    return json.dumps(text).replace("</", "<\\/")
 
 
 def _download_js(label, file_name, df):
@@ -45,8 +52,8 @@ def _download_js(label, file_name, df):
             </style>
             <button type="button" id="picker">&darr;&nbsp; %s</button>
             <script>
-                const name = '%s';
-                const blob = new Blob([`%s`], {type: 'text/csv'});
+                const name = %s;
+                const blob = new Blob([%s], {type: 'text/csv'});
                 const close = () => parent.document.querySelector('[aria-label="Close"]').click();
                 async function run() {
                     if (window.showSaveFilePicker) {
@@ -84,7 +91,7 @@ def _download_js(label, file_name, df):
                     })
                 } catch (e) {}
             </script>
-            """ % (label, file_name, df.to_csv())
+            """ % (label, _js_string(file_name), _js_string(df.to_csv()))
 
 
 def _download_body(name, file_name, make_df, options):
