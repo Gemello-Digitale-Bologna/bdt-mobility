@@ -18,8 +18,7 @@ import streamlit as st
 from bdt_mobility.simulation.session_lang import t
 from bdt_mobility.simulation.ui import page
 from bdt_mobility.simulation.ui.data import load_context
-from bdt_mobility.simulation.ui.modules.ethics import pages as ethics_pages
-from bdt_mobility.simulation.ui.modules.transport import pages as transport_pages
+from bdt_mobility.simulation.ui.modules import MODULES
 from bdt_mobility.simulation.ui.pages import comparison, edit, overview
 from bdt_mobility.simulation.ui.state import pins, scenarios
 from bdt_mobility.simulation.ui.state.views import keep_view_state
@@ -43,14 +42,8 @@ pages = [
             icon=":material/dashboard:", url_path="overview", default=True),
     st.Page(lambda: edit.render(ctx, params, all_params), title=t("nav_edit"),
             icon=":material/tune:", url_path="edit"),
-    st.Page(lambda: transport_pages.transport_page(ctx), title=t("nav_transport"),
-            icon=":material/directions_car:", url_path="transport"),
-    st.Page(lambda: transport_pages.emissions_page(ctx), title=t("nav_emissions"),
-            icon=":material/co2:", url_path="emissions"),
+    *[page for module in MODULES for page in module.pages(ctx)],
 ]
-if ctx.schema.ethics_enabled:
-    pages.append(st.Page(lambda: ethics_pages.ethics_page(ctx), title=t("nav_ethics"),
-                         icon=":material/diversity_3:", url_path="ethics"))
 n_pinned = len(pins.pins())
 pages.append(st.Page(lambda: comparison.render(ctx),
                      title=t("nav_comparison") + (f" ({n_pinned})" if n_pinned else ""),

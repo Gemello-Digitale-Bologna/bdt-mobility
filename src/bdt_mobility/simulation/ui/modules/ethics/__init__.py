@@ -3,9 +3,12 @@ the population by case and group, by statistical area and by zone.
 
 - :mod:`.indicators`: numbers from the output (levels, raised areas, group means);
 - :mod:`.charts`: figures, filters, the map and table of the areas, the charts (``CHARTS``);
+- :mod:`.overview`: its rows in the overview and in the comparison;
 - :mod:`.pages`: the Fragility page.
 """
 
 from bdt_mobility.simulation.ui.modules.ethics.charts import CHARTS
+from bdt_mobility.simulation.ui.modules.ethics.overview import comparison_rows, overview_rows
+from bdt_mobility.simulation.ui.modules.ethics.pages import pages
 
-__all__ = ["CHARTS"]
+__all__ = ["CHARTS", "comparison_rows", "overview_rows", "pages"]

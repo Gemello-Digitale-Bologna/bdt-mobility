@@ -38,3 +38,11 @@ def ethics_page(ctx):
     delta = {"case": case, "group": group}
     chart_section(ctx, result, charts.DELTA, delta,
                   body=lambda: charts.delta(ctx, result, delta))
+
+
+def pages(ctx):
+    """The page of the module, if the model computes the fragility."""
+    if not ctx.schema.ethics_enabled:
+        return []
+    return [st.Page(lambda: ethics_page(ctx), title=t("nav_ethics"),
+                    icon=":material/diversity_3:", url_path="ethics")]

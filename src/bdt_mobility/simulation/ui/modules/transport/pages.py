@@ -9,11 +9,7 @@ from bdt_mobility.simulation.ui.charts import chart_section
 from bdt_mobility.simulation.ui.modules.transport import charts, series
 from bdt_mobility.simulation.ui.modules.transport.indicators import emission_effects
 from bdt_mobility.simulation.ui.state import scenarios
-from bdt_mobility.simulation.ui.utils.format import fmt
-
-
-def _change(diff, base):
-    return f"{fmt(100 * diff / base if base else 0.0, 1, sign=True)}%"
+from bdt_mobility.simulation.ui.utils.format import fmt, percent_change
 
 
 def _transport_now(result):
@@ -21,7 +17,7 @@ def _transport_now(result):
     k = result.kpis
     return t("focus_transport_now").format(
         inflow=fmt(k["Inflow difference [veh/day]"], sign=True),
-        pct=_change(k["Inflow difference [veh/day]"], k["Base inflow [veh/day]"]),
+        pct=percent_change(k["Base inflow [veh/day]"], k["Modified inflow [veh/day]"]),
         mode=fmt(k["Mode-shifted inflow [veh/day]"]), lost=fmt(k["Lost inflow [veh/day]"]),
         time=fmt(k["Time-shifted inflow [veh/day]"]),
         traffic=fmt(k["Traffic difference [max veh]"], sign=True))
@@ -32,7 +28,7 @@ def _emissions_now(result):
     e = emission_effects(result.series["traffic"], result.series["emissions"])
     return t("focus_emissions_now").format(
         total=fmt(k["Emissions difference [NOx gr/day]"] / 1000, 1, sign=True),
-        pct=_change(k["Emissions difference [NOx gr/day]"], k["Base emissions [NOx gr/day]"]),
+        pct=percent_change(k["Base emissions [NOx gr/day]"], k["Emissions [NOx gr/day]"]),
         traffic=fmt(e["traffic"] / 1000, 1, sign=True), fleet=fmt(e["fleet"] / 1000, 1, sign=True))
 
 
@@ -60,3 +56,13 @@ def transport_page(ctx):
 
 def emissions_page(ctx):
     _transport_dimension(ctx, "nav_emissions", "emissions", (charts.EMISSIONS,), _emissions_now)
+
+
+def pages(ctx):
+    """The pages of the module, for the navigation (``url_path``: the id of the page)."""
+    return [
+        st.Page(lambda: transport_page(ctx), title=t("nav_transport"),
+                icon=":material/directions_car:", url_path="transport"),
+        st.Page(lambda: emissions_page(ctx), title=t("nav_emissions"),
+                icon=":material/co2:", url_path="emissions"),
+    ]

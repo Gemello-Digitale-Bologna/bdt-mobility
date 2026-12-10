@@ -545,7 +545,7 @@ def test_model_failure_during_session_shows_a_message(backend, monkeypatch):
 
 
 def test_changes_are_green_for_the_better_and_red_for_the_worse():
-    from bdt_mobility.simulation.ui.pages.comparison import _change
+    from bdt_mobility.simulation.ui.utils.format import change as _change
 
     assert _change(100, 90, "kg", 0, better=-1) == ("-10,0% (-10 kg)", 1)  # less: better
     assert _change(100, 110, "kg", 0, better=-1)[1] == -1
