@@ -11,10 +11,7 @@ from __future__ import annotations
 
 import numpy as np
 
-__all__ = ["STEP_MINUTES", "emission_effects", "peak", "step_time"]
-
-#: Minutes of a time step of the series.
-STEP_MINUTES = 5
+__all__ = ["emission_effects", "peak"]
 
 
 def _factor(emissions, traffic):
@@ -47,9 +44,3 @@ def peak(emissions) -> dict:
     return dict(before=float(emissions.base.max()), after=float(emissions.modified.max()),
                 before_step=int(emissions.base.argmax()),
                 after_step=int(emissions.modified.argmax()))
-
-
-def step_time(step) -> str:
-    """``HH:MM`` of the start of a time step."""
-    minutes = step * STEP_MINUTES
-    return f"{minutes // 60:02d}:{minutes % 60:02d}"

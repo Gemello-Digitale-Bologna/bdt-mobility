@@ -11,16 +11,15 @@ import streamlit as st
 
 from bdt_mobility.simulation.session_lang import t
 from bdt_mobility.simulation.ui.components import Chart
-from bdt_mobility.simulation.ui.widgets import download_dialog, view_key
-from bdt_mobility.simulation.utils import to_time
+from bdt_mobility.simulation.ui.state.views import view_key
+from bdt_mobility.simulation.ui.utils.timesteps import LABELS, to_time
+from bdt_mobility.simulation.ui.widgets import download_dialog
 from bdt_mobility.simulation.view import plot_flow, plot_traffic
-
-time_index = [f"{h:02d}:{m:02d}" for h in range(24) for m in range(0, 60, 5)]
 
 
 def prepare_dataframe(ctx, result, metric, include_ref, include_mod, include_zones):
     series = result.series[metric]
-    df = pd.DataFrame(index=pd.Index(time_index, name=t("plot_time")))
+    df = pd.DataFrame(index=pd.Index(LABELS, name=t("plot_time")))
     if include_ref:
         df["TOTALE (rif)"] = series.base
         if include_zones:

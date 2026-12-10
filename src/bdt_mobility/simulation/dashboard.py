@@ -16,9 +16,11 @@ if __name__ == "__main__":
 import streamlit as st
 
 from bdt_mobility.simulation.session_lang import t
-from bdt_mobility.simulation.ui import page, pins, scenarios, widgets
+from bdt_mobility.simulation.ui import page
 from bdt_mobility.simulation.ui.data import load_context
 from bdt_mobility.simulation.ui.pages import comparison, edit, focus, overview
+from bdt_mobility.simulation.ui.state import pins, scenarios
+from bdt_mobility.simulation.ui.state.views import keep_view_state
 from bdt_mobility.simulation.view import set_map
 
 page.setup()
@@ -29,7 +31,7 @@ set_map(ctx.zones)
 params = scenarios.build_params(ctx.schema)
 all_params = scenarios.flatten(params)
 scenarios.restore_widget_state(all_params)
-widgets.keep_view_state()
+keep_view_state()
 scenarios.init_session(all_params)
 
 page.style()

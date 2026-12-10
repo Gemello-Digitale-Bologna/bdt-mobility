@@ -10,11 +10,17 @@ from plotly import graph_objects as go
 import geopandas as gpd
 import streamlit as st
 
-from bdt_mobility.simulation.utils import to_number
 from bdt_mobility.simulation.session_lang import t
-
-TS = np.array([(t - pd.Timestamp('00:00:00')).total_seconds()
-               for t in pd.date_range(start='00:00:00', periods=12 * 24, freq='5min')])
+from bdt_mobility.simulation.ui.utils.style import (
+    TOP_LEGEND,
+    highlight_color,
+    ink,
+    map_style,
+    policy_color,
+    theme,
+)
+from bdt_mobility.simulation.ui.utils.timesteps import SECONDS as TS
+from bdt_mobility.simulation.ui.utils.timesteps import to_number
 
 AREAS = None
 
@@ -22,19 +28,6 @@ def set_map(areas):
     global AREAS
     AREAS = areas
 
-
-def _dark():
-    """Whether the app is on the dark theme (kept by ``ui.page.watch_theme``)."""
-    return st.session_state.get("__theme_type__") == "dark"
-
-
-def _map_style():
-    return "carto-darkmatter" if _dark() else "carto-positron"
-
-
-def _ink():
-    """Line color of the time series: black on the light theme, white on the dark one."""
-    return 'white' if _dark() else 'black'
 
 def roundup(val):
     v = val * 1.4
@@ -103,13 +96,13 @@ def plot_field_graph(field,
         fig.add_trace(go.Scatter(x=pd.date_range(start='00:00:00', periods=12 * 24, freq='5min'),
                                  y=vertical_transformer(reference_line),
                                  mode='lines',
-                                 line=dict(color=_ink(), width=1, dash='dash'),
+                                 line=dict(color=ink(), width=1, dash='dash'),
                                  name=t("plot_reference"),
                                  hovertemplate='<br>%{y:.0f} '+vertical_unit))
     fig.add_trace(go.Scatter(x=pd.date_range(start='00:00:00', periods=12 * 24, freq='5min'),
                              y=vertical_transformer(field.mean(axis=0)),
                              mode='lines',
-                             line=dict(color=_ink(), width=2),
+                             line=dict(color=ink(), width=2),
                              name=t("plot_modified"),
                              hovertemplate='<br>%{y:.0f} '+vertical_unit))
     fig.update_layout(
@@ -203,7 +196,7 @@ def plot_map_graph(values, label, *, unit=None, time=None, range=None, function=
         hover_data={"value": ":d"},
         labels={'id_zone': t("plot_zone_code"), 'value': f'{label} ({unit})' if unit is not None else label},
         center={"lat": 44.492, "lon": 11.341},
-        map_style=_map_style(),
+        map_style=map_style(),
         zoom=11.5,
         opacity=0.5,
         color_continuous_scale='Reds',
@@ -234,7 +227,7 @@ def plot_ethics_map(values_by_zone, *, label, column, year, year_label="anno"):
         hover_data={"id_zone": True, year_label: True, column: True},
         labels={column: label},
         center={"lat": 44.4949, "lon": 11.3426},
-        map_style=_map_style(),
+        map_style=map_style(),
         zoom=11.3,
         opacity=0.55,
         color_continuous_scale="Reds",
@@ -252,26 +245,20 @@ def plot_ethics_map(values_by_zone, *, label, column, year, year_label="anno"):
 # Fragility: levels of the statistical areas, delta MPI, groups
 # ---------------------------------------------------------------------------
 
-POLICY_COLOR = {"light": "#a50f15", "dark": "#ef3b2c"}
 # Very low to very high: grey, then from yellow to red.
 _LEVEL_STEPS = ("#ffd92f", "#fd9b2c", "#f4592a", "#e0101a")
 LEVEL_COLORS = {"light": ("#d9d9d4", *_LEVEL_STEPS), "dark": ("#55554f", *_LEVEL_STEPS)}
 # Statistical areas keeping their level, behind the ones changing it.
 UNCHANGED_COLORS = {"light": "#efefea", "dark": "#3c3c37"}
-_TOP_LEGEND = dict(title_text=None, orientation="h", yanchor="bottom", y=1.0, x=0)
-
-
-def _theme():
-    return "dark" if _dark() else "light"
 
 
 def level_colors():
     """Color of each fragility level, very low to very high."""
-    return LEVEL_COLORS[_theme()]
+    return LEVEL_COLORS[theme()]
 
 
 def unchanged_color():
-    return UNCHANGED_COLORS[_theme()]
+    return UNCHANGED_COLORS[theme()]
 
 
 def plot_area_map(gdf, *, color, hover, labels, discrete=None, height=520, name="name",
@@ -287,16 +274,12 @@ def plot_area_map(gdf, *, color, hover, labels, discrete=None, height=520, name=
         gdf, geojson=gdf.set_index("key").geometry, locations="key", color=color,
         hover_name=name, hover_data={"key": False} | hover, custom_data=["key"],
         labels=labels, center={"lat": (south + north) / 2, "lon": (west + east) / 2},
-        map_style=_map_style(), zoom=zoom, opacity=0.75, **colors,
+        map_style=map_style(), zoom=zoom, opacity=0.75, **colors,
     )
     fig.update_layout(height=height, margin=dict(l=0, r=0, t=40 if discrete else 0, b=0),
-                      legend=_TOP_LEGEND, coloraxis_colorbar_title_text=None,
+                      legend=TOP_LEGEND, coloraxis_colorbar_title_text=None,
                       hoverlabel=dict(bordercolor="gray"))
     return fig
-
-
-#: Outline of the area picked on a map, against the light or the dark map.
-HIGHLIGHT_COLOR = {"light": "#000000", "dark": "#ffffff"}
 
 
 def highlight_area(fig, gdf, key):
@@ -306,7 +289,7 @@ def highlight_area(fig, gdf, key):
     fig.add_trace(go.Choroplethmap(
         geojson=json.loads(area.set_index("key").geometry.to_json()), locations=area["key"],
         z=[0], colorscale=[[0, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,0)"]], showscale=False,
-        marker_line_width=4, marker_line_color=HIGHLIGHT_COLOR[_theme()],
+        marker_line_width=4, marker_line_color=highlight_color(),
         customdata=[[key]], hoverinfo="skip", showlegend=False,
     ))
     return fig
@@ -315,7 +298,7 @@ def highlight_area(fig, gdf, key):
 def plot_delta_histogram(values, *, label, count_label, height=600):
     """Distribution of delta MPI values, e.g. those of a map."""
     fig = px.histogram(x=list(values), labels={"x": label},
-                       color_discrete_sequence=[POLICY_COLOR[_theme()]], opacity=0.8)
+                       color_discrete_sequence=[policy_color()], opacity=0.8)
     fig.update_layout(height=height, margin=dict(l=20, r=20, t=40, b=20),
                       yaxis_title_text=count_label, bargap=0.05)
     return fig
@@ -325,7 +308,7 @@ def plot_group_bars(values, *, names):
     """Mean delta MPI per group, one horizontal bar each."""
     fig = go.Figure(go.Bar(
         x=values, y=names, orientation="h", texttemplate="%{x:.3f}", textposition="outside",
-        cliponaxis=False, marker_color=POLICY_COLOR[_theme()],
+        cliponaxis=False, marker_color=policy_color(),
         hovertemplate="%{y}: %{x:.3f}<extra></extra>",
     ))
     high = max(values, default=0)

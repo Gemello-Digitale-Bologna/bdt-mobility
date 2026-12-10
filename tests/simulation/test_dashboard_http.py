@@ -286,7 +286,7 @@ def _draw_every_chart():
 
     from bdt_mobility.simulation.ui.charts import CHARTS
     from bdt_mobility.simulation.ui.data import load_context
-    from bdt_mobility.simulation.utils import to_time
+    from bdt_mobility.simulation.ui.utils.timesteps import to_time
     from tests.fakes import fake_output
 
     ctx = load_context()

@@ -9,11 +9,12 @@ view. To add a chart, see :mod:`~bdt_mobility.simulation.ui.charts`.
 import streamlit as st
 
 from bdt_mobility.simulation.session_lang import t
-from bdt_mobility.simulation.ui import scenarios
 from bdt_mobility.simulation.ui.charts import chart_section
 from bdt_mobility.simulation.ui.components import emissions, ethics, transport
 from bdt_mobility.simulation.ui.emissions_indicators import emission_effects
-from bdt_mobility.simulation.ui.widgets import fmt, view_key
+from bdt_mobility.simulation.ui.state import scenarios
+from bdt_mobility.simulation.ui.state.views import view_key
+from bdt_mobility.simulation.ui.utils.format import fmt
 
 
 def _change(diff, base):

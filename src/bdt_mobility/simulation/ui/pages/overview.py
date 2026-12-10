@@ -5,10 +5,12 @@ details it (a fragility tile opens it on its case)."""
 import streamlit as st
 
 from bdt_mobility.simulation.session_lang import t
-from bdt_mobility.simulation.ui import scenarios
-from bdt_mobility.simulation.ui.emissions_indicators import emission_effects, peak, step_time
+from bdt_mobility.simulation.ui.emissions_indicators import emission_effects, peak
 from bdt_mobility.simulation.ui.ethics_thresholds import case_indicators
-from bdt_mobility.simulation.ui.widgets import VIEW, fmt
+from bdt_mobility.simulation.ui.state import scenarios
+from bdt_mobility.simulation.ui.state.views import VIEW
+from bdt_mobility.simulation.ui.utils.format import fmt
+from bdt_mobility.simulation.ui.utils.timesteps import step_time
 
 
 def _percent(part, whole):

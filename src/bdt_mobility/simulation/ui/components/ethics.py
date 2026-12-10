@@ -27,7 +27,9 @@ from bdt_mobility.simulation.plot import (
 from bdt_mobility.simulation.session_lang import t
 from bdt_mobility.simulation.ui.components import Chart, text
 from bdt_mobility.simulation.ui.ethics_thresholds import area_levels, group_deltas
-from bdt_mobility.simulation.ui.widgets import download_dialog, fmt, view_key
+from bdt_mobility.simulation.ui.state.views import view_key
+from bdt_mobility.simulation.ui.utils.format import fmt
+from bdt_mobility.simulation.ui.widgets import download_dialog
 
 # Row of the area clicked on the map, in the table.
 SELECTED = "background-color: rgba(255, 75, 75, 0.25)"

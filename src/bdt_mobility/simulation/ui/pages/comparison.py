@@ -11,11 +11,14 @@ import pandas as pd
 import streamlit as st
 
 from bdt_mobility.simulation.session_lang import t
-from bdt_mobility.simulation.ui import pins, scenarios
+from bdt_mobility.simulation.ui import controls
 from bdt_mobility.simulation.ui.charts import CHARTS
-from bdt_mobility.simulation.ui.emissions_indicators import emission_effects, peak, step_time
+from bdt_mobility.simulation.ui.emissions_indicators import emission_effects, peak
 from bdt_mobility.simulation.ui.ethics_thresholds import case_indicators, level_changes
-from bdt_mobility.simulation.ui.widgets import fmt, title_with_actions
+from bdt_mobility.simulation.ui.state import pins
+from bdt_mobility.simulation.ui.utils.format import fmt
+from bdt_mobility.simulation.ui.utils.timesteps import step_time
+from bdt_mobility.simulation.ui.widgets import title_with_actions
 
 
 def side_by_side(ctx, results, chart_id, params, key):
@@ -116,9 +119,9 @@ def render(ctx):
     st.header(t("nav_comparison"))
     c1, c2 = st.columns(2)
     with c1:
-        a = scenarios.scenario_picker(t("scenario_a"), "reference")
+        a = controls.scenario_picker(t("scenario_a"), "reference")
     with c2:
-        b = scenarios.scenario_picker(t("scenario_b"), "scenario")
+        b = controls.scenario_picker(t("scenario_b"), "scenario")
     indicators(ctx, a, b)
     if pins.pins():
         pinned_charts(ctx, (a[1], b[1]))

@@ -3,8 +3,9 @@
 import streamlit as st
 
 from bdt_mobility.simulation.session_lang import t
-from bdt_mobility.simulation.ui import scenarios
+from bdt_mobility.simulation.ui import controls
 from bdt_mobility.simulation.ui.components import transport
+from bdt_mobility.simulation.ui.state import scenarios
 
 
 def render(ctx, params, all_params):
@@ -17,12 +18,12 @@ def render(ctx, params, all_params):
                 scenarios.simulate(all_params)
             st.rerun()  # the sidebar, drawn before, shows the new active scenario
         if st.button(t("btn_save"), key="save"):
-            scenarios.save_dialog()
+            controls.save_dialog()
         if st.button(t("btn_load"), key="load"):
-            scenarios.load_dialog(all_params)
+            controls.load_dialog(all_params)
     c_params, c_kpis = st.columns([2, 1], gap="medium")
     with c_params:
-        scenarios.params_panel(params)
+        controls.params_panel(params)
     with c_kpis:
         st.subheader(t("header_indicators"))
         transport.kpi_list(ctx.schema, scenarios.active_result())

@@ -1,37 +1,8 @@
-"""Widgets shared by the pages: number format, titles with a row of buttons, the CSV download
-dialog."""
+"""Widgets shared by the pages: titles with a row of buttons, the CSV download dialog."""
 
 import streamlit as st
 
-from bdt_mobility.simulation.session_lang import get_lang, t
-
-
-def fmt(x, decimals=0, *, sign=False):
-    """``x`` with the separators of the language (``1.234,5`` in Italian); ``sign`` shows ``+``.
-    The minus stays ASCII: ``st.metric`` reads the direction of a delta from it."""
-    s = f"{x:{'+' if sign else ''},.{decimals}f}"
-    if get_lang() == "it":
-        s = s.replace(",", "_").replace(".", ",").replace("_", ".")
-    return s
-
-
-#: Prefix of the keys of the widgets whose value outlives their page (:func:`view_key`).
-VIEW = "view_"
-
-
-def view_key(page, name, default):
-    """Key of the widget ``name`` of ``page``, starting at ``default``: its value outlives the
-    page (:func:`keep_view_state`). The widget takes no default of its own."""
-    key = f"{VIEW}{page}_{name}"
-    st.session_state.setdefault(key, default)
-    return key
-
-
-def keep_view_state():
-    """Keep the settings of every page: Streamlit drops the state of the widgets not drawn in a
-    run (those of the other pages), unless it is written back at every run."""
-    for key in [k for k in st.session_state if str(k).startswith(VIEW)]:
-        st.session_state[key] = st.session_state[key]
+from bdt_mobility.simulation.session_lang import t
 
 
 def title_with_actions(title, key, *, help=None):
