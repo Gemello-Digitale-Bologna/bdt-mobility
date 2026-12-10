@@ -37,9 +37,19 @@ comparison_pinned = (
     "Grafici fissati: {n}, ciascuno con i filtri della vista da cui \u00e8 stato fissato."
 )
 comparison_unpin_all = "Togli tutti"
+comparison_change = "Variazione"
+comparison_unchanged = "invariato"
+comparison_at = "alle {time}"
+comparison_high = "{n} in livello alto"
+comparison_levels = "{net} in livello alto; {up} aree salgono, {down} scendono"
+comparison_indicators_caption = (
+    "Valori di ciascuno scenario con la sua policy; la variazione è dal riferimento allo "
+    "scenario: in verde se migliora, in rosso se peggiora."
+)
+comparison_dimension = "Dimensione"
 comparison_no_pins = (
     "Nessun grafico fissato: usa **Fissa** accanto ai grafici delle pagine di dettaglio per "
-    "confrontarli qui, con i loro filtri. Intanto, i grafici dei trasporti."
+    "confrontarli qui, con i loro filtri."
 )
 
 nav_overview = "Panoramica"
@@ -150,8 +160,8 @@ viz_time = "Orario"
 # ===========================================================================
 # Comparison view
 # ===========================================================================
-scenario_a = "Scenario A"
-scenario_b = "Scenario B"
+scenario_a = "Riferimento"
+scenario_b = "Scenario"
 
 # ===========================================================================
 # Download dialog

@@ -22,10 +22,6 @@ def style():
         [data-testid="stSidebarCollapseButton"]{
             display: none;
         }
-        div.st-key-custom_kpis_expander [data-testid=stExpander] details summary p{
-            font-size: 28px;
-            font-weight: 600;
-        }
         /* buttons beside a subheader: the subheader has 4px more padding below */
         div[class*="st-key-actions_"]{
             margin-top: 12px;

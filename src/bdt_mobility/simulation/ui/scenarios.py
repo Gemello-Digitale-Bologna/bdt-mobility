@@ -144,15 +144,18 @@ def params_panel(params):
 
 
 def scenario_picker(title):
-    """Current or saved scenario; returns its result."""
+    """Current or saved scenario; returns its ``(name, result)``, the current one named as the
+    active scenario (:data:`scenario_new` if not saved)."""
     st.subheader(title)
     name = st.selectbox(title,
                         [t("scenario_current")] + get_saved_models_list(),
                         label_visibility="collapsed")
     if name == t("scenario_current"):
-        return st.session_state['__result__']
+        new = st.session_state['__model_changed__']
+        return (t("scenario_new") if new else st.session_state['__model_name__'],
+                st.session_state['__result__'])
     result, _ = get_saved_model(name)
-    return result
+    return name, result
 
 
 def _save_body():

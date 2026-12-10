@@ -35,9 +35,19 @@ btn_pin_help = (
 )
 comparison_pinned = "Pinned charts: {n}, each with the filters of the view it was pinned from."
 comparison_unpin_all = "Unpin all"
+comparison_change = "Change"
+comparison_unchanged = "unchanged"
+comparison_at = "at {time}"
+comparison_high = "{n} at a high level"
+comparison_levels = "{net} at a high level; {up} areas up, {down} down"
+comparison_indicators_caption = (
+    "Values of each scenario with its policy; the change is from the reference to the "
+    "scenario: green for the better, red for the worse."
+)
+comparison_dimension = "Dimension"
 comparison_no_pins = (
     "No pinned charts: use **Pin** beside the charts of the focus pages to compare them here, "
-    "with their filters. Meanwhile, the transport charts."
+    "with their filters."
 )
 
 nav_overview = "Overview"
@@ -148,8 +158,8 @@ viz_time = "Time"
 # ===========================================================================
 # Comparison view
 # ===========================================================================
-scenario_a = "Scenario A"
-scenario_b = "Scenario B"
+scenario_a = "Reference"
+scenario_b = "Scenario"
 
 # ===========================================================================
 # Download dialog

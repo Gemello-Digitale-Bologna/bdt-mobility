@@ -20,6 +20,7 @@ __all__ = [
     "case_indicators",
     "group_delta",
     "group_deltas",
+    "level_changes",
     "member_groups",
     "zone_levels",
 ]
@@ -117,3 +118,12 @@ def case_indicators(data) -> dict:
         top=(groups[top], means[top]),
         bottom=(groups[bottom], means[bottom]),
     )
+
+
+def level_changes(reference, scenario, group: str = TOTAL) -> tuple[int, int]:
+    """``(up, down)``: statistical areas at a higher and at a lower level with the policy of
+    ``scenario`` than with that of ``reference`` (the data of one case in two scenarios)."""
+    a, b = area_levels(reference, group), area_levels(scenario, group)
+    _, ia, ib = np.intersect1d(a["area"], b["area"], return_indices=True)
+    after_a, after_b = a["after"][ia], b["after"][ib]
+    return int((after_b > after_a).sum()), int((after_b < after_a).sum())

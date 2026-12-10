@@ -132,6 +132,31 @@ def test_overview_three_rows_of_the_active_scenario(backend):
     assert _tiles(at)["Ingressi"] != tiles["Ingressi"]
 
 
+def test_comparison_of_a_scenario_against_a_reference(backend):
+    at = _app()
+    at.run()
+    _goto(at, "comparison")  # the same scenario on both sides: no change
+    table = at.main.dataframe[0].value.set_index("Indicatori")
+    assert list(table.columns) == ["Dimensione", "Politica di esempio · Riferimento",
+                                   "Politica di esempio · Scenario", "Variazione"]
+    assert set(table["Variazione"]) == {"invariato"}
+
+    _goto(at, "edit")  # the scenario: the example simulated again with fewer exemptions
+    at.slider(key="exempted vehicles %").set_value(0.30).run()
+    at.button(key="simulate").click().run()
+    _goto(at, "comparison")
+    at.main.selectbox[0].set_value("Politica di esempio").run()  # the reference
+    table = at.main.dataframe[0].value.set_index("Indicatori")
+    assert list(table.columns) == ["Dimensione", "Politica di esempio", "Nuovo scenario",
+                                   "Variazione"]
+    assert len(table) == 7  # the indicators of the overview
+    assert table.loc["Ingressi", "Politica di esempio"] == "139.893 al giorno"
+    assert table.loc["Ingressi", "Variazione"] == "+100,0% (+139.893 al giorno)"  # fake: x2
+    assert table.loc["Anziani", "Variazione"] == "invariato"
+    assert not at.main.subheader[2:] and at.info  # no pins: no charts
+    assert not at.exception
+
+
 def test_overview_without_ethics_has_two_rows(monkeypatch):
     backend = FakeBackend(ethics=False)
     monkeypatch.setattr(registry, "BACKEND_REGISTRY", {"bologna": lambda: backend})
@@ -225,7 +250,8 @@ def test_every_chart_draws_from_its_parameters(backend):
 
 def _pinned_titles(at: AppTest) -> list[str]:
     _goto(at, "comparison")
-    return [h.value for h in at.main.subheader if h.value not in ("Scenario A", "Scenario B")]
+    pickers = ("Riferimento", "Scenario")
+    return [h.value for h in at.main.subheader if h.value not in pickers]
 
 
 def test_pin_the_same_chart_with_two_views_and_unpin_them(backend):
@@ -421,3 +447,13 @@ def test_model_failure_during_session_shows_a_message(backend, monkeypatch):
     at.button(key="simulate").click().run()
     assert not at.exception
     assert at.error and "servizio di simulazione" in at.error[0].value
+
+
+def test_changes_are_green_for_the_better_and_red_for_the_worse():
+    from bdt_mobility.simulation.ui.pages.comparison import _change
+
+    assert _change(100, 90, "kg", 0, better=-1) == ("-10,0% (-10 kg)", 1)  # less: better
+    assert _change(100, 110, "kg", 0, better=-1)[1] == -1
+    assert _change(100, 110, "kg", 0, better=1)[1] == 1  # more: better
+    assert _change(1.0, 1.04, "kg", 1, better=-1) == ("invariato", 0)  # within the rounding
+    assert _change(100, 90, None, 1, better=-1)[0] == "-10,0%"
