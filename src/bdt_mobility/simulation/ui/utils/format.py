@@ -1,9 +1,11 @@
 """Numbers in the format of the language, and changes in words: against the scenario without the
 policy (the overview) or against a reference scenario (the comparison)."""
 
+from typing import NamedTuple
+
 from bdt_mobility.simulation.ui.i18n import get_lang, t
 
-__all__ = ["change", "fmt", "percent", "percent_change"]
+__all__ = ["ComparisonRow", "change", "fmt", "percent", "percent_change"]
 
 
 def fmt(x, decimals=0, *, sign=False):
@@ -37,3 +39,15 @@ def change(a, b, unit, decimals, better, in_percent=True):
         [f"{fmt(d, decimals, sign=True)} {unit}"] if unit is not None else [])
     text = f"{parts[0]} ({parts[1]})" if len(parts) == 2 else parts[0]
     return text, better if d > 0 else -better
+
+
+class ComparisonRow(NamedTuple):
+    """A row of the comparison table: an ``indicator`` of a ``dimension``, its value in the
+    ``reference`` and in the ``scenario``, the ``change`` and its ``tone`` (see :func:`change`)."""
+
+    dimension: str
+    indicator: str
+    reference: str
+    scenario: str
+    change: str
+    tone: int

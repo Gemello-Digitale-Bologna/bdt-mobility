@@ -3,7 +3,13 @@ comparison (its rows of the table), from the KPIs and the series of the output."
 
 from bdt_mobility.simulation.ui.i18n import t
 from bdt_mobility.simulation.ui.modules.transport.indicators import peak, zone_drops
-from bdt_mobility.simulation.ui.utils.format import change, fmt, percent, percent_change
+from bdt_mobility.simulation.ui.utils.format import (
+    ComparisonRow,
+    change,
+    fmt,
+    percent,
+    percent_change,
+)
 from bdt_mobility.simulation.ui.utils.timesteps import step_time
 
 
@@ -79,16 +85,16 @@ def comparison_rows(ctx, a, b):
             ("overview_emissions", "overview_nox_day", "Emissions [NOx gr/day]", kg, 1000, 1,
              -1)):
         va, vb = a.kpis[kpi] / scale, b.kpis[kpi] / scale
-        rows.append((t(dimension), t(label), f"{fmt(va, decimals)} {unit}",
+        rows.append(ComparisonRow(t(dimension), t(label), f"{fmt(va, decimals)} {unit}",
                      f"{fmt(vb, decimals)} {unit}", *change(va, vb, unit, decimals, better)))
     emissions = t("overview_emissions")
     pa, pb = peak(a.series["emissions"]), peak(b.series["emissions"])
-    rows.append((emissions, t("overview_nox_peak"),
+    rows.append(ComparisonRow(emissions, t("overview_nox_peak"),
                  t("comparison_at").format(time=step_time(pa["after_step"])),
                  t("comparison_at").format(time=step_time(pb["after_step"])),
                  *change(pa["after"], pb["after"], None, 1, -1)))
     da, db = (zone_drops(r.series["emissions"]) for r in (a, b))
-    rows.append((emissions, t("overview_zones_down"),
+    rows.append(ComparisonRow(emissions, t("overview_zones_down"),
                  t("overview_zones_of").format(down=da["down"], zones=da["zones"]),
                  t("overview_zones_of").format(down=db["down"], zones=db["zones"]),
                  *change(da["down"], db["down"], t("overview_unit_zones"), 0, 1,

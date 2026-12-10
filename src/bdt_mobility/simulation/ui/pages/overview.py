@@ -32,5 +32,5 @@ def render(ctx, pages):
         for row in module.overview_rows(ctx, result):
             st.subheader(row["title"])
             st.caption(row["caption"])
-            for column, tile in zip(st.columns(3), row["tiles"]):
+            for column, tile in zip(st.columns(len(row["tiles"])), row["tiles"]):
                 _tile(column, pages[row["page"]], **tile)

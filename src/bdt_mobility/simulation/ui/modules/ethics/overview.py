@@ -4,7 +4,7 @@ comparison (a row per case), from the levels of the statistical areas in the out
 from bdt_mobility.simulation.ui.i18n import t
 from bdt_mobility.simulation.ui.modules.ethics.indicators import case_indicators, level_changes
 from bdt_mobility.simulation.ui.state.views import VIEW
-from bdt_mobility.simulation.ui.utils.format import fmt
+from bdt_mobility.simulation.ui.utils.format import ComparisonRow, fmt
 
 
 def overview_rows(ctx, result):
@@ -45,7 +45,7 @@ def comparison_rows(ctx, a, b):
         tone = -1 if (net or moved) > 0 else 1 if (net or moved) < 0 else 0
         text = (t("comparison_unchanged") if not (net or up or down) else
                 t("comparison_levels").format(net=f"{net:+d}" if net else "0", up=up, down=down))
-        rows.append((t("overview_ethics"), t(f"ethical_case_{case}"),
+        rows.append(ComparisonRow(t("overview_ethics"), t(f"ethical_case_{case}"),
                      t("comparison_high").format(n=ha), t("comparison_high").format(n=hb),
                      text, tone))
     return rows

@@ -54,8 +54,9 @@ def indicators(ctx, a, b):
     rows = [row for module in MODULES for row in module.comparison_rows(ctx, a, b)]
     columns = [t("comparison_dimension"), t("header_indicators"), name_a, name_b,
                t("comparison_change")]
-    table = pd.DataFrame([r[:5] for r in rows], columns=columns)
-    tones = [_TONES[r[5]] for r in rows]
+    table = pd.DataFrame([(r.dimension, r.indicator, r.reference, r.scenario, r.change)
+                          for r in rows], columns=columns)
+    tones = [_TONES[r.tone] for r in rows]
     st.dataframe(table.style.apply(lambda _: tones, subset=[columns[-1]]), hide_index=True)
     st.caption(t("comparison_indicators_caption"))
 
