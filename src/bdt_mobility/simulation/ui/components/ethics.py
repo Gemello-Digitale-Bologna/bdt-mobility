@@ -25,7 +25,7 @@ from bdt_mobility.simulation.plot import (
     unchanged_color,
 )
 from bdt_mobility.simulation.session_lang import t
-from bdt_mobility.simulation.ui.components import Chart
+from bdt_mobility.simulation.ui.components import Chart, text
 from bdt_mobility.simulation.ui.ethics_thresholds import area_levels, group_deltas
 from bdt_mobility.simulation.ui.widgets import download_dialog, fmt, view_key
 
@@ -327,9 +327,11 @@ def open_delta_download(ctx, result, params):
 CHARTS = {
     "fragility_levels": Chart(
         title=levels_title, draw=draw_levels, help="ethics_where_help",
-        download=open_levels_download),
+        description=text("chart_fragility_levels_description"), download=open_levels_download),
     "fragility_groups": Chart(
-        title=groups_title, draw=draw_groups, help="ethics_groups_help"),
+        title=groups_title, draw=draw_groups, help="ethics_groups_help",
+        description=text("chart_fragility_groups_description")),
     "fragility_delta": Chart(
-        title=delta_title, draw=draw_delta, download=open_delta_download),
+        title=delta_title, draw=draw_delta,
+        description=text("chart_fragility_delta_description"), download=open_delta_download),
 }

@@ -121,6 +121,10 @@ def series_chart(metric, title, plot):
     def draw(ctx, result, params, key):
         st.plotly_chart(plot(result, params["zone"], params["time"]), width="stretch", key=key)
 
+    def description(ctx, params):
+        reading = "chart_map_reading" if params["zone"] == -1 else "chart_series_reading"
+        return f"{t(f'chart_{metric}_description')} {t(reading)}"
+
     def download(ctx, result, params):
         download_dialog(t(title), f"{metric}.csv",
                         partial(prepare_dataframe, ctx, result, metric),
@@ -128,7 +132,7 @@ def series_chart(metric, title, plot):
                                  (t("dialog_download_include_mod"), True),
                                  (t("dialog_download_include_zones"), False)])
 
-    return Chart(title=chart_title, draw=draw, download=download)
+    return Chart(title=chart_title, draw=draw, description=description, download=download)
 
 
 CHARTS = {

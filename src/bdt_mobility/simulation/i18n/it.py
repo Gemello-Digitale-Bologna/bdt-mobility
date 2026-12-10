@@ -261,6 +261,79 @@ ethical_citizenship_italiani = "Italiani"
 ethical_citizenship_stranieri = "Stranieri"
 ethical_delta_mpi_header = "\u0394MPI {case} \u2014 {slice} ({year})"
 ethical_delta_mpi_label = "\u0394MPI {case}"
+focus_transport_intro = (
+    "Quanti veicoli entrano nell'area della policy e quanti vi circolano lungo la giornata, "
+    "senza e con la policy. Dalle impostazioni di visualizzazione si sceglie l'intera area, "
+    "alcune zone, oppure una mappa delle zone a un'ora o in una fascia oraria."
+)
+focus_transport_now = (
+    "Con lo scenario attivo gli ingressi del giorno cambiano di **{inflow}** veicoli ({pct}): "
+    "{mode} viaggi passano al trasporto pubblico, a {lost} si rinuncia e {time} cambiano orario "
+    "ma entrano comunque. Il picco di traffico cambia di **{traffic}** veicoli."
+)
+focus_emissions_intro = (
+    "Le emissioni di NO\u2093 dei veicoli in circolazione, calcolate dal traffico e dal fattore "
+    "medio di emissione del parco veicoli, che dipende dalle classi Euro. La policy cambia "
+    "entrambi: quanti veicoli circolano e quali."
+)
+focus_emissions_now = (
+    "Con lo scenario attivo le emissioni del giorno cambiano di **{total} kg** ({pct}): "
+    "{traffic} kg dal cambio del traffico e {fleet} kg dal cambio del parco veicoli (una stima "
+    "da validare con il gruppo trasporti)."
+)
+chart_inflow_description = "Veicoli che entrano nell'area, all'ora."
+chart_traffic_description = "Veicoli in circolazione nell'area nello stesso momento."
+chart_emissions_description = (
+    "Emissioni di NO\u2093 dei veicoli in circolazione, in grammi all'ora."
+)
+chart_series_reading = (
+    "Ogni 5 minuti: la linea di riferimento \u00e8 senza la policy, quella modificata con la "
+    "policy (mediana delle simulazioni)."
+)
+chart_map_reading = (
+    "Sulla mappa, il valore di ogni zona con la policy, all'ora o nella fascia oraria scelta."
+)
+focus_ethics_intro = (
+    "Chi \u00e8 pi\u00f9 esposto agli effetti della policy. Per ogni caso, l'indice di "
+    "fragilit\u00e0 multidimensionale (MPI) di ogni area statistica \u00e8 calcolato senza e con "
+    "la policy e collocato in cinque livelli, da molto bassa a molto alta. I livelli sono "
+    "relativi alle aree di Bologna senza policy e non cambiano con lo scenario: un'area che sale "
+    "di livello \u00e8 pi\u00f9 fragile per effetto della policy."
+)
+ethics_case_description_elderly = (
+    "**Anziani.** La fragilit\u00e0 delle persone anziane e di chi se ne prende cura. La policy "
+    "pesa sugli spostamenti per l'assistenza, e quindi sul tempo dedicato alla cura. L'indice "
+    "combina dati per area (gli indici di fragilit\u00e0 del Comune di Bologna e gli utenti dei "
+    "servizi sociali) e la percezione del carico di cura raccolta da un'indagine, per genere; "
+    "per questo caso la cittadinanza non \u00e8 disponibile."
+)
+ethics_case_description_minors = (
+    "**Famiglie con minori.** La fragilit\u00e0 delle famiglie con figli minori. La fascia "
+    "oraria della policy si sovrappone agli orari della cura, per esempio gli accompagnamenti: "
+    "gli spostamenti costano di pi\u00f9 o vanno spostati. L'indice combina dati per area "
+    "(struttura delle famiglie, genitori soli, minori seguiti dai servizi sociali, indici di "
+    "fragilit\u00e0 del Comune) e la percezione del carico di cura raccolta da un'indagine, per "
+    "genere e, per i genitori soli, per cittadinanza."
+)
+ethics_case_description_income = (
+    "**Reddito.** La fragilit\u00e0 economica. La policy pesa con il costo del ticket, "
+    "confrontato con la spesa sostenibile per il reddito di ciascun gruppo, al netto delle "
+    "famiglie esenti. L'indice combina dati per area (reddito mediano per genere e cittadinanza, "
+    "indici di fragilit\u00e0 del Comune) e la percezione delle difficolt\u00e0 economiche "
+    "raccolta da un'indagine, per genere."
+)
+chart_fragility_levels_description = (
+    "Ogni area statistica nel suo livello di fragilit\u00e0 con la policy; la tabella mette a "
+    "confronto il livello senza e con la policy."
+)
+chart_fragility_groups_description = (
+    "Di quanto cambia l'indice (\u0394MPI) per ciascun gruppo della popolazione del caso: quali "
+    "gruppi sono pi\u00f9 colpiti."
+)
+chart_fragility_delta_description = (
+    "Di quanto cambia l'indice (\u0394MPI) in ogni zona di traffico, dalle aree statistiche che "
+    "la compongono, e la sua distribuzione: dove la policy pesa di pi\u00f9."
+)
 ethics_case = "Caso"
 ethics_axis_gender = "Genere"
 ethics_axis_citizenship = "Cittadinanza"
@@ -304,9 +377,10 @@ ethics_groups_help = (
     "sulla mappa; tra parentesi i residenti del gruppo."
 )
 ethics_groups_city = (
-    "Media della citt\u00e0. Clicca un'area sulla mappa per vedere i gruppi in quell'area."
+    "Media della citt\u00e0. Clicca un'area sulla mappa o nella tabella per vedere i gruppi in "
+    "quell'area."
 )
-ethics_groups_area = "Doppio clic sulla mappa per tornare alla media della citt\u00e0."
+ethics_groups_area = "**Togli**, sopra la tabella, per tornare alla media della citt\u00e0."
 ethics_groups_caption = (
     "Le regole di scelta del viaggio sono le stesse per tutti i gruppi: le differenze vengono "
     "dagli indicatori di ciascun gruppo, non da comportamenti diversi."

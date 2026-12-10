@@ -234,6 +234,26 @@ def test_the_area_picked_is_outlined_on_the_map_and_first_in_the_table(backend):
     assert all(tr.get("marker", {}).get("line", {}).get("width") != 4 for tr in traces)
 
 
+def test_focus_pages_describe_what_they_show_and_the_active_scenario(backend):
+    at = _app()
+    at.run()
+    _goto(at, "transport")
+    text = " ".join(md.value for md in at.main.markdown)
+    assert "Quanti veicoli entrano nell'area della policy" in text
+    assert "cambiano di **-38.803** veicoli (-21,7%): 11.515 viaggi passano" in text
+    assert any("Veicoli che entrano nell'area, all'ora. Ogni 5 minuti" in c.value
+               for c in at.main.caption)
+    _goto(at, "emissions")
+    text = " ".join(md.value for md in at.main.markdown)
+    assert "cambiano di **-78,8 kg** (-7,3%)" in text
+    _goto(at, "ethics")
+    text = " ".join(md.value for md in at.main.markdown)
+    assert "Chi è più esposto agli effetti della policy" in text
+    assert "**Anziani.** La fragilità delle persone anziane" in text
+    assert sum("ΔMPI" in c.value for c in at.main.caption) == 2  # groups and zones
+    assert not at.exception
+
+
 def test_levels_csv_has_every_area_and_group(backend):
     from bdt_mobility.simulation.ui.components.ethics import levels_dataframe
     from bdt_mobility.simulation.ui.data import load_context

@@ -8,7 +8,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-__all__ = ["Chart"]
+from bdt_mobility.simulation.session_lang import t
+
+__all__ = ["Chart", "text"]
 
 
 @dataclass(frozen=True)
@@ -29,3 +31,7 @@ class Chart:
     help: str | None = None
     download: Callable[[Any, Any, dict], None] | None = None
 
+
+def text(key):
+    """A ``description`` that does not depend on the parameters: the text ``key``."""
+    return lambda ctx, params: t(key)
