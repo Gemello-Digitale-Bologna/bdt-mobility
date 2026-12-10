@@ -15,7 +15,8 @@ ETHICS = "ethics"
 
 def ethics_page(ctx):
     """Fragility of the population, by case and group: where it changes (statistical areas), for
-    which groups (the city, or the area clicked on the map), then the delta MPI by zone."""
+    which groups (the city, or the area picked), then the delta MPI by zone. Only the levels have
+    an interactive version (the map and the table of :func:`~.charts.where`)."""
     st.header(t("nav_ethics"))
     st.markdown(t("focus_ethics_intro"))
     st.caption(t("ethics_reference").format(areas=len(ctx.areas), year=ctx.schema.ethical_year))
@@ -28,18 +29,9 @@ def ethics_page(ctx):
     area = chart_section(ctx, result, charts.LEVELS, levels,
                          body=lambda: charts.where(ctx, result, levels))
     st.space("medium")
-
-    def groups_body():
-        st.markdown(t("ethics_groups_city") if area is None else t("ethics_groups_area"))
-        charts.draw_groups(ctx, result, {"case": case, "area": area}, key="fragility_groups")
-        st.caption(t("ethics_groups_caption"))
-
-    chart_section(ctx, result, charts.GROUPS, {"case": case, "area": area},
-                  body=groups_body)
+    chart_section(ctx, result, charts.GROUPS, {"case": case, "area": area})
     st.space("medium")
-    delta = {"case": case, "group": group}
-    chart_section(ctx, result, charts.DELTA, delta,
-                  body=lambda: charts.delta(ctx, result, delta))
+    chart_section(ctx, result, charts.DELTA, {"case": case, "group": group})
 
 
 def pages(ctx):

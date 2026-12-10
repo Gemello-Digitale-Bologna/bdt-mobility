@@ -2,8 +2,8 @@
 the delta MPI of the population groups, the delta MPI by zone (map and histogram).
 
 Each chart has a figure, a title and a drawing from the parameters of the view (``*_title``,
-``draw_*``, declared in :data:`CHARTS`); the page draws the interactive versions (:func:`where`,
-:func:`delta`).
+``draw_*``, declared in :data:`CHARTS`); the page draws the levels in their interactive version
+(:func:`where`).
 
 The levels and the values come from the model (``MobilityOutput.ethics_data``); what to show is
 chosen in :mod:`.indicators`.
@@ -412,7 +412,7 @@ def delta_title(ctx, params):
         year=ctx.schema.ethical_year)
 
 
-def delta_figures(ctx, result, params, height=600):
+def delta_figures(ctx, result, params, height=300):
     """Map and histogram of the delta MPI of the group by zone; ``params``: ``case``,
     ``group``."""
     label = t("ethical_delta_mpi_label").format(case=case_labels(ctx.schema)[params["case"]])
@@ -424,18 +424,10 @@ def delta_figures(ctx, result, params, height=600):
 
 
 def draw_delta(ctx, result, params, key):
-    """The map above the histogram (for a column of the comparison)."""
-    fig_map, fig_histogram = delta_figures(ctx, result, params, height=300)
+    """The map above the histogram."""
+    fig_map, fig_histogram = delta_figures(ctx, result, params)
     st.plotly_chart(fig_map, width="stretch", key=f"{key}_map")
     st.plotly_chart(fig_histogram, width="stretch", key=f"{key}_histogram")
-
-
-def delta(ctx, result, params):
-    """The map beside the histogram (for a focus page)."""
-    fig_map, fig_histogram = delta_figures(ctx, result, params)
-    c_map, c_histogram = st.columns([3, 2], gap="medium")
-    c_map.plotly_chart(fig_map, width="stretch", key="fragility_delta_map")
-    c_histogram.plotly_chart(fig_histogram, width="stretch", key="fragility_delta_histogram")
 
 
 def open_delta_download(ctx, result, params):
@@ -447,9 +439,16 @@ def open_delta_download(ctx, result, params):
 LEVELS = Chart(
     id="fragility_levels", title=levels_title, draw=draw_levels, help="ethics_where_help",
     description=text("chart_fragility_levels_description"), download=open_levels_download)
+def _groups_description(ctx, params):
+    """What the bars show, for the city or for the area picked, and why the groups differ."""
+    where = "ethics_groups_city" if params["area"] is None else "ethics_groups_area"
+    return " ".join(t(key) for key in ("chart_fragility_groups_description", where,
+                                       "ethics_groups_caption"))
+
+
 GROUPS = Chart(
     id="fragility_groups", title=groups_title, draw=draw_groups, help="ethics_groups_help",
-    description=text("chart_fragility_groups_description"))
+    description=_groups_description)
 DELTA = Chart(
     id="fragility_delta", title=delta_title, draw=draw_delta,
     description=text("chart_fragility_delta_description"), download=open_delta_download)

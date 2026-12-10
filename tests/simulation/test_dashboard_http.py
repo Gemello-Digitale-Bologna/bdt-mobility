@@ -208,7 +208,7 @@ def test_fragility_page_levels_table_delta_and_groups(backend):
     assert table[["Senza policy", "Con policy"]].values.tolist() == [["Media", "Alta"]]
     at.toggle(key="view_ethics_raised_only").set_value(False).run()
     assert at.dataframe[0].value["Area statistica"].tolist() == ["Area B", "Area A"]
-    assert any("Media della città" in md.value for md in at.markdown)  # groups: city mean
+    assert any("Media della città" in c.value for c in at.caption)  # groups: city mean
     assert at.button(key="download_fragility_delta").label == "Scarica dati"  # the zone CSV
     assert at.button(key="download_fragility_levels").label == "Scarica dati"  # the area CSV
 
@@ -584,3 +584,13 @@ def test_changes_are_green_for_the_better_and_red_for_the_worse():
     assert _change(100, 110, "kg", 0, better=1)[1] == 1  # more: better
     assert _change(1.0, 1.04, "kg", 1, better=-1) == ("invariato", 0)  # within the rounding
     assert _change(100, 90, None, 1, better=-1)[0] == "-10,0%"
+
+
+def test_every_chart_of_a_module_is_in_its_charts():
+    """A chart left out of CHARTS could be pinned, then the comparison could not draw it."""
+    from bdt_mobility.simulation.ui.charts import Chart
+    from bdt_mobility.simulation.ui.modules import MODULES
+
+    for module in MODULES:
+        declared = {c.id for c in vars(module.charts).values() if isinstance(c, Chart)}
+        assert declared == {c.id for c in module.CHARTS}, module.__name__

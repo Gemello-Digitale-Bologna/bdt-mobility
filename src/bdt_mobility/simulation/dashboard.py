@@ -15,7 +15,7 @@ if __name__ == "__main__":
 
 import streamlit as st
 
-from bdt_mobility.simulation.ui import page
+from bdt_mobility.simulation.ui import frame
 from bdt_mobility.simulation.ui.data import load_context
 from bdt_mobility.simulation.ui.i18n import t
 from bdt_mobility.simulation.ui.modules import MODULES
@@ -23,7 +23,7 @@ from bdt_mobility.simulation.ui.pages import comparison, edit, overview
 from bdt_mobility.simulation.ui.state import pins, scenarios
 from bdt_mobility.simulation.ui.state.views import keep_view_state
 
-page.setup()
+frame.setup()
 
 ctx = load_context()
 
@@ -33,8 +33,8 @@ scenarios.restore_widget_state(all_params)
 keep_view_state()
 scenarios.init_session(all_params)
 
-page.style()
-page.watch_theme()
+frame.style()
+frame.watch_theme()
 
 # Function pages: the url_path is the page id (AppTest selects a page by it).
 pages = [
@@ -50,5 +50,5 @@ pages.append(st.Page(lambda: comparison.render(ctx),
                      icon=":material/compare:", url_path="comparison"))
 pages_by_path = {p.url_path: p for p in pages}  # read by the overview, when it runs
 navigation = st.navigation(pages, position="hidden")
-page.sidebar(pages, all_params)
+frame.sidebar(pages, all_params)
 navigation.run()

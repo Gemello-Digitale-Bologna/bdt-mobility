@@ -207,7 +207,7 @@ ui/
                       parameters) and chart_section, which draws one in a page
   controls.py         widgets on the scenarios: sliders, active scenario, save/load, picker
   widgets.py          generic widgets: title with buttons, CSV download
-  page.py             the frame: page setup, style, theme watcher, sidebar
+  frame.py            the frame: page setup, style, theme watcher, sidebar
   i18n/               common texts (it.py, en.py) and t(), which reads the modules' texts too
   state/              the session state, nothing drawn
     scenarios.py      parameters, evaluation, the active scenario and the saved ones

@@ -130,7 +130,7 @@ def test_http_dashboard_modules_do_not_import_the_model():
         "import bdt_mobility.simulation.ui.modules, bdt_mobility.simulation.ui.controls\n"
         "import bdt_mobility.simulation.ui.modules.transport.pages\n"
         "import bdt_mobility.simulation.ui.modules.ethics.pages\n"
-        "import bdt_mobility.simulation.ui.pages.overview, bdt_mobility.simulation.ui.page\n"
+        "import bdt_mobility.simulation.ui.pages.overview, bdt_mobility.simulation.ui.frame\n"
         "import bdt_mobility.simulation.ui.pages.comparison\n"
         "import bdt_mobility.simulation.ui.pages.edit\n"
         "bad = sorted(m for m in sys.modules if m.startswith(\n"

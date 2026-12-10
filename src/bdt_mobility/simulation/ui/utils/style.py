@@ -14,7 +14,7 @@ TOP_LEGEND = dict(title_text=None, orientation="h", yanchor="bottom", y=1.0, x=0
 
 
 def theme():
-    """``"light"`` or ``"dark"``: the theme of the app (kept by ``ui.page.watch_theme``)."""
+    """``"light"`` or ``"dark"``: the theme of the app (kept by ``ui.frame.watch_theme``)."""
     return "dark" if st.session_state.get("__theme_type__") == "dark" else "light"
 
 

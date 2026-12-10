@@ -95,21 +95,20 @@ def describe_view(ctx, zone, time):
     return ", ".join(names) if len(names) <= 3 else f"{len(names)} {t('viz_zones').lower()}"
 
 
-def series_chart(chart_id, metric, title, **figure):
-    """The chart ``chart_id`` of the series ``metric`` of the output, with the ``title`` key,
-    drawn by :func:`series_figure` on the view of ``params`` (``zone`` and ``time`` of
-    :func:`viz_settings`); ``figure``: the keys of its ``label``, ``unit``, ``map_label`` and
-    ``map_unit``, and its other arguments. Its CSV has the series without and with the policy,
-    by zone."""
-    texts = ("label", "unit", "map_label", "map_unit")
+def series_chart(chart_id, metric, title, *, label, unit, map_label, map_unit, per_hour=False,
+                 map_function=sum):
+    """The chart ``chart_id`` of the series ``metric`` of the output, drawn by
+    :func:`series_figure` on the view of ``params`` (``zone`` and ``time`` of
+    :func:`viz_settings`). ``title``, ``label``, ``unit``, ``map_label``, ``map_unit``: keys of
+    the texts. Its CSV has the series without and with the policy, by zone."""
 
     def chart_title(ctx, params):
         return f"{t(title)} — {describe_view(ctx, params['zone'], params['time'])}"
 
     def draw(ctx, result, params, key):
-        args = {k: t(v) if k in texts else v for k, v in figure.items()}
         fig = series_figure(result.series[metric], params["zone"], params["time"], ctx.zones,
-                            **args)
+                            label=t(label), unit=t(unit), map_label=t(map_label),
+                            map_unit=t(map_unit), per_hour=per_hour, map_function=map_function)
         st.plotly_chart(fig, width="stretch", key=key)
 
     def description(ctx, params):
