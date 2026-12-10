@@ -113,7 +113,7 @@ def plot_group_bars(values, *, names):
     return fig
 
 
-def plot_ethics_map(values_by_zone, zones, *, label, column, year, year_label="anno"):
+def plot_ethics_map(values_by_zone, zones, *, label, column, year, year_label):
     """Choropleth of per-zone ethics values (zone index -> value) over ``zones``, the zone shapes
     of the context."""
     gdf = zones.copy().set_index("index")
@@ -411,7 +411,7 @@ def delta_figures(ctx, result, params, height=600):
     label = t("ethical_delta_mpi_label").format(case=case_labels(ctx.schema)[params["case"]])
     values = result.ethics[params["case"]][params["group"]]
     return (plot_ethics_map(values.values, ctx.zones, label=label, column=values.column,
-                            year=ctx.schema.ethical_year),
+                            year=ctx.schema.ethical_year, year_label=t("plot_year")),
             plot_delta_histogram(values.values.values(), label=label,
                                  count_label=t("ethics_zones_count"), height=height))
 

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 
 import httpx
 import pytest
@@ -252,6 +253,37 @@ def test_focus_pages_describe_what_they_show_and_the_active_scenario(backend):
     assert "**Anziani.** La fragilità delle persone anziane" in text
     assert sum("ΔMPI" in c.value for c in at.main.caption) == 2  # groups and zones
     assert not at.exception
+
+
+#: A key of the texts shown as is: a text missing in a language (``t`` returns the key).
+_RAW_KEY = re.compile(r"\b(?:nav|overview|ethics|ethical|chart|focus|plot|viz|header|btn|comparison"
+                      r"|dialog|sidebar|scenario|params|kpi|csv|error|spinner)_[a-z0-9_]+\b")
+
+
+def _shown(at: AppTest) -> list[str]:
+    """Every text of the page: contents, labels, helps."""
+    texts = []
+    for kind in ("markdown", "caption", "header", "subheader", "info", "warning", "error",
+                 "metric", "button", "selectbox", "radio", "toggle", "checkbox", "expander",
+                 "button_group", "slider", "multiselect"):
+        for element in at.get(kind):
+            for attribute in ("value", "label", "delta", "help", "placeholder"):
+                value = getattr(element, attribute, None)
+                if isinstance(value, str):
+                    texts.append(value)
+    return texts
+
+
+def test_every_text_shown_exists_in_both_languages(backend):
+    at = _app()
+    at.run()
+    for lang in ("EN", "IT"):
+        at.radio(key="language").set_value(lang).run()
+        for url_path in PAGES:
+            _goto(at, url_path)
+            raw = [m.group() for text in _shown(at) for m in _RAW_KEY.finditer(text)]
+            assert not raw, (lang, url_path, raw)
+            assert not at.exception
 
 
 def test_levels_csv_has_every_area_and_group(backend):

@@ -105,3 +105,6 @@ overview_zones_down_help = (
     "zona con il calo maggiore."
 )
 overview_unit_zones = "zone"
+csv_total = "TOTALE"
+csv_reference = "rif"
+csv_modified = "mod"

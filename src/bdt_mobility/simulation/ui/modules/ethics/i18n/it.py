@@ -114,3 +114,4 @@ ethics_groups_caption = (
     "dagli indicatori di ciascun gruppo, non da comportamenti diversi."
 )
 ethics_group_all = "Tutta la popolazione"
+plot_year = "anno"

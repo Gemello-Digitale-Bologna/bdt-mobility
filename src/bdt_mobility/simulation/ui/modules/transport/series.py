@@ -12,6 +12,7 @@ from bdt_mobility.simulation.ui.charts import Chart
 from bdt_mobility.simulation.ui.i18n import t
 from bdt_mobility.simulation.ui.modules.transport.plots import series_figure
 from bdt_mobility.simulation.ui.state.views import view_key
+from bdt_mobility.simulation.ui.utils.format import fmt
 from bdt_mobility.simulation.ui.utils.timesteps import LABELS, to_time
 from bdt_mobility.simulation.ui.widgets import download_dialog
 
@@ -19,16 +20,15 @@ from bdt_mobility.simulation.ui.widgets import download_dialog
 def prepare_dataframe(ctx, result, metric, include_ref, include_mod, include_zones):
     series = result.series[metric]
     df = pd.DataFrame(index=pd.Index(LABELS, name=t("plot_time")))
-    if include_ref:
-        df["TOTALE (rif)"] = series.base
-        if include_zones:
-            for z in ctx.in_zones:
-                df[f"{ctx.zones_to_names[z]} (rif)"] = series.base_zone[z]
-    if include_mod:
-        df["TOTALE (mod)"] = series.modified
-        if include_zones:
-            for z in ctx.in_zones:
-                df[f"{ctx.zones_to_names[z]} (mod)"] = series.modified_zone[z]
+    for include, values, by_zone, suffix in ((include_ref, series.base, series.base_zone,
+                                              t("csv_reference")),
+                                             (include_mod, series.modified, series.modified_zone,
+                                              t("csv_modified"))):
+        if include:
+            df[f"{t('csv_total')} ({suffix})"] = values
+            if include_zones:
+                for z in ctx.in_zones:
+                    df[f"{ctx.zones_to_names[z]} ({suffix})"] = by_zone[z]
     return df
 
 
@@ -44,9 +44,10 @@ def kpi_list(schema, result, dimension=None):
         if dimension and kpi_dimension(c) != dimension:
             continue
         st.markdown(f'**{c["label"]}**')
-        for p, l in c['kpis'].items():
-            if p in kpis.keys():
-                st.write(f'- {l}: {kpis[p]:_}'.replace('_', '$\\,$'))
+        for name, label in c["kpis"].items():
+            if name in kpis:
+                value = kpis[name]
+                st.markdown(f"- {label}: {fmt(value, 0 if float(value).is_integer() else 2)}")
 
 
 #: The types of view of the settings, by code (their labels follow the language).

@@ -17,7 +17,7 @@ from bdt_mobility.simulation.adapter import (
 from bdt_mobility.simulation.ui.i18n import get_lang, t
 
 
-@st.cache_resource(show_spinner=t("spinner_loading_model"))
+@st.cache_resource(show_spinner=False)
 def get_adapter() -> MobilityAdapter:
     """One adapter per process: over HTTP if ``BDT_MOBILITY_API_URL`` is set, else in-process.
     The environment is read here, when the adapter is built, not at import."""
@@ -64,9 +64,11 @@ class Context:
 
 
 def load_context() -> Context:
-    schema = guarded(get_schema, get_lang())
-    zones = guarded(get_adapter().zones)
-    areas = guarded(get_adapter().areas)
+    # Shown only if it takes more than half a second: the first run, which loads the model.
+    with st.spinner(t("spinner_loading_model")):
+        schema = guarded(get_schema, get_lang())
+        zones = guarded(get_adapter().zones)
+        areas = guarded(get_adapter().areas)
     zones_to_names = dict(zip(zones["index"], zones["name"]))
     return Context(
         schema=schema,

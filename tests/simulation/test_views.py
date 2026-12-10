@@ -59,13 +59,14 @@ def test_map_view(result, zones, time):
 
 def test_ethics_map(result, zones):
     m = result.ethics["elderly"]["total/total"]
-    fig = plot_ethics_map(m.values, zones, label="ΔMPI", column=m.column, year=2023)
+    fig = plot_ethics_map(m.values, zones, label="ΔMPI", column=m.column, year=2023,
+                          year_label="anno")
     assert fig.data[0].type == "choroplethmap"
 
 
 def test_ethics_map_rejects_unknown_zone(zones):
     with pytest.raises(ValueError, match="Unexpected zone keys"):
-        plot_ethics_map({99: 1.0}, zones, label="x", column="c", year=2023)
+        plot_ethics_map({99: 1.0}, zones, label="x", column="c", year=2023, year_label="anno")
 
 
 def test_the_csv_of_a_download_is_a_safe_javascript_string():

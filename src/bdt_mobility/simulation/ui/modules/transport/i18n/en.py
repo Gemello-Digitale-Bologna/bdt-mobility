@@ -104,3 +104,6 @@ overview_zones_down_help = (
     "with the largest drop."
 )
 overview_unit_zones = "zones"
+csv_total = "TOTAL"
+csv_reference = "ref"
+csv_modified = "mod"

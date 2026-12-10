@@ -3,7 +3,7 @@
 import streamlit as st
 
 from bdt_mobility.simulation.ui import controls
-from bdt_mobility.simulation.ui.i18n import get_lang, t
+from bdt_mobility.simulation.ui.i18n import LANGUAGES, get_lang, t
 
 
 def setup():
@@ -67,11 +67,12 @@ def watch_theme():
     st.session_state["__theme_type__"] = result.type
 
 
-LANGUAGES = {"IT": "it", "EN": "en"}
+#: The languages, by the label of the selector: ``IT``, ``EN``.
+_LANGUAGES = {lang.upper(): lang for lang in LANGUAGES}
 
 
 def _set_language():
-    st.session_state["__lang__"] = LANGUAGES[st.session_state["language"]]
+    st.session_state["__lang__"] = _LANGUAGES[st.session_state["language"]]
 
 
 def sidebar(pages, all_params):
@@ -85,6 +86,6 @@ def sidebar(pages, all_params):
         edit_page = next(p for p in pages if p.url_path == "edit")
         controls.scenario_selector(all_params, edit_page)
         # a callback, not st.rerun(): it runs before the script, so the whole run is translated
-        st.radio("Language", list(LANGUAGES), index=list(LANGUAGES.values()).index(get_lang()),
+        st.radio("Language", list(_LANGUAGES), index=list(_LANGUAGES.values()).index(get_lang()),
                  horizontal=True, label_visibility="collapsed", key="language",
                  on_change=_set_language)

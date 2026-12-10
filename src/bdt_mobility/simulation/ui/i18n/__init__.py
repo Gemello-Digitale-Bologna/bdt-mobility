@@ -17,7 +17,7 @@ from bdt_mobility.simulation import i18n as model_names
 from bdt_mobility.simulation.i18n import DEFAULT_LANG, LANGUAGES
 from bdt_mobility.simulation.ui.i18n import en, it
 
-__all__ = ["DEFAULT_LANG", "LANGUAGES", "get_lang", "set_lang", "t", "texts"]
+__all__ = ["DEFAULT_LANG", "LANGUAGES", "get_lang", "t", "texts"]
 
 _COMMON = {"it": it, "en": en}
 
@@ -27,19 +27,8 @@ def get_lang() -> str:
     return st.session_state.get("__lang__", DEFAULT_LANG)
 
 
-def set_lang(lang: str) -> None:
-    """Set the language of the session and run the page again."""
-    st.session_state["__lang__"] = lang
-    st.rerun()
-
-
 def _table(module) -> dict[str, str]:
     return {k: v for k, v in vars(module).items() if not k.startswith("_") and isinstance(v, str)}
-
-
-@functools.cache
-def _common(lang: str) -> dict[str, str]:
-    return _table(_COMMON[lang])
 
 
 @functools.cache
@@ -51,7 +40,7 @@ def texts(lang: str) -> dict[str, str]:
     ValueError
         If a key is in more than one table.
     """
-    # The modules are imported when the first text is read, not with this package: they import t.
+    # Imported here, when the first text is read: the modules import t from this package.
     from bdt_mobility.simulation.ui.modules import MODULES
 
     tables = [_COMMON[lang],
@@ -68,8 +57,5 @@ def texts(lang: str) -> dict[str, str]:
 
 
 def t(key: str) -> str:
-    """The text ``key`` in the language of the session; the key itself if it is missing. The
-    common texts first: they are read before the modules are imported (e.g. at import)."""
-    lang = get_lang()
-    common = _common(lang)
-    return common[key] if key in common else texts(lang).get(key, key)
+    """The text ``key`` in the language of the session; the key itself if it is missing."""
+    return texts(get_lang()).get(key, key)
