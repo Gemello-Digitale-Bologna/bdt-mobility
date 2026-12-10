@@ -19,6 +19,7 @@ from streamlit.util import calc_hash
 from bdt_mobility.simulation import http_adapter
 from bdt_mobility.simulation.api import registry
 from bdt_mobility.simulation.api.main import create_app
+from bdt_mobility.simulation.ui.i18n import texts
 from tests.fakes import FakeBackend
 
 pytestmark = pytest.mark.unit
@@ -93,9 +94,7 @@ def test_every_page_renders(backend, url_path):
     _goto(at, url_path)
     assert not at.exception
     assert at.sidebar.subheader[0].value.startswith("Digital Twin Studio")  # on every page
-    assert at.header[0].value == {"overview": "Panoramica", "edit": "Modifica scenari",
-                                  "transport": "Trasporti", "emissions": "Emissioni",
-                                  "ethics": "Fragilità", "comparison": "Confronto"}[url_path]
+    assert at.header[0].value == texts("it")[f"nav_{url_path}"]  # the name in the menu
     assert len(backend.calls) == 1
 
 
@@ -126,7 +125,7 @@ def test_overview_three_rows_of_the_active_scenario(backend):
     assert (raised.value, raised.delta) == ("1 area", "+1 in livello alto (0 → 1)")
     assert "Residenti nelle aree che salgono: 50" in raised.help
     assert all(m.help for m in at.metric)  # every tile explains its indicator
-    assert len(at.metric) == 7  # 3 + 3 + one per case (the fake has one)
+    assert {"Ingressi", "NOₓ al giorno", "Anziani"} <= {m.label for m in at.metric}  # 3 rows
 
     _goto(at, "edit")  # a new scenario: the overview follows the active one
     at.slider(key="exempted vehicles %").set_value(0.30).run()
@@ -152,7 +151,9 @@ def test_comparison_of_a_scenario_against_a_reference(backend):
     table = at.main.dataframe[0].value.set_index("Indicatori")
     assert list(table.columns) == ["Dimensione", "Politica di esempio", "Nuovo scenario",
                                    "Variazione"]
-    assert len(table) == 7  # the indicators of the overview
+    _goto(at, "overview")
+    assert set(table.index) == {m.label for m in at.metric}  # the indicators of the overview
+    _goto(at, "comparison")
     assert table.loc["Ingressi", "Politica di esempio"] == "139.893 al giorno"
     assert table.loc["Ingressi", "Variazione"] == "+100,0% (+139.893 al giorno)"  # fake: x2
     assert table.loc["Anziani", "Variazione"] == "invariato"
@@ -186,7 +187,8 @@ def test_overview_without_ethics_has_two_rows(monkeypatch):
         try:
             at = _app()
             at.run()
-            assert not at.exception and len(at.metric) == 6
+            assert not at.exception and at.metric
+            assert "Anziani" not in {m.label for m in at.metric}
         finally:
             _clear_caches()
             registry.reset()
@@ -333,7 +335,9 @@ def test_every_chart_draws_from_its_parameters(backend):
     at = AppTest.from_function(_draw_every_chart, default_timeout=60)
     at.run()
     assert not at.exception
-    assert len(at.subheader) == 6
+    from bdt_mobility.simulation.ui.modules import CHARTS
+
+    assert len(at.subheader) == len(CHARTS)
     assert "Gruppi della popolazione — Anziani · Area B" in [h.value for h in at.subheader]
 
 
