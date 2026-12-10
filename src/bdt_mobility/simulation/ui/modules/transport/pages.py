@@ -10,6 +10,10 @@ from bdt_mobility.simulation.ui.modules.transport import charts, series
 from bdt_mobility.simulation.ui.modules.transport.indicators import zone_drops
 from bdt_mobility.simulation.ui.state import scenarios
 from bdt_mobility.simulation.ui.utils.format import fmt, percent_change
+from bdt_mobility.simulation.ui.widgets import kpi_list
+
+#: The ids of the pages (their ``url_path``).
+TRANSPORT, EMISSIONS = "transport", "emissions"
 
 
 def _transport_now(result):
@@ -43,7 +47,7 @@ def _transport_dimension(ctx, title, dimension, charts, now):
     c_kpis, c_plot = st.columns([1, 3], gap="medium")
     with c_kpis:
         st.subheader(t("header_indicators"))
-        series.kpi_list(ctx.schema, result, dimension)
+        kpi_list(ctx.schema, result, lambda group: series.kpi_dimension(group) == dimension)
     with c_plot:
         for chart in charts:
             chart_section(ctx, result, chart, params)
@@ -62,7 +66,7 @@ def pages(ctx):
     """The pages of the module, for the navigation (``url_path``: the id of the page)."""
     return [
         st.Page(lambda: transport_page(ctx), title=t("nav_transport"),
-                icon=":material/directions_car:", url_path="transport"),
+                icon=":material/directions_car:", url_path=TRANSPORT),
         st.Page(lambda: emissions_page(ctx), title=t("nav_emissions"),
-                icon=":material/co2:", url_path="emissions"),
+                icon=":material/co2:", url_path=EMISSIONS),
     ]

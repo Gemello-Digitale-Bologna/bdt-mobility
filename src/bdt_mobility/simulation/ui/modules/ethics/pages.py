@@ -8,7 +8,9 @@ from bdt_mobility.simulation.ui.charts import chart_section
 from bdt_mobility.simulation.ui.i18n import t
 from bdt_mobility.simulation.ui.modules.ethics import charts
 from bdt_mobility.simulation.ui.state import scenarios
-from bdt_mobility.simulation.ui.state.views import view_key
+
+#: The id of the page (its ``url_path``).
+ETHICS = "ethics"
 
 
 def ethics_page(ctx):
@@ -22,7 +24,7 @@ def ethics_page(ctx):
     st.markdown(t(f"ethics_case_description_{case}"))
 
     levels = {"case": case, "group": group,
-              "only_raised": st.session_state[view_key("ethics", "raised_only", True)]}
+              "only_raised": charts.raised_only()}
     area = chart_section(ctx, result, charts.LEVELS, levels,
                          body=lambda: charts.where(ctx, result, levels))
     st.space("medium")
@@ -45,4 +47,4 @@ def pages(ctx):
     if not ctx.schema.ethics_enabled:
         return []
     return [st.Page(lambda: ethics_page(ctx), title=t("nav_ethics"),
-                    icon=":material/diversity_3:", url_path="ethics")]
+                    icon=":material/diversity_3:", url_path=ETHICS)]

@@ -3,6 +3,7 @@ comparison (its rows of the table), from the KPIs and the series of the output."
 
 from bdt_mobility.simulation.ui.i18n import t
 from bdt_mobility.simulation.ui.modules.transport.indicators import peak, zone_drops
+from bdt_mobility.simulation.ui.modules.transport.pages import EMISSIONS, TRANSPORT
 from bdt_mobility.simulation.ui.utils.format import (
     ComparisonRow,
     change,
@@ -17,7 +18,7 @@ def _transport_row(result):
     k = result.kpis
     shifted = k["Mode-shifted inflow [veh/day]"]
     return dict(title=t("overview_transport"), caption=t("overview_change_caption"),
-                page="transport", tiles=[
+                page=TRANSPORT, tiles=[
         dict(key="inflow", label=t("overview_inflow"),
              value=percent_change(k["Base inflow [veh/day]"], k["Modified inflow [veh/day]"]),
              delta=f"{fmt(k['Inflow difference [veh/day]'], sign=True)} "
@@ -50,7 +51,7 @@ def _emissions_row(ctx, result):
         largest = dict(delta=t("overview_zones_largest").format(
             pct=fmt(pct, 1, sign=True), zone=ctx.zones["name"].iloc[row]), delta_color="inverse")
     return dict(title=t("overview_emissions"), caption=t("overview_change_caption"),
-                page="emissions", tiles=[
+                page=EMISSIONS, tiles=[
         dict(key="nox_day", label=t("overview_nox_day"),
              value=percent_change(k["Base emissions [NOx gr/day]"], k["Emissions [NOx gr/day]"]),
              delta=f"{fmt(k['Emissions difference [NOx gr/day]'] / 1000, 1, sign=True)} "

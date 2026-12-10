@@ -4,6 +4,7 @@ import streamlit as st
 
 from bdt_mobility.simulation.ui import controls
 from bdt_mobility.simulation.ui.i18n import LANGUAGES, get_lang, t
+from bdt_mobility.simulation.ui.pages import edit
 
 
 def setup():
@@ -83,7 +84,7 @@ def sidebar(pages, all_params):
         for p in pages:
             st.page_link(p)
         st.divider()
-        edit_page = next(p for p in pages if p.url_path == "edit")
+        edit_page = next(p for p in pages if p.url_path == edit.EDIT)
         controls.scenario_selector(all_params, edit_page)
         # a callback, not st.rerun(): it runs before the script, so the whole run is translated
         st.radio("Language", list(_LANGUAGES), index=list(_LANGUAGES.values()).index(get_lang()),

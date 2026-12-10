@@ -12,7 +12,6 @@ from bdt_mobility.simulation.ui.charts import Chart
 from bdt_mobility.simulation.ui.i18n import t
 from bdt_mobility.simulation.ui.modules.transport.plots import series_figure
 from bdt_mobility.simulation.ui.state.views import view_key
-from bdt_mobility.simulation.ui.utils.format import fmt
 from bdt_mobility.simulation.ui.utils.timesteps import LABELS, to_time
 from bdt_mobility.simulation.ui.widgets import download_dialog
 
@@ -35,19 +34,6 @@ def prepare_dataframe(ctx, result, metric, include_ref, include_mod, include_zon
 def kpi_dimension(group):
     """``"emissions"`` or ``"transport"``: the focus page of a KPI group."""
     return "emissions" if any("emissions" in name for name in group["kpis"]) else "transport"
-
-
-def kpi_list(schema, result, dimension=None):
-    """KPIs of the result by group; only the groups of ``dimension`` when given."""
-    kpis = result.kpis
-    for c in schema.kpi_groups:
-        if dimension and kpi_dimension(c) != dimension:
-            continue
-        st.markdown(f'**{c["label"]}**')
-        for name, label in c["kpis"].items():
-            if name in kpis:
-                value = kpis[name]
-                st.markdown(f"- {label}: {fmt(value, 0 if float(value).is_integer() else 2)}")
 
 
 #: The types of view of the settings, by code (their labels follow the language).

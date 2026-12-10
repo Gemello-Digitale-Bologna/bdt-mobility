@@ -21,7 +21,7 @@ from bdt_mobility.simulation.backend.output import ethics_group
 from bdt_mobility.simulation.ui.charts import Chart, text
 from bdt_mobility.simulation.ui.i18n import t
 from bdt_mobility.simulation.ui.modules.ethics.indicators import area_levels, group_deltas
-from bdt_mobility.simulation.ui.state.views import view_key
+from bdt_mobility.simulation.ui.state.views import view, view_key
 from bdt_mobility.simulation.ui.utils.format import fmt
 from bdt_mobility.simulation.ui.utils.style import (
     TOP_LEGEND,
@@ -288,12 +288,19 @@ def draw_levels(ctx, result, params, key):
 
 
 #: The statistical area picked on the map or in the table (its key), kept for the page.
-AREA = "view_ethics_area"
+AREA = view("ethics", "area")
+#: Whether the map and the table show only the areas raised a level (the toggle of :func:`where`).
+RAISED_ONLY = view("ethics", "raised_only")
 #: Versions of the map and of the table: a widget is drawn anew (a new key, without a selection
 #: of its own) only when an area is picked in the other one, or the pick is cleared.
 _VERSIONS = "__fragility_versions__"
 #: Where the area was picked: ``"map"`` puts its row first in the table.
 _FROM = "__fragility_from__"
+
+
+def raised_only():
+    """The value of :data:`RAISED_ONLY`, at first ``True``."""
+    return st.session_state.setdefault(RAISED_ONLY, True)
 
 
 def _version(widget):
@@ -330,7 +337,7 @@ def where(ctx, result, params):
     data = result.ethics_data[params["case"]]
     gdf = area_frame(ctx, data, params["group"])
     _counts(data, gdf)
-    only_raised = st.toggle(t("ethics_raised_only"), key=view_key("ethics", "raised_only", True))
+    only_raised = st.toggle(t("ethics_raised_only"), key=RAISED_ONLY)
     selected = st.session_state.get(AREA)
     if selected not in gdf.index:
         selected = None

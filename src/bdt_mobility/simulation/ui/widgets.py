@@ -1,4 +1,4 @@
-"""Widgets shared by the pages: titles with a row of buttons, the CSV download dialog.
+"""Widgets shared by the pages: the KPIs, titles with a row of buttons, the CSV download dialog.
 
 The buttons of the dashboard follow one style, with an icon saying what they do:
 
@@ -13,6 +13,20 @@ import json
 import streamlit as st
 
 from bdt_mobility.simulation.ui.i18n import t
+from bdt_mobility.simulation.ui.utils.format import fmt
+
+
+def kpi_list(schema, result, groups=None):
+    """The KPIs of the result by group, as the model names them (``schema.kpi_groups``); only the
+    groups for which ``groups(group)`` is true, when given."""
+    for group in schema.kpi_groups:
+        if groups is not None and not groups(group):
+            continue
+        st.markdown(f'**{group["label"]}**')
+        for name, label in group["kpis"].items():
+            if name in result.kpis:
+                value = result.kpis[name]
+                st.markdown(f"- {label}: {fmt(value, 0 if float(value).is_integer() else 2)}")
 
 
 def title_with_actions(title, key, *, help=None):

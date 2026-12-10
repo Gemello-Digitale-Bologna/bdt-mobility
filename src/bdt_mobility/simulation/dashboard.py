@@ -41,7 +41,7 @@ pages = [
     st.Page(lambda: overview.render(ctx, pages_by_path), title=t("nav_overview"),
             icon=":material/dashboard:", url_path="overview", default=True),
     st.Page(lambda: edit.render(ctx, params, all_params), title=t("nav_edit"),
-            icon=":material/tune:", url_path="edit"),
+            icon=":material/tune:", url_path=edit.EDIT),
     *[page for module in MODULES for page in module.pages(ctx)],
 ]
 n_pinned = len(pins.pins())

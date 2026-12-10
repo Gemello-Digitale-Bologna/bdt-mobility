@@ -3,7 +3,8 @@ comparison (a row per case), from the levels of the statistical areas in the out
 
 from bdt_mobility.simulation.ui.i18n import t
 from bdt_mobility.simulation.ui.modules.ethics.indicators import case_indicators, level_changes
-from bdt_mobility.simulation.ui.state.views import VIEW
+from bdt_mobility.simulation.ui.modules.ethics.pages import ETHICS
+from bdt_mobility.simulation.ui.state.views import view
 from bdt_mobility.simulation.ui.utils.format import ComparisonRow, fmt
 
 
@@ -20,7 +21,7 @@ def overview_rows(ctx, result):
         net = after - before
         raised = k["raised"]
         tiles.append(dict(
-            key=f"case_{case}", state={f"{VIEW}ethics_case": case},
+            key=f"case_{case}", state={view("ethics", "case"): case},
             label=t(f"ethical_case_{case}"),
             value=f"{raised} {t('overview_area' if raised == 1 else 'overview_areas')}",
             delta=t("overview_high").format(net=f"{net:+d}" if net else "0", before=before,
@@ -28,7 +29,7 @@ def overview_rows(ctx, result):
             delta_color="inverse" if net else "off", delta_arrow="auto" if net else "off",
             help=t("overview_case_help").format(residents=fmt(k["raised_residents"]))))
     return [dict(title=t("overview_ethics"), caption=t("overview_ethics_caption"),
-                 page="ethics", tiles=tiles)]
+                 page=ETHICS, tiles=tiles)]
 
 
 def comparison_rows(ctx, a, b):

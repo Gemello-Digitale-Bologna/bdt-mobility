@@ -2,16 +2,22 @@
 
 import streamlit as st
 
-__all__ = ["VIEW", "keep_view_state", "view_key"]
+__all__ = ["VIEW", "keep_view_state", "view", "view_key"]
 
 #: Prefix of the keys of the widgets whose value outlives their page (:func:`view_key`).
 VIEW = "view_"
 
 
+def view(page, name):
+    """Key of the setting ``name`` of ``page`` in the session: its value outlives the page
+    (:func:`keep_view_state`)."""
+    return f"{VIEW}{page}_{name}"
+
+
 def view_key(page, name, default):
-    """Key of the widget ``name`` of ``page``, starting at ``default``: its value outlives the
-    page (:func:`keep_view_state`). The widget takes no default of its own."""
-    key = f"{VIEW}{page}_{name}"
+    """:func:`view`, starting at ``default``: the key of a widget, which takes no default of its
+    own."""
+    key = view(page, name)
     st.session_state.setdefault(key, default)
     return key
 
