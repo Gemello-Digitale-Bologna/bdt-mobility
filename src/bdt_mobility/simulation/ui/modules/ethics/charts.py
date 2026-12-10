@@ -20,7 +20,11 @@ from plotly import graph_objects as go
 from bdt_mobility.simulation.backend.output import ethics_group
 from bdt_mobility.simulation.ui.charts import Chart, text
 from bdt_mobility.simulation.ui.i18n import t
-from bdt_mobility.simulation.ui.modules.ethics.indicators import area_levels, group_deltas
+from bdt_mobility.simulation.ui.modules.ethics.indicators import (
+    area_levels,
+    case_indicators,
+    group_deltas,
+)
 from bdt_mobility.simulation.ui.state.views import view, view_key
 from bdt_mobility.simulation.ui.utils.format import fmt
 from bdt_mobility.simulation.ui.utils.style import (
@@ -195,13 +199,13 @@ def levels_dataframe(ctx, result, case):
     for group in data.areas:
         levels = area_levels(data, group)
         frames.append(pd.DataFrame({
-            t("ethics_col_area_code"): areas.loc[levels["area"], "code"].to_numpy(),
-            t("ethics_col_area"): areas.loc[levels["area"], "name"].to_numpy(),
+            t("ethics_col_area_code"): areas.loc[levels.area, "code"].to_numpy(),
+            t("ethics_col_area"): areas.loc[levels.area, "name"].to_numpy(),
             t("ethics_col_group"): group_name(ctx.schema, group),
-            t("ethics_col_before"): [names[lv] for lv in levels["before"]],
-            t("ethics_col_after"): [names[lv] for lv in levels["after"]],
-            t("ethics_col_delta"): levels["delta"],
-            t("ethics_col_residents"): levels["residents"].round().astype(int),
+            t("ethics_col_before"): [names[lv] for lv in levels.level.before],
+            t("ethics_col_after"): [names[lv] for lv in levels.level.after],
+            t("ethics_col_delta"): levels.delta_mpi,
+            t("ethics_col_residents"): levels.residents.round().astype(int),
         }))
     return pd.concat(frames, ignore_index=True)
 
@@ -211,9 +215,9 @@ def area_frame(ctx, data, group):
     transition, delta MPI and residents of the ``group``; ``key`` is the area key."""
     levels = area_levels(data, group)
     names = level_names(len(data.thresholds) + 1)
-    gdf = ctx.areas.set_index("index").loc[levels["area"]].reset_index(drop=True)
-    gdf = gdf.assign(key=levels["area"], before=levels["before"], after=levels["after"],
-                     delta=levels["delta"], residents=levels["residents"])
+    gdf = ctx.areas.set_index("index").loc[levels.area].reset_index(drop=True)
+    gdf = gdf.assign(key=levels.area, before=levels.level.before, after=levels.level.after,
+                     delta=levels.delta_mpi, residents=levels.residents)
     gdf["before_name"] = [names[lv] for lv in gdf["before"]]
     gdf["after_name"] = [names[lv] for lv in gdf["after"]]
     gdf["transition"] = [f"{b} → {a}" for b, a in zip(gdf["before_name"], gdf["after_name"])]
@@ -269,12 +273,10 @@ def levels_figure(ctx, gdf, high, only_raised):
     return plot_area_map(gdf, color="color", hover=hover, labels=labels, discrete=discrete)
 
 
-def _counts(data, gdf):
-    raised = gdf[gdf["raised"]]
-    high = len(data.thresholds) - 1
-    st.markdown(t("ethics_counts").format(
-        raised=len(raised), residents=fmt(raised["residents"].sum()),
-        before=int((gdf["before"] >= high).sum()), after=int((gdf["after"] >= high).sum())))
+def _counts(data, group):
+    k = case_indicators(data, group)
+    st.markdown(t("ethics_counts").format(raised=k.raised, residents=fmt(k.raised_residents),
+                                          before=k.high.before, after=k.high.after))
 
 
 def draw_levels(ctx, result, params, key):
@@ -282,7 +284,7 @@ def draw_levels(ctx, result, params, key):
     ``only_raised``."""
     data = result.ethics_data[params["case"]]
     gdf = area_frame(ctx, data, params["group"])
-    _counts(data, gdf)
+    _counts(data, params["group"])
     st.plotly_chart(levels_figure(ctx, gdf, len(data.thresholds) - 1, params["only_raised"]),
                     width="stretch", key=key, config={"scrollZoom": False})
 
@@ -336,7 +338,7 @@ def where(ctx, result, params):
     key of the area picked, if any."""
     data = result.ethics_data[params["case"]]
     gdf = area_frame(ctx, data, params["group"])
-    _counts(data, gdf)
+    _counts(data, params["group"])
     only_raised = st.toggle(t("ethics_raised_only"), key=RAISED_ONLY)
     selected = st.session_state.get(AREA)
     if selected not in gdf.index:
@@ -401,8 +403,8 @@ def draw_groups(ctx, result, params, key):
     statistical ``area`` (its key); ``params``: ``case``, ``area``."""
     rows = group_deltas(result.ethics_data[params["case"]], params["area"])
     st.plotly_chart(plot_group_bars(
-        [value for _, value, _ in rows],
-        names=[f"{group_name(ctx.schema, g)} ({fmt(residents)})" for g, _, residents in rows]),
+        [row.delta for row in rows],
+        names=[f"{group_name(ctx.schema, row.group)} ({fmt(row.residents)})" for row in rows]),
         width="stretch", key=key)
 
 

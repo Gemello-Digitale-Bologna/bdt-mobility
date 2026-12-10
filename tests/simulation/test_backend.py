@@ -216,7 +216,8 @@ def test_ethics_indicators_match_the_model(backend, default_output):
     for case_id in CASES:
         got = case_indicators(default_output.ethics_data[case_id])
         expected = _fragility_kpis(m, result, case_id)
-        assert got == pytest.approx(expected, rel=1e-9), case_id
+        assert (got.high.before, got.high.after) == expected.pop("high"), case_id
+        assert {k: getattr(got, k) for k in expected} == pytest.approx(expected, rel=1e-9), case_id
 
 
 def test_fragility_levels_count_the_thresholds_below_the_mpi(default_output):

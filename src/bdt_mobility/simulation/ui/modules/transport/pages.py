@@ -33,7 +33,7 @@ def _emissions_now(result):
     return t("focus_emissions_now").format(
         total=fmt(k["Emissions difference [NOx gr/day]"] / 1000, 1, sign=True),
         pct=percent_change(k["Base emissions [NOx gr/day]"], k["Emissions [NOx gr/day]"]),
-        down=drops["down"], zones=drops["zones"])
+        down=drops.down, zones=drops.zones)
 
 
 def _transport_dimension(ctx, title, dimension, charts, now):

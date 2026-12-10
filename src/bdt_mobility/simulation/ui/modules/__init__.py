@@ -16,7 +16,8 @@ How to, inside one module (``<m>`` below), with its texts in ``<m>/i18n/it.py`` 
   constant of that file;
 - **a tile of the overview**: a dict in ``<m>/overview.py`` (``overview_rows``) and, to compare
   it, a ``ComparisonRow`` in ``comparison_rows``; a number from the output in
-  ``<m>/indicators.py`` (numpy, with a test);
+  ``<m>/indicators.py`` (numpy, with a test), returning a small frozen dataclass, with a
+  ``BeforeAfter`` (``utils/before_after.py``) for a value without and with the policy;
 - **a setting kept by the page**: the widget's key from ``state.views.view_key``;
 - **a module**: its package, as these, with its ``MODULE``, and a line in :data:`MODULES`.
 

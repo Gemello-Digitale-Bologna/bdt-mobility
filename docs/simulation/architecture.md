@@ -219,13 +219,15 @@ ui/
     timesteps.py      the 5-minute steps of the series: times, seconds, labels
     format.py         numbers in the language's format; changes in words, with a tone
     style.py          light/dark theme, colors, map style
+    before_after.py   BeforeAfter: a value without and with the policy (delta, percent)
   pages/              the common pages, gathering what the modules declare
     overview.py       rows of tiles of the modules
     edit.py           sliders, simulate, save, load
     comparison.py     rows of the modules against a reference; the pinned charts
   modules/            one package per module of the model; __init__.py: MODULES, CHARTS
     transport/        inflow, traffic, emissions
-      indicators.py   numbers from the output (numpy only): emissions peak, zones in drop
+      indicators.py   numbers from the output (numpy only, each a small dataclass):
+                      emissions peak, zones in drop
       plots.py        the figures of the series, as in the first dashboard (plot.py)
       series.py       shared by its charts: visualization settings, KPIs, CSV, series_chart
       charts.py       FLOW, TRAFFIC, EMISSIONS
@@ -233,7 +235,8 @@ ui/
       pages.py        the Transport and Emissions pages
       i18n/           its texts
     ethics/           the fragility
-      indicators.py   numbers from the output (numpy only): levels, raised areas, groups
+      indicators.py   numbers from the output (numpy only, each a small dataclass):
+                      levels, raised areas, groups
       charts.py       figures, filters, the map and table of the areas; LEVELS, GROUPS, DELTA
       overview.py, pages.py, i18n/
 ```

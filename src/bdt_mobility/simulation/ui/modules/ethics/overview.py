@@ -17,17 +17,16 @@ def overview_rows(ctx, result):
     tiles = []
     for case in ctx.schema.ethical_cases:
         k = case_indicators(result.ethics_data[case])
-        before, after = k["high"]
-        net = after - before
-        raised = k["raised"]
+        net = k.high.delta
+        raised = k.raised
         tiles.append(dict(
             key=f"case_{case}", state={view("ethics", "case"): case},
             label=t(f"ethical_case_{case}"),
             value=f"{raised} {t('overview_area' if raised == 1 else 'overview_areas')}",
-            delta=t("overview_high").format(net=f"{net:+d}" if net else "0", before=before,
-                                            after=after),
+            delta=t("overview_high").format(net=f"{net:+d}" if net else "0", before=k.high.before,
+                                            after=k.high.after),
             delta_color="inverse" if net else "off", delta_arrow="auto" if net else "off",
-            help=t("overview_case_help").format(residents=fmt(k["raised_residents"]))))
+            help=t("overview_case_help").format(residents=fmt(k.raised_residents))))
     return [dict(title=t("overview_ethics"), caption=t("overview_ethics_caption"),
                  page=ETHICS, tiles=tiles)]
 
@@ -40,8 +39,9 @@ def comparison_rows(ctx, a, b):
     rows = []
     for case in ctx.schema.ethical_cases:
         da, db = a.ethics_data[case], b.ethics_data[case]
-        ha, hb = case_indicators(da)["high"][1], case_indicators(db)["high"][1]
-        up, down = level_changes(da, db)
+        ha, hb = case_indicators(da).high.after, case_indicators(db).high.after
+        moves = level_changes(da, db)
+        up, down = moves.up, moves.down
         net, moved = hb - ha, up - down
         tone = -1 if (net or moved) > 0 else 1 if (net or moved) < 0 else 0
         text = (t("comparison_unchanged") if not (net or up or down) else

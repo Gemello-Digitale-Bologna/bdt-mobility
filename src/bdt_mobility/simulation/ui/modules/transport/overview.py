@@ -44,10 +44,10 @@ def _emissions_row(ctx, result):
     k, series = result.kpis, result.series["emissions"]
     p = peak(series)
     drops = zone_drops(series)
-    if drops["largest"] is None:
+    if drops.largest is None:
         largest = dict(delta=t("overview_zones_none"), delta_color="off", delta_arrow="off")
     else:
-        row, pct = drops["largest"]
+        row, pct = drops.largest
         largest = dict(delta=t("overview_zones_largest").format(
             pct=fmt(pct, 1, sign=True), zone=ctx.zones["name"].iloc[row]), delta_color="inverse")
     return dict(title=t("overview_emissions"), caption=t("overview_change_caption"),
@@ -58,12 +58,12 @@ def _emissions_row(ctx, result):
                    f"{t('overview_unit_kg_day')}",
              delta_color="inverse", help=t("overview_nox_day_help")),
         dict(key="nox_peak", label=t("overview_nox_peak"),
-             value=percent_change(p["before"], p["after"]),
-             delta=t("overview_nox_peak_at").format(after=step_time(p["after_step"]),
-                                                    before=step_time(p["before_step"])),
+             value=percent_change(p.value.before, p.value.after),
+             delta=t("overview_nox_peak_at").format(after=step_time(p.step.after),
+                                                    before=step_time(p.step.before)),
              delta_color="off", delta_arrow="off", help=t("overview_nox_peak_help")),
         dict(key="zones_down", label=t("overview_zones_down"),
-             value=t("overview_zones_of").format(down=drops["down"], zones=drops["zones"]),
+             value=t("overview_zones_of").format(down=drops.down, zones=drops.zones),
              help=t("overview_zones_down_help"), **largest),
     ])
 
@@ -91,13 +91,13 @@ def comparison_rows(ctx, a, b):
     emissions = t("overview_emissions")
     pa, pb = peak(a.series["emissions"]), peak(b.series["emissions"])
     rows.append(ComparisonRow(emissions, t("overview_nox_peak"),
-                 t("comparison_at").format(time=step_time(pa["after_step"])),
-                 t("comparison_at").format(time=step_time(pb["after_step"])),
-                 *change(pa["after"], pb["after"], None, 1, -1)))
+                 t("comparison_at").format(time=step_time(pa.step.after)),
+                 t("comparison_at").format(time=step_time(pb.step.after)),
+                 *change(pa.value.after, pb.value.after, None, 1, -1)))
     da, db = (zone_drops(r.series["emissions"]) for r in (a, b))
     rows.append(ComparisonRow(emissions, t("overview_zones_down"),
-                 t("overview_zones_of").format(down=da["down"], zones=da["zones"]),
-                 t("overview_zones_of").format(down=db["down"], zones=db["zones"]),
-                 *change(da["down"], db["down"], t("overview_unit_zones"), 0, 1,
+                 t("overview_zones_of").format(down=da.down, zones=da.zones),
+                 t("overview_zones_of").format(down=db.down, zones=db.zones),
+                 *change(da.down, db.down, t("overview_unit_zones"), 0, 1,
                          in_percent=False)))
     return rows

@@ -12,14 +12,16 @@ import pytest
 
 from bdt_mobility.simulation.backend.output import EthicsData, EthicsMap
 from bdt_mobility.simulation.ui.modules.ethics.indicators import (
+    GroupDelta,
+    LevelChanges,
     area_levels,
     case_indicators,
     group_delta,
     group_deltas,
     level_changes,
     member_groups,
-    zone_levels,
 )
+from bdt_mobility.simulation.ui.utils.before_after import BeforeAfter
 
 pytestmark = pytest.mark.unit
 
@@ -53,12 +55,12 @@ BY_GENDER = _data({
 
 def test_area_levels():
     areas = area_levels(BY_GENDER)
-    assert areas["area"].tolist() == [0, 1, 2]
-    assert areas["before"].tolist() == [0, 2, 3]
-    assert areas["after"].tolist() == [0, 3, 4]
-    np.testing.assert_allclose(areas["delta"], [0.1, 1.0, 1.0])
-    assert areas["residents"].tolist() == [100.0, 200.0, 100.0]
-    assert area_levels(BY_GENDER, "male/total")["after"].tolist() == [0, 2, 3]
+    assert areas.area.tolist() == [0, 1, 2]
+    assert areas.level.before.tolist() == [0, 2, 3]
+    assert areas.level.after.tolist() == [0, 3, 4]
+    np.testing.assert_allclose(areas.delta_mpi, [0.1, 1.0, 1.0])
+    assert areas.residents.tolist() == [100.0, 200.0, 100.0]
+    assert area_levels(BY_GENDER, "male/total").level.after.tolist() == [0, 2, 3]
 
 
 def test_member_groups_split_only_the_axes_of_the_case():
@@ -72,20 +74,21 @@ def test_member_groups_split_only_the_axes_of_the_case():
 
 def test_case_indicators():
     kpis = case_indicators(BY_GENDER)
-    assert kpis["mean"] == pytest.approx((0.1 * 100 + 1.0 * 200 + 1.0 * 100) / 400)
-    assert kpis["max"] == pytest.approx(1.0)
-    assert kpis["raised"] == 2 and kpis["raised_residents"] == 300
-    assert kpis["high"] == (1, 2)  # levels 3 and 4: one area before, two after
+    assert kpis.mean == pytest.approx((0.1 * 100 + 1.0 * 200 + 1.0 * 100) / 400)
+    assert kpis.max == pytest.approx(1.0)
+    assert kpis.raised == 2 and kpis.raised_residents == 300
+    assert kpis.high == BeforeAfter(1, 2)  # levels 3 and 4: one area before, two after
     female = (0.4 * 50 + 0.5 * 100 + 0.5 * 50) / 200
-    assert kpis["top"] == ("female/total", pytest.approx(female))
-    assert kpis["bottom"] == ("male/total", pytest.approx(0.0))
+    assert kpis.top == ("female/total", pytest.approx(female))
+    assert kpis.bottom == ("male/total", pytest.approx(0.0))
+    assert case_indicators(BY_GENDER, "male/total").raised == 0  # the levels of a group
 
 
 def test_the_first_group_wins_a_tie():
     tie = _data({g: ([1.0], [2.0], [10.0]) for g in ("total/total", "female/total",
                                                      "male/total")})
     kpis = case_indicators(tie)
-    assert kpis["top"][0] == kpis["bottom"][0] == "female/total"
+    assert kpis.top[0] == kpis.bottom[0] == "female/total"
 
 
 def test_group_delta_over_the_areas_or_the_zones():
@@ -101,25 +104,17 @@ def test_group_delta_without_residents_is_nan():
     assert math.isnan(group_delta(_data({"total/total": ([1.0], [2.0], [0.0])})))
 
 
-def test_zone_levels_on_the_covered_zones():
-    data = _data({"total/total": ([1.0], [1.0], [1.0])},
-                 zones={"total/total": ([0.5, 2.5, 3.5], [1.5, 2.5, 4.5], [1.0, 1.0, 1.0],
-                                        [0, 2, 3], [1, 2, 4])})
-    before, after = zone_levels(data)
-    assert before == {0: 0, 1: 2, 2: 3} and after == {0: 1, 1: 2, 2: 4}
-    assert zone_levels(data, zones=[2, 9]) == ({2: 3}, {2: 4})
-
-
 def test_group_deltas_over_the_city_or_one_area():
     female = (0.4 * 50 + 0.5 * 100 + 0.5 * 50) / 200
-    assert group_deltas(BY_GENDER) == [("female/total", pytest.approx(female), 200.0),
-                                       ("male/total", pytest.approx(0.0), 200.0)]
-    assert group_deltas(BY_GENDER, area=1) == [("female/total", pytest.approx(0.5), 100.0),
-                                               ("male/total", pytest.approx(0.0), 100.0)]
+    assert group_deltas(BY_GENDER) == [GroupDelta("female/total", pytest.approx(female), 200.0),
+                                       GroupDelta("male/total", pytest.approx(0.0), 200.0)]
+    assert group_deltas(BY_GENDER, area=1) == [
+        GroupDelta("female/total", pytest.approx(0.5), 100.0),
+        GroupDelta("male/total", pytest.approx(0.0), 100.0)]
 
 
 def test_level_changes_between_two_scenarios():
     other = _data({"total/total": ([0.5, 2.5, 3.5], [2.0, 2.5, 3.5], [100, 200, 100],
                                    [0, 2, 3], [1, 2, 3])})
-    assert level_changes(BY_GENDER, other) == (1, 2)  # area 0 up; areas 1 and 2 down
-    assert level_changes(BY_GENDER, BY_GENDER) == (0, 0)
+    assert level_changes(BY_GENDER, other) == LevelChanges(up=1, down=2)  # 0 up; 1, 2 down
+    assert level_changes(BY_GENDER, BY_GENDER) == LevelChanges(up=0, down=0)
