@@ -593,8 +593,8 @@ def test_changes_are_green_for_the_better_and_red_for_the_worse():
 def test_every_chart_of_a_module_is_in_its_charts():
     """A chart left out of CHARTS could be pinned, then the comparison could not draw it."""
     from bdt_mobility.simulation.ui.charts import Chart
-    from bdt_mobility.simulation.ui.modules import MODULES
+    from bdt_mobility.simulation.ui.modules import ethics, transport
 
-    for module in MODULES:
-        declared = {c.id for c in vars(module.charts).values() if isinstance(c, Chart)}
-        assert declared == {c.id for c in module.CHARTS}, module.__name__
+    for package in (transport, ethics):
+        declared = {c.id for c in vars(package.charts).values() if isinstance(c, Chart)}
+        assert declared == {c.id for c in package.MODULE.charts}, package.__name__

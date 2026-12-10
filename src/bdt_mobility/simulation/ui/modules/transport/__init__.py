@@ -9,8 +9,13 @@ traffic and the emissions of the circulating vehicles.
 - :mod:`.pages`: the Transport and Emissions pages.
 """
 
+from bdt_mobility.simulation.ui.module import Module
 from bdt_mobility.simulation.ui.modules.transport.charts import CHARTS
+from bdt_mobility.simulation.ui.modules.transport.i18n import en, it
 from bdt_mobility.simulation.ui.modules.transport.overview import comparison_rows, overview_rows
 from bdt_mobility.simulation.ui.modules.transport.pages import pages
 
-__all__ = ["CHARTS", "comparison_rows", "overview_rows", "pages"]
+__all__ = ["MODULE"]
+
+MODULE = Module(texts={"it": it, "en": en}, charts=CHARTS, pages=pages,
+                overview_rows=overview_rows, comparison_rows=comparison_rows)

@@ -9,7 +9,6 @@ table only.
 from __future__ import annotations
 
 import functools
-import importlib
 
 import streamlit as st
 
@@ -44,7 +43,7 @@ def texts(lang: str) -> dict[str, str]:
     from bdt_mobility.simulation.ui.modules import MODULES
 
     tables = [_COMMON[lang],
-              *(importlib.import_module(f"{module.__name__}.i18n.{lang}") for module in MODULES),
+              *(module.texts[lang] for module in MODULES),
               model_names.LANGUAGES[lang]]
     merged: dict[str, str] = {}
     for table in tables:

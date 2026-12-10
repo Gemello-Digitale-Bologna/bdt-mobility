@@ -205,6 +205,8 @@ ui/
   data.py             the adapter (from BDT_MOBILITY_API_URL) and the context: zones, areas
   charts.py           Chart (figure, title, description, help, download from the view's
                       parameters) and chart_section, which draws one in a page
+  module.py           Module: what a module offers (texts, charts, pages, rows of the
+                      overview and of the comparison), declared as MODULE by each module
   controls.py         widgets on the scenarios: sliders, active scenario, save/load, picker
   widgets.py          generic widgets: title with buttons, CSV download
   frame.py            the frame: page setup, style, theme watcher, sidebar
@@ -236,11 +238,12 @@ ui/
       overview.py, pages.py, i18n/
 ```
 
-A module declares in its `__init__.py` its charts (`CHARTS`), its pages (`pages(ctx)`), its
-rows in the overview (`overview_rows`) and in the comparison (`comparison_rows`); see
-`ui/modules/__init__.py`. To add a chart: a `Chart` in the `charts.py` of its module and a
-`chart_section` in one of its pages. To add a module: its package, as these, and a line in
-`MODULES`.
+A module declares what it offers as `MODULE`, a `Module` dataclass, in its `__init__.py`: its
+texts, its charts, its pages (`pages(ctx)`), its rows in the overview and in the comparison
+(see `ui/module.py` and `ui/modules/__init__.py`). As `Chart` for a chart, the dataclass makes
+the contract explicit: a missing field fails when the dashboard starts, not when a page opens.
+To add a chart: a `Chart` in the `charts.py` of its module and a `chart_section` in one of its
+pages. To add a module: its package, as these, with its `MODULE`, and a line in `MODULES`.
 
 The levels are layered: `utils`, `state` and the `indicators` of the modules draw nothing; the
 charts, controls and widgets draw; the pages compose them.
