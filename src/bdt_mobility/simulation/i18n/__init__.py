@@ -1,30 +1,26 @@
-"""Lightweight i18n for the simulation dashboard."""
+"""Translation tables shared by the dashboard and the REST API.
+
+Streamlit-free: the dashboard's session-aware ``t()`` lives in
+:mod:`bdt_mobility.simulation.session_lang`, the API calls :func:`translate` with the
+language of the request.
+"""
 
 from __future__ import annotations
 
-import streamlit as st
+from types import ModuleType
 
 from . import en, it
 
-LANGUAGES = {"it": it, "en": en}
+LANGUAGES: dict[str, ModuleType] = {"it": it, "en": en}
 DEFAULT_LANG = "it"
 
 
-def get_lang() -> str:
-    """Return current language code from session state."""
-    return st.session_state.get("__lang__", DEFAULT_LANG)
+def translate(key: str, lang: str = DEFAULT_LANG) -> str:
+    """Return the translation of *key* in *lang*; the key itself if it is missing.
 
-
-def set_lang(lang: str) -> None:
-    """Set current language and trigger rerun."""
-    st.session_state["__lang__"] = lang
-    st.rerun()
-
-
-def t(key: str) -> str:
-    """Translate a dot-separated key to the current language.
-
-    Falls back to the key itself if the translation is missing.
+    Raises
+    ------
+    KeyError
+        If *lang* is not one of :data:`LANGUAGES`.
     """
-    lang_module = LANGUAGES[get_lang()]
-    return getattr(lang_module, key, key)
+    return getattr(LANGUAGES[lang], key, key)

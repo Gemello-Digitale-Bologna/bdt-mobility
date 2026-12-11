@@ -78,7 +78,8 @@ class EthicalModel(Model):
         # actual data (as Index objects)
         eth_inputs = CaseLoader(slice_spec, base_dir=config.base_dir).load()
         
-        vulnerability_by_area = compute_vulnerability_by_area(eth_inputs.indicators, eth_inputs.vulnerability_weights)
+        vulnerability_by_area = compute_vulnerability_by_area(
+            eth_inputs.indicators, eth_inputs.vulnerability_weights, name=slice_spec.vuln_factor_name)
         baseline_mpi_data = compute_mpi_by_area(eth_inputs.indicators, eth_inputs.mpi_weights, mpi_name=slice_spec.baseline_mpi_name, prefix="")
         
         # sanity check

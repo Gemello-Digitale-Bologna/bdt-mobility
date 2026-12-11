@@ -36,6 +36,7 @@ class ResolvedEthicalSliceSpec:
     baseline_mpi_name: str
     modified_mpi_name: str
     delta_mpi_name: str
+    vuln_factor_name: str
 
 
 CASE_SPECS = {
@@ -103,4 +104,5 @@ def resolve_case_slice(case_id: str, gender: GenderKey = "None") -> ResolvedEthi
         baseline_mpi_name=f"I_baseline_MPI_{case_id}{gender_suffix}",
         modified_mpi_name=f"I_modified_MPI_{case_id}{gender_suffix}",
         delta_mpi_name=f"I_delta_MPI_{case_id}{gender_suffix}",
+        vuln_factor_name=f"I_vuln_factor_{case_id}{gender_suffix}",
     )
