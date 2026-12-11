@@ -10,9 +10,10 @@ The umbrella research project in which this package is developed. BDT infrastruc
 includes DigitalHub (platform) and the `bdt_mobility` Python package.
 
 **DATA_TAG** (`BDT_DATA_TAG` env var)
-A string identifier that selects which version of the dataset to use. The default is `san_felice` (a Bologna gate) defining the stable data version. Newer tags (`saragozza`, etc.) define newer data versions. 
-Data lives under
-`data/<DATA_TAG>/`. Override with `export BDT_DATA_TAG=<tag>` before running any step.
+A string identifier that selects which version of the dataset to use. The tag for the last stable data
+version is `san_felice` (a Bologna gate). The newer development data version in tagged `saragozza`.
+The development tag is the default one in the code. Override with `export BDT_DATA_TAG=<tag>`
+before running any step that requires stable data. Data lives under `data/<DATA_TAG>/`.
 
 **DigitalHub**
 The FBK-operated MLOps/data platform used to orchestrate and store pipeline runs. The
