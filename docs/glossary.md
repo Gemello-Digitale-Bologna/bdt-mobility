@@ -11,7 +11,7 @@ includes DigitalHub (platform) and the `bdt_mobility` Python package.
 
 **DATA_TAG** (`BDT_DATA_TAG` env var)
 A string identifier that selects which version of the dataset to use. The tag for the last stable data
-version is `san_felice` (a Bologna gate). The newer development data version in tagged `saragozza`.
+version is `san_felice` (a Bologna gate). The newer development data version is tagged `saragozza`.
 The development tag is the default one in the code. Override with `export BDT_DATA_TAG=<tag>`
 before running any step that requires stable data. Data lives under `data/<DATA_TAG>/`.
 
