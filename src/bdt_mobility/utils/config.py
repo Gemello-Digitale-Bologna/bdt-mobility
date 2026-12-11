@@ -3,7 +3,8 @@ import os
 from pathlib import Path
 
 # Tag corresponding to the version of datasets used by the project
-DATA_TAG = os.environ.get("BDT_DATA_TAG", "san_felice")
+_default_tag = "saragozza"
+DATA_TAG = os.environ.get("BDT_DATA_TAG", _default_tag)
 
 # Project root path — override with BDT_DATA_ROOT to point at a test fixture tree
 _default_root = Path(__file__).parents[3].resolve()
