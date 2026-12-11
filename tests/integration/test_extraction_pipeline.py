@@ -15,11 +15,8 @@ import pytest
 
 pytestmark = pytest.mark.integration
 
-_REPO_ROOT = Path(__file__).parents[2]
-_DATA_TAG = os.environ.get("BDT_DATA_TAG", "saragozza")
-_SOURCE_DATA = Path(os.environ.get("BDT_DATA_ROOT", str(_REPO_ROOT))) / "data" / _DATA_TAG
-
 from bdt_mobility.extraction.pipeline import PIPELINE
+from bdt_mobility.utils.config import DATA_TAG, ROOT_PATH
 
 _STEPS = [step.__name__ for step in PIPELINE]
 
@@ -60,7 +57,7 @@ def test_extraction_pipeline(pipeline_data_dir):
     env = {
         **os.environ,
         "BDT_DATA_ROOT": str(pipeline_data_dir),
-        "BDT_DATA_TAG": _DATA_TAG,
+        "BDT_DATA_TAG": DATA_TAG,
         "BDT_LOG_LEVEL": "WARNING",
     }
 
@@ -70,13 +67,13 @@ def test_extraction_pipeline(pipeline_data_dir):
             env=env,
             capture_output=True,
             text=True,
-            cwd=_REPO_ROOT,
+            cwd=ROOT_PATH,
         )
         assert result.returncode == 0, (
             f"Step {step} failed:\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
         )
 
-    outputs = pipeline_data_dir / "data" / _DATA_TAG / "analysis_outputs"
+    outputs = pipeline_data_dir / "data" / DATA_TAG / "analysis_outputs"
     for name in _EXPECTED_OUTPUTS:
         assert (outputs / name).exists(), f"Expected output missing: {name}"
     simulator = outputs / "traffic_simulator"
