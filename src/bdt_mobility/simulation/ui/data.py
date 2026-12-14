@@ -16,16 +16,15 @@ from bdt_mobility.simulation.adapter import (
 )
 from bdt_mobility.simulation.session_lang import get_lang, t
 
-API_URL = os.environ.get("BDT_MOBILITY_API_URL")
-MODEL_KEY = os.environ.get("BDT_MOBILITY_MODEL_KEY", "bologna")
-
 
 @st.cache_resource(show_spinner=t("spinner_loading_model"))
 def get_adapter() -> MobilityAdapter:
     """One adapter per process: over HTTP if ``BDT_MOBILITY_API_URL`` is set, else in-process."""
-    if API_URL:
+    # read here, not at import: the variable may be set after the module is first imported
+    api_url = os.environ.get("BDT_MOBILITY_API_URL")
+    if api_url:
         from bdt_mobility.simulation.http_adapter import HttpAdapter
-        return HttpAdapter(API_URL, MODEL_KEY)
+        return HttpAdapter(api_url, os.environ.get("BDT_MOBILITY_MODEL_KEY", "bologna"))
     from bdt_mobility.simulation.local_adapter import LocalAdapter
     return LocalAdapter()
 
