@@ -33,10 +33,17 @@ from civic_digital_twins.dt_model import (
     build_scenario,
 )
 
-from bdt_mobility.model import MOBILITY_FUNCTIONS, MobilityModel, compute_kpis, fold_cost_overrides
+from bdt_mobility.model import (
+    MOBILITY_FUNCTIONS,
+    MobilityModel,
+    compute_group_kpis,
+    compute_kpis,
+    fold_cost_overrides,
+)
 from bdt_mobility.model.axis import POPULATION
-from bdt_mobility.modules.ethics.model import CASES, delta_mpi_map
+from bdt_mobility.modules.ethics.model import CASES, delta_mpi_map, group_values
 from bdt_mobility.simulation.backend.output import (
+    GROUP_VIEWS,
     METRICS,
     EthicsMap,
     MetricSeries,
@@ -58,6 +65,38 @@ def _plain(value: Any) -> Any:
     return value.item() if isinstance(value, np.generic) else value
 
 
+def area_reliability(exposure: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Per area: exposed (sends drivers into the ZOI) and flagged (more trips than residents, or
+    in the top 10% of the exposed)."""
+    exposure = np.asarray(exposure, dtype=float)
+    exposed = exposure > 0
+    if not exposed.any():
+        return exposed, exposed
+    return exposed, exposed & ((exposure > 1.0) | (exposure > np.quantile(exposure[exposed], 0.9)))
+
+
+def _case_groups(case) -> list[tuple[str, dict]]:
+    """``(key, {axis name: group})`` of the case's groups, total on the axes it does not carry."""
+    axes = [list(e) if a in case.axes else [e.TOTAL] for a, e in POPULATION.items()]
+    return [
+        (ethics_group(*(g.name.lower() for g in groups)),
+         {a.name: g for a, g in zip(POPULATION, groups)})
+        for groups in product(*axes)
+    ]
+
+
+def _maps(maps: dict | None) -> dict[str, dict[str, EthicsMap]] | None:
+    """``{case: {group: {"column", "values"}}}`` (string keys) -> ``EthicsMap`` with int keys."""
+    return None if maps is None else {
+        case: {
+            group: EthicsMap(column=m["column"],
+                             values={int(k): float(v) for k, v in m["values"].items()})
+            for group, m in by_group.items()
+        }
+        for case, by_group in maps.items()
+    }
+
+
 @dataclass(eq=False)
 class MobilityModelOutput(ModelOutput):
     """Output of one evaluation, as a CDT :class:`ModelOutput`.
@@ -66,7 +105,8 @@ class MobilityModelOutput(ModelOutput):
     apply: ``base``, ``modified`` (totals, ``(T,)``), ``base_zone``,
     ``modified_zone`` (per zone, ``(Z, T)``) are keyed by metric; ``ethics``
     is ``{case: {group: {"column": str, "values": {zone: value}}}}`` (zone
-    keys as strings, NaN = no value) or ``None``.
+    keys as strings, NaN = no value) or ``None``; the fragility-group fields as in
+    :class:`~.output.MobilityOutput`, ``ethics_areas`` shaped as ``ethics``.
     """
 
     base: dict[str, np.ndarray]
@@ -75,6 +115,11 @@ class MobilityModelOutput(ModelOutput):
     modified_zone: dict[str, np.ndarray]
     kpis: dict[str, Any]
     ethics: dict[str, dict[str, dict[str, Any]]] | None = None
+    group_kpis: dict[str, dict[str, dict[str, Any]]] | None = None
+    income_ratio: float | None = None
+    ethics_areas: dict[str, dict[str, dict[str, Any]]] | None = None
+    flagged_areas: list[int] | None = None
+    attributed_share: float | None = None
 
     def __post_init__(self) -> None:
         ModelOutput.__init__(self)
@@ -88,14 +133,13 @@ class MobilityModelOutput(ModelOutput):
                 for metric in self.base
             },
             kpis=dict(self.kpis),
-            ethics=None if self.ethics is None else {
-                case: {
-                    group: EthicsMap(column=m["column"],
-                                     values={int(z): float(v) for z, v in m["values"].items()})
-                    for group, m in maps.items()
-                }
-                for case, maps in self.ethics.items()
-            },
+            ethics=_maps(self.ethics),
+            group_kpis=self.group_kpis,
+            income_ratio=self.income_ratio,
+            ethics_areas=_maps(self.ethics_areas),
+            flagged_areas=(None if self.flagged_areas is None
+                           else [int(a) for a in self.flagged_areas]),
+            attributed_share=self.attributed_share,
         )
 
 
@@ -127,6 +171,10 @@ class MobilityEvaluator(ModelEvaluator[MobilityModel, MobilityModelOutput]):
     @property
     def ethics_enabled(self) -> bool:
         return bool(self._config_params.get("enable_ethics"))
+
+    @property
+    def groups_enabled(self) -> bool:
+        return bool(self._config_params.get("fragility_groups"))
 
     def input_schema(self) -> dict[str, MobilityParameterMeta]:
         """``{index name: parameter metadata}`` of the tunable parameters (labels in Italian)."""
@@ -160,7 +208,7 @@ class MobilityEvaluator(ModelEvaluator[MobilityModel, MobilityModelOutput]):
         return Scenario(self._model, overrides=overrides)
 
     def post_process(self, scenario: Scenario, result: EvaluationResult) -> MobilityModelOutput:
-        """Expected values of the series, the KPIs and (if enabled) the ethics maps."""
+        """Expected values of the series, the KPIs and (if enabled) the ethics and group outputs."""
         m = self._model
 
         def ev(index) -> np.ndarray:
@@ -182,16 +230,38 @@ class MobilityEvaluator(ModelEvaluator[MobilityModel, MobilityModelOutput]):
             for name, case in CASES.items():
                 delta_mpi = m.ethical.outputs.delta_mpi[name]
                 covered = m.ethical.outputs.covered[name]
-                # The groups of the axes the case carries, the total on the others.
-                axes = [list(e) if a in case.axes else [e.TOTAL] for a, e in POPULATION.items()]
                 ethics[name] = {}
-                for groups in product(*axes):
-                    values = delta_mpi_map(result, delta_mpi, covered, m.in_zones,
-                                           **{a.name: g for a, g in zip(POPULATION, groups)})
-                    ethics[name][ethics_group(*(g.name.lower() for g in groups))] = {
+                for key, group in _case_groups(case):
+                    values = delta_mpi_map(result, delta_mpi, covered, m.in_zones, **group)
+                    ethics[name][key] = {
                         "column": delta_mpi.name,
                         "values": {str(int(z)): float(v) for z, v in values.items()},
                     }
+
+        groups = {}
+        if self.groups_enabled:
+            groups["group_kpis"] = {
+                view: {row: {k: _plain(v) for k, v in kpis.items()}
+                       for row, kpis in compute_group_kpis(m, result, by=view).items()}
+                for view in GROUP_VIEWS
+            }
+            groups["income_ratio"] = float(ev(m.inputs.i_b_income_ratio))
+        if self.groups_enabled and self.ethics_enabled:
+            exposed, flagged = area_reliability(ev(m.expose.area_outcomes["exposure"]))
+            areas = [str(int(a)) for a in m.ethical_areas]
+            groups["ethics_areas"] = {}
+            for name, case in CASES.items():
+                index = getattr(m.ethical.expose, name).area_delta_mpi
+                groups["ethics_areas"][name] = {}
+                for key, group in _case_groups(case):
+                    # areas sending no drivers have no value
+                    values = np.where(exposed, group_values(result, index, **group), np.nan)
+                    groups["ethics_areas"][name][key] = {
+                        "column": index.name,
+                        "values": dict(zip(areas, values.astype(float).tolist())),
+                    }
+            groups["flagged_areas"] = [int(a) for a in m.ethical_areas[flagged]]
+            groups["attributed_share"] = float(m.attributed_share)
 
         return MobilityModelOutput(
             base={k: ev(i[0]) for k, i in indexes.items()},
@@ -200,4 +270,5 @@ class MobilityEvaluator(ModelEvaluator[MobilityModel, MobilityModelOutput]):
             modified_zone={k: ev(i[3]) for k, i in indexes.items()},
             kpis={k: _plain(v) for k, v in compute_kpis(m, result).items()},
             ethics=ethics,
+            **groups,
         )

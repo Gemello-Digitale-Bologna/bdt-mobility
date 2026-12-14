@@ -54,3 +54,41 @@ def test_without_ethics():
     out = _output()
     out.ethics = None
     assert MobilityModelOutput.from_dict(out.to_dict()).to_output().ethics is None
+
+
+def _with_groups() -> MobilityModelOutput:
+    out = _output()
+    out.group_kpis = {"case": {"income": {"Base inflow [veh/day]": 100}}}
+    out.income_ratio = 0.375
+    values = {"11": 0.2, "12": float("nan")}
+    out.ethics_areas = {"income": {"total/total": {"column": "area", "values": values}}}
+    out.flagged_areas = [11]
+    out.attributed_share = 0.39
+    return out
+
+
+def test_fragility_group_fields_round_trip():
+    out = _with_groups()
+    back = MobilityModelOutput.from_dict(json.loads(json.dumps(out.to_dict())))
+    plain = back.to_output()
+    assert plain.group_kpis == out.group_kpis and plain.income_ratio == 0.375
+    values = plain.ethics_areas["income"]["total/total"].values
+    assert values[11] == 0.2 and np.isnan(values[12])  # area codes back to int
+    assert plain.flagged_areas == [11] and plain.attributed_share == 0.39
+
+
+def test_fragility_group_fields_default_to_none():
+    plain = _output().to_output()
+    fields = (plain.group_kpis, plain.ethics_areas, plain.flagged_areas, plain.attributed_share)
+    assert all(f is None for f in fields)
+
+
+def test_area_reliability():
+    from bdt_mobility.simulation.backend.evaluator import area_reliability
+
+    exposure = np.array([0.0, 0.1, 0.2, 0.3, 1.5] + [0.2] * 15)
+    exposed, flagged = area_reliability(exposure)
+    assert exposed.tolist() == [False] + [True] * 19
+    # more trips than residents, or top 10% of the exposed areas
+    assert flagged[4] and not flagged[0] and not flagged[1]
+    assert not area_reliability(np.zeros(3))[1].any()
