@@ -10,7 +10,10 @@ from dataclasses import dataclass
 
 import numpy as np
 
-__all__ = ["METRICS", "EthicsMap", "MetricSeries", "MobilityOutput", "ethics_group"]
+__all__ = ["GROUP_VIEWS", "METRICS", "EthicsMap", "MetricSeries", "MobilityOutput", "ethics_group"]
+
+#: Views of ``MobilityOutput.group_kpis``: disjoint fragility groups, or overlapping cases.
+GROUP_VIEWS: tuple[str, ...] = ("group", "case")
 
 #: Metrics with a time series, in display order.
 METRICS: tuple[str, ...] = ("inflow", "traffic", "emissions")
@@ -39,7 +42,7 @@ def ethics_group(*groups: str) -> str:
 
 @dataclass(eq=False)
 class EthicsMap:
-    """Per-zone values of one ethics output (zone index -> value; NaN = no value)."""
+    """Per-zone (or per-area) values of one ethics output (key -> value; NaN = no value)."""
 
     column: str
     values: dict[int, float]
@@ -52,9 +55,15 @@ class MobilityOutput:
     ``ethics`` is ``{case: {group: EthicsMap}}`` with the Δ-MPI maps (see
     :func:`ethics_group`), or ``None`` when the ethics module is disabled. A case has the
     groups of the axes it carries, ``total`` on the others; zones it does not cover have no
-    value.
+    value. The other fields need ``fragility_groups``; ``ethics_areas`` is keyed by
+    statistical-area code (NaN = sends no drivers).
     """
 
     series: dict[str, MetricSeries]
     kpis: dict[str, float]
     ethics: dict[str, dict[str, EthicsMap]] | None = None
+    group_kpis: dict[str, dict[str, dict[str, float]]] | None = None
+    income_ratio: float | None = None
+    ethics_areas: dict[str, dict[str, EthicsMap]] | None = None
+    flagged_areas: list[int] | None = None
+    attributed_share: float | None = None

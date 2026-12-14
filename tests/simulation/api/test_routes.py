@@ -99,6 +99,35 @@ def test_model_failure_is_500_without_details(client, fake_backend, monkeypatch)
     assert "internal numerical detail" not in resp.text
 
 
+def test_areas_geojson(client):
+    data = client.get("/models/bologna/areas").json()
+    assert data["type"] == "FeatureCollection"
+    assert [f["properties"]["code"] for f in data["features"]] == [11, 12, 13]
+
+
+def test_evaluate_without_fragility_groups_has_null_group_fields(client):
+    data = client.post("/models/bologna/evaluate", json={}).json()
+    fields = ("group_kpis", "income_ratio", "ethics_areas", "flagged_areas")
+    assert all(data[k] is None for k in fields)
+
+
+def test_evaluate_with_fragility_groups(monkeypatch):
+    from tests.fakes import FakeBackend
+
+    backend = FakeBackend(groups=True)
+    monkeypatch.setattr(registry, "BACKEND_REGISTRY", {"bologna": lambda: backend})
+    registry.reset()
+    with TestClient(create_app()) as c:
+        assert c.get("/models/bologna/schema").json()["metadata"]["fragility_groups"] is True
+        data = c.post("/models/bologna/evaluate", json={}).json()
+    registry.reset()
+    assert set(data["group_kpis"]) == {"group", "case"} and data["income_ratio"] == 0.375
+    # non-finite area values travel as null
+    values = data["ethics_areas"]["elderly"]["total/total"]["values"]
+    assert values == {"11": 0.3, "12": None, "13": 0.1}
+    assert data["flagged_areas"] == [13] and data["attributed_share"] == 0.4
+
+
 def test_evaluate_without_ethics(monkeypatch):
     from tests.fakes import FakeBackend
 

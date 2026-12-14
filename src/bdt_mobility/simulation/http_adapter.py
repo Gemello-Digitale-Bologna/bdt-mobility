@@ -27,9 +27,22 @@ def _array(values: Any) -> np.ndarray:
     return np.array(values, dtype=float)
 
 
+def _maps(maps: dict | None) -> dict[str, dict[str, EthicsMap]] | None:
+    return None if maps is None else {
+        case: {
+            group: EthicsMap(
+                column=e["column"],
+                values={int(k): (np.nan if v is None else float(v))
+                        for k, v in e["values"].items()},
+            )
+            for group, e in by_group.items()
+        }
+        for case, by_group in maps.items()
+    }
+
+
 def output_from_json(data: dict[str, Any]) -> MobilityOutput:
     """Build a :class:`MobilityOutput` from a ``/evaluate`` JSON response."""
-    ethics = data.get("ethics")
     return MobilityOutput(
         series={
             metric: MetricSeries(
@@ -41,17 +54,12 @@ def output_from_json(data: dict[str, Any]) -> MobilityOutput:
             for metric, s in data["series"].items()
         },
         kpis=data["kpis"],
-        ethics=None if ethics is None else {
-            case: {
-                gender: EthicsMap(
-                    column=e["column"],
-                    values={int(z): (np.nan if v is None else float(v))
-                            for z, v in e["values"].items()},
-                )
-                for gender, e in maps.items()
-            }
-            for case, maps in ethics.items()
-        },
+        ethics=_maps(data.get("ethics")),
+        group_kpis=data.get("group_kpis"),
+        income_ratio=data.get("income_ratio"),
+        ethics_areas=_maps(data.get("ethics_areas")),
+        flagged_areas=data.get("flagged_areas"),
+        attributed_share=data.get("attributed_share"),
     )
 
 
@@ -112,6 +120,16 @@ class HttpAdapter(MobilityAdapter):
 
     def zones(self) -> gpd.GeoDataFrame:
         return self._zones
+
+    @functools.cached_property
+    def _areas(self) -> gpd.GeoDataFrame:
+        fc = self._request("GET", "areas")
+        gdf = gpd.GeoDataFrame.from_features(fc["features"], crs="EPSG:4326")
+        gdf["code"] = gdf["code"].astype(int)
+        return gdf.sort_values("code").reset_index(drop=True)[["code", "name", "geometry"]]
+
+    def areas(self) -> gpd.GeoDataFrame:
+        return self._areas
 
     def run(self, param_overrides: dict[str, Any]) -> MobilityOutput:
         data = self._request("POST", "evaluate", json={"param_overrides": param_overrides})

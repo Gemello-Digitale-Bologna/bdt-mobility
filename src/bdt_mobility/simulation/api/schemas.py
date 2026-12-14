@@ -55,6 +55,7 @@ class SchemaMetadata(BaseModel):
 
     kpi_groups: list[KpiGroup]
     ethics_enabled: bool
+    fragility_groups: bool = False
     ethical_year: int
     ethical_cases: dict[str, list[str]]
     ethical_axes: dict[str, list[str]]
@@ -111,26 +112,41 @@ class EthicsMapModel(BaseModel):
         return cls(column=e.column, values={z: _json_float(v) for z, v in e.values.items()})
 
 
+def _ethics_json(maps: dict | None) -> dict | None:
+    return None if maps is None else {
+        case: {g: EthicsMapModel.from_map(e) for g, e in by_group.items()}
+        for case, by_group in maps.items()
+    }
+
+
 class EvaluateResponse(BaseModel):
     """Plain-JSON counterpart of ``MobilityOutput``.
 
     ``series`` is keyed by metric (``inflow``, ``traffic``, ``emissions``);
     zone rows are in the order of ``GET /models/{model_key}/zones``.
     ``ethics`` is ``{case: {group: map}}`` (group as ``"female/total"``, one group per
-    ``ethical_axes`` of the schema), or ``null`` when disabled.
+    ``ethical_axes`` of the schema), or ``null`` when disabled. The fragility-group fields are
+    ``null`` without ``fragility_groups``; ``ethics_areas`` is keyed by statistical-area code.
     """
 
     series: dict[str, MetricSeriesModel]
     kpis: dict[str, int | float]
     ethics: dict[str, dict[str, EthicsMapModel]] | None = None
+    group_kpis: dict[str, dict[str, dict[str, int | float]]] | None = None
+    income_ratio: float | None = None
+    ethics_areas: dict[str, dict[str, EthicsMapModel]] | None = None
+    flagged_areas: list[int] | None = None
+    attributed_share: float | None = None
 
     @classmethod
     def from_output(cls, output: MobilityOutput) -> EvaluateResponse:
         return cls(
             series={k: MetricSeriesModel.from_series(s) for k, s in output.series.items()},
             kpis=output.kpis,
-            ethics=None if output.ethics is None else {
-                case: {g: EthicsMapModel.from_map(e) for g, e in maps.items()}
-                for case, maps in output.ethics.items()
-            },
+            ethics=_ethics_json(output.ethics),
+            group_kpis=output.group_kpis,
+            income_ratio=output.income_ratio,
+            ethics_areas=_ethics_json(output.ethics_areas),
+            flagged_areas=output.flagged_areas,
+            attributed_share=output.attributed_share,
         )

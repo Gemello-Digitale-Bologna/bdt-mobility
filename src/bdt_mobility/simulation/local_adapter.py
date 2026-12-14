@@ -36,5 +36,12 @@ class LocalAdapter(MobilityAdapter):
     def zones(self) -> gpd.GeoDataFrame:
         return self._zones
 
+    @functools.cached_property
+    def _areas(self) -> gpd.GeoDataFrame:
+        return self._backend.areas()
+
+    def areas(self) -> gpd.GeoDataFrame:
+        return self._areas
+
     def run(self, param_overrides: dict[str, Any]) -> MobilityOutput:
         return self._backend.evaluate(param_overrides)

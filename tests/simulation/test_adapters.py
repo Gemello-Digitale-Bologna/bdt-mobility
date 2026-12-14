@@ -15,14 +15,14 @@ from bdt_mobility.simulation.api import registry
 from bdt_mobility.simulation.api.main import create_app
 from bdt_mobility.simulation.http_adapter import HttpAdapter
 from bdt_mobility.simulation.local_adapter import LocalAdapter
-from tests.fakes import N_STEPS, N_ZONES, FakeBackend
+from tests.fakes import AREA_CODES, N_STEPS, N_ZONES, FakeBackend
 
 pytestmark = pytest.mark.unit
 
 
-@pytest.fixture
-def backend(monkeypatch):
-    backend = FakeBackend()
+@pytest.fixture(params=[False, True], ids=["no-groups", "groups"])
+def backend(request, monkeypatch):
+    backend = FakeBackend(groups=request.param)
     monkeypatch.setattr(registry, "BACKEND_REGISTRY", {"bologna": lambda: backend})
     registry.reset()
     yield backend
@@ -45,9 +45,10 @@ def adapter(request, local_adapter, http_adapter):
     return local_adapter if request.param == "local" else http_adapter
 
 
-def test_schema(adapter):
+def test_schema(adapter, backend):
     schema = adapter.schema("en")
     assert schema.ethics_enabled and schema.ethical_year == 2023
+    assert schema.fragility_groups == backend.groups_enabled
     assert schema.ethical_cases == {"elderly": []}
     assert list(schema.ethical_axes) == ["gender", "citizenship"]
     start = schema.parameters[0]
@@ -69,6 +70,13 @@ def test_zones(adapter):
     assert zones.crs.to_epsg() == 4326
 
 
+def test_areas(adapter):
+    areas = adapter.areas()
+    assert list(areas.columns) == ["code", "name", "geometry"]
+    assert areas["code"].tolist() == AREA_CODES
+    assert areas.crs.to_epsg() == 4326
+
+
 def test_run(adapter, backend):
     out = adapter.run({"exempted vehicles %": 0.30})
     assert backend.calls == [{"exempted vehicles %": 0.30}]
@@ -86,6 +94,14 @@ def test_http_run_matches_local(local_adapter, http_adapter):
         for f in ("base", "modified", "base_zone", "modified_zone"):
             np.testing.assert_allclose(getattr(a.series[metric], f), getattr(b.series[metric], f))
     assert a.kpis == b.kpis
+    assert a.group_kpis == b.group_kpis and a.income_ratio == b.income_ratio
+    assert a.flagged_areas == b.flagged_areas and a.attributed_share == b.attributed_share
+    for x, y in ((a.ethics_areas, b.ethics_areas), (a.ethics, b.ethics)):
+        assert (x is None) == (y is None)
+        for case in x or {}:
+            for group, m in x[case].items():
+                other = y[case][group].values
+                np.testing.assert_array_equal(list(m.values.items()), list(other.items()))
 
 
 def test_bad_overrides_raise_invalid_parameters(adapter):

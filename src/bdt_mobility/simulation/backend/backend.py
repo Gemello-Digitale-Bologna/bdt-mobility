@@ -38,7 +38,7 @@ from bdt_mobility.simulation.backend.parameters import (
 from bdt_mobility.simulation.backend.presentation import kpi_groups
 from bdt_mobility.utils import constants, data_reader, paths
 
-__all__ = ["DEFAULT_SEED", "MobilityBackend", "load_zones"]
+__all__ = ["DEFAULT_SEED", "MobilityBackend", "load_areas", "load_zones"]
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +68,15 @@ def load_zones() -> gpd.GeoDataFrame:
         zones[["index", "id_zone", "name", "geometry"]], geometry="geometry",
         crs=constants.CRS_LATLONG,
     ).reset_index(drop=True)
+
+
+def load_areas() -> gpd.GeoDataFrame:
+    """Statistical areas in lat/long: ``code``, ``name``, ``geometry``."""
+    areas = gpd.read_parquet(paths.PathRegistry.FRAGILITIES_STATISTICAL_AREAS)
+    areas = areas.set_geometry("geo_shape")
+    areas = areas.rename(columns={"codice_area_statistica": "code", "area_statistica": "name"})
+    areas = areas.rename_geometry("geometry").to_crs(constants.CRS_LATLONG)
+    return areas[["code", "name", "geometry"]].sort_values("code").reset_index(drop=True)
 
 
 class MobilityBackend:
@@ -128,6 +137,7 @@ class MobilityBackend:
             "metadata": {
                 "kpi_groups": kpi_groups(lang),
                 "ethics_enabled": self.ethics_enabled,
+                "fragility_groups": self._evaluator.groups_enabled,
                 "ethical_year": ETHICAL_YEAR,
                 # case -> the population axes it carries; axis -> its groups
                 "ethical_cases": {name: [a.name for a in case.axes] for name, case in CASES.items()},
@@ -140,6 +150,10 @@ class MobilityBackend:
     def zones(self) -> gpd.GeoDataFrame:
         """Zones inside the zone of interest (see :func:`load_zones`)."""
         return self._zones.copy()
+
+    def areas(self) -> gpd.GeoDataFrame:
+        """Statistical areas (see :func:`load_areas`), read on each call."""
+        return load_areas()
 
     def evaluate(self, param_overrides: Mapping[str, Any] | None = None) -> MobilityOutput:
         """Evaluate the model under ``{index name: value}`` overrides.
