@@ -28,7 +28,8 @@ does not require a DigitalHub connection.
 
 **exposure**
 Trips into the ZOI per resident of a statistical area. The behavior effects of an area are scaled
-by `min(1, exposure / median exposure)`; areas sending no drivers get 0.
+by `min(1, exposure / median exposure)`; areas sending no drivers have no value (blank on the
+area map).
 
 **extraction pipeline**
 The ordered sequence of `step_*.py` modules that transform raw inputs into analysis

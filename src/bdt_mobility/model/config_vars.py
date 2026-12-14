@@ -135,5 +135,7 @@ config_params = {
     "modal_shift_option": "lpt", ## choice: if the modal shift is included, and if yes which type. use values in ['no', 'lpt', 'active', 'lpt-active']
     "policy": "cordon-based", ## choice: area-based (for impact inflow and starting) or cordon-based (for impact inflow)
     "enable_ethics": False, ## choice: build the ethics module in model/simulation (not extraction)
-    "fragility_groups": False, ## choice: drivers split into fragility groups, each origin zone with its own group make-up, and (with enable_ethics) ethics effects from what each group does, per area of origin; off: every driver as the average one, ethics effects from the policy parameters (needs ethics extraction steps 02, 03, 04, 06)
+    ## choice: drivers split into fragility groups, ethics effects from what each group does
+    ## (needs ethics extraction steps 02, 03, 04, 06); use values in [True, False]
+    "fragility_groups": False,
 }
