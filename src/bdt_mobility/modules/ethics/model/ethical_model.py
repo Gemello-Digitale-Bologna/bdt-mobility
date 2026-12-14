@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import field
 from enum import IntEnum
 
 import numpy as np
@@ -27,12 +28,12 @@ from bdt_mobility.model.axis import (
     ZoneInGroupIndex,
 )
 
-from .cases import ELDERLY, INCOME, MINORS
+from .cases import ELDERLY, INCOME, MINORS, TICKET_INCOME
 from .submodels.care_ethical_model import CareEthicalModel
-from .submodels.ticket_burden_ethical_model import TicketBurdenEthicalModel
+from .submodels.ticket_burden_ethical_model import TicketBurdenEthicalModel, _pick
 from .utils.data_loader import indicator_array
 from .utils.indicators import Case
-from .utils.normalization import Normalization, reference_range
+from .utils.normalization import Normalization, reference_range, reference_value
 
 
 def yearly_indicators_index(case: Case, data: pd.DataFrame, year: str) -> Index:
@@ -72,6 +73,11 @@ class EthicalModel(Model):
         ``case.mpi_weights``, ``case.vulnerability_weights``, ``case.sensibility_weights``.
     indicators :
         case -> its indicators in ``year`` (from :func:`yearly_indicators_index`).
+    i_e_lost_harm, i_e_max_extra_pt_time :
+        Harm of a lost trip; extra PT minutes at which a mode shift has full harm.
+    behavior :
+        Inputs of :class:`BehaviorEffectModel`, per group × area of origin (fragility groups);
+        empty: the effects come from the policy parameters.
     """
 
     @inputs
@@ -98,6 +104,9 @@ class EthicalModel(Model):
         i_e_mpi_weights_income: Index
         i_e_sensibility_weights_income: Index
         indicators: dict[str, Index]
+        i_e_lost_harm: Index
+        i_e_max_extra_pt_time: Index
+        behavior: dict[str, Index] = field(default_factory=dict)
 
     @outputs
     class Outputs:
@@ -142,6 +151,22 @@ class EthicalModel(Model):
                 history_years=config.history_years,
             )
 
+        behavior = {}
+        if inputs.behavior:
+            # Every case's pay harm uses the income of its cells (the income case's indicator).
+            behavior = dict(
+                **inputs.behavior,
+                i_p_cost=inputs.i_p_cost,
+                income=_pick(inputs.indicators[INCOME.name], INCOME, TICKET_INCOME.name),
+                income_ref=ConstIndex(
+                    "reference income",
+                    reference_value(config.data[INCOME.name], TICKET_INCOME.name, config.year),
+                ),
+                i_b_p50_postponement=inputs.i_b_p50_postponement,
+                i_b_p50_anticipation=inputs.i_b_p50_anticipation,
+                i_e_lost_harm=inputs.i_e_lost_harm,
+                i_e_max_extra_pt_time=inputs.i_e_max_extra_pt_time,
+            )
         care_inputs = dict(
             i_p_start_time=inputs.i_p_start_time,
             i_p_end_time=inputs.i_p_end_time,
@@ -152,6 +177,7 @@ class EthicalModel(Model):
             i_e_care_start=inputs.i_e_care_start,
             i_e_care_end=inputs.i_e_care_end,
             i_e_k_scale=inputs.i_e_k_scale,
+            behavior=behavior,
         )
         elderly = CareEthicalModel(
             inputs=CareEthicalModel.Inputs(
@@ -181,6 +207,7 @@ class EthicalModel(Model):
                 i_e_mpi_weights=inputs.i_e_mpi_weights_income,
                 i_e_sensibility_weights=inputs.i_e_sensibility_weights_income,
                 i_e_k_scale=inputs.i_e_k_scale,
+                behavior=behavior,
             ),
             config=TicketBurdenEthicalModel.Config(**case_config(INCOME)),
         )

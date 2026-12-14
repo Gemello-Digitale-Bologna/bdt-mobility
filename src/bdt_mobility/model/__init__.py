@@ -4,6 +4,7 @@ __all__ = [
     "MOBILITY_FUNCTIONS",
     "MobilityModel",
     "behavioral_params",
+    "compute_group_kpis",
     "compute_kpis",
     "config_params",
     "ethical_params",
@@ -26,6 +27,7 @@ _LAZY = {
     "model": {
         "MOBILITY_FUNCTIONS",
         "MobilityModel",
+        "compute_group_kpis",
         "compute_kpis",
         "evaluate_model",
         "fold_cost_overrides",

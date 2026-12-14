@@ -1,4 +1,4 @@
-from .effects import CareTimeEffectModel, TicketBurdenEffectModel
+from .effects import BehaviorEffectModel, CareTimeEffectModel, TicketBurdenEffectModel
 from .mpi import MpiModel
 from .mpi_levels import MpiLevelsModel
 from .normalization import NormalizationModel
@@ -10,6 +10,7 @@ __all__ = [
     "VulnerabilityModel",
     "CareTimeEffectModel",
     "TicketBurdenEffectModel",
+    "BehaviorEffectModel",
     "MpiModel",
     "MpiLevelsModel",
     "ProjectionModel",

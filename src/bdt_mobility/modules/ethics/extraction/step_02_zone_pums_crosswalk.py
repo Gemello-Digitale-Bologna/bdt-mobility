@@ -1,4 +1,7 @@
-"""Crosswalk between statistical areas and PUMS OD zones, weighted by overlap area."""
+"""Crosswalk between statistical areas and PUMS OD zones, weighted by overlap area.
+
+One output per side of the ZOI border: zones inside (MPI projection), parts outside (group shares).
+"""
 import geopandas as gpd
 import pandas as pd
 from shapely import wkb
@@ -11,6 +14,7 @@ from bdt_mobility.utils.timing import timed
 
 MAIN_OUTPUTS = [
     PlatformOutput("map_as_zonepums", PathRegistry.MAP_AS_ZONEPUMS, "table"),
+    PlatformOutput("map_as_zonepums_outside", PathRegistry.MAP_AS_ZONEPUMS_OUTSIDE, "table"),
 ]
 
 
@@ -43,7 +47,8 @@ def _format_geo_point_2d(value) -> str:
     return str(value)
 
 
-def build_zone_pums_crosswalk_df() -> gpd.GeoDataFrame:
+def build_zone_pums_crosswalk_df() -> tuple[gpd.GeoDataFrame, gpd.GeoDataFrame]:
+    """Crosswalks of the OD zones inside the ZOI and of the parts of the OD zones outside it."""
 
     # load statistical areas
     df_statistical_areas = data_reader.statistical_areas(PathRegistry.FRAGILITIES_STATISTICAL_AREAS)
@@ -58,8 +63,17 @@ def build_zone_pums_crosswalk_df() -> gpd.GeoDataFrame:
     gdf_zoi = data_reader.ZOI_shape(PathRegistry.ZOI_BORDER)
     # load od zones
     gdf_od = data_reader.OD_shapes(PathRegistry.OD_SHAPE_ZONE)
-    # (copyed, clip to gdf inside)
-    gdf_od_inside, _ = data_cleaner.AOI_OD_shapes(gdf_od, gdf_zoi)
+    # (copyed, split at the ZOI border)
+    gdf_od_inside, gdf_od_outside = data_cleaner.AOI_OD_shapes(gdf_od, gdf_zoi)
+
+    return (
+        _overlay(gdf_od_inside, gdf_statistical_areas),
+        _overlay(gdf_od_outside, gdf_statistical_areas),
+    )
+
+
+def _overlay(gdf_od: gpd.GeoDataFrame, gdf_statistical_areas: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """One row per (OD zone, statistical area) overlap; weight = share of the area's surface in the zone."""
 
     od_cols = ["id_zone", "code", "name", "typeno", "type2", "geometry"]
     area_cols = [
@@ -75,7 +89,7 @@ def build_zone_pums_crosswalk_df() -> gpd.GeoDataFrame:
     ]
 
     # actual overlap computation
-    od_subset = gdf_od_inside[od_cols]
+    od_subset = gdf_od[od_cols]
     statistical_areas_subset = gdf_statistical_areas[area_cols]
     crosswalk = gpd.overlay(od_subset,statistical_areas_subset,how="intersection",keep_geom_type=True,)
     # weight computation
@@ -107,8 +121,10 @@ def main():
     logging.basicConfig(level=logging_level)
     with timed():
         logging.info("Building the statistical-area / PUMS-zone crosswalk")
-        build_zone_pums_crosswalk_df().to_parquet(PathRegistry.MAP_AS_ZONEPUMS)
-        logging.info("Crosswalk written")
+        inside, outside = build_zone_pums_crosswalk_df()
+        inside.to_parquet(PathRegistry.MAP_AS_ZONEPUMS)
+        outside.to_parquet(PathRegistry.MAP_AS_ZONEPUMS_OUTSIDE)
+        logging.info("Crosswalks written")
 
 
 if __name__ == "__main__":

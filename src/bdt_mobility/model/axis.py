@@ -21,6 +21,8 @@ CARE_WINDOW_AXIS = DomainAxis("care windows", type=SetType())
 FRAGILITY_THRESHOLD_AXIS = DomainAxis("fragility thresholds", type=SequenceType())
 # (area, year) rows of several years, the history of a scale fixed in time
 AREA_YEAR_AXIS = DomainAxis("statistical areas by year", type=SetType())
+# Fragility groups of the behaviour model (income x minors x elderly flags)
+FRAGILITY_GROUP_AXIS = DomainAxis("fragility groups", type=SetType())
 
 # Positions on the population group axes; TOTAL is the total
 class Gender(IntEnum):
@@ -54,6 +56,11 @@ class CareWindowIndex(Index):
     def __init__(self, name, value=None):
         super().__init__(name, value, axes=self.FIXED_AXES)
 
+class FragilityGroupIndex(Index):
+    FIXED_AXES = (FRAGILITY_GROUP_AXIS,)
+    def __init__(self, name, value=None):
+        super().__init__(name, value, axes=self.FIXED_AXES)
+
 class ZonePtIndex(Index):
     FIXED_AXES = (ZONE_PT_AXIS,)
     def __init__(self, name, value):
@@ -82,6 +89,22 @@ class ZonePtTimeseriesIndex(Index):
 
 class ZonePtEclIndex(Index):
     FIXED_AXES = (ZONE_PT_AXIS, ECL_AXIS)
+    def __init__(self, name, value=None):
+        super().__init__(name, value, axes=self.FIXED_AXES)
+
+class FragilityGroupTimeseriesIndex(Index):
+    FIXED_AXES = (FRAGILITY_GROUP_AXIS, TIME_AXIS)
+    def __init__(self, name, value=None):
+        super().__init__(name, value, axes=self.FIXED_AXES)
+
+# Define the new Index with dimension 3 along the axes
+class FragilityGroupZonePtTimeseriesIndex(Index):
+    FIXED_AXES = (FRAGILITY_GROUP_AXIS, ZONE_PT_AXIS, TIME_AXIS)
+    def __init__(self, name, value=None):
+        super().__init__(name, value, axes=self.FIXED_AXES)
+
+class FragilityGroupTimeseriesEclIndex(Index):
+    FIXED_AXES = (FRAGILITY_GROUP_AXIS, TIME_AXIS, ECL_AXIS)
     def __init__(self, name, value=None):
         super().__init__(name, value, axes=self.FIXED_AXES)
 
