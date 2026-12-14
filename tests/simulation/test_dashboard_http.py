@@ -161,3 +161,20 @@ def test_area_map_over_http(groups_backend):
     _map_view(at).set_value("zones").run()
     assert not at.exception
     assert not any("non coinvolte" in c.value for c in at.caption)
+
+
+def test_groups_section_over_http(groups_backend):
+    at = _app()
+    at.run()
+    assert not at.exception
+    view = next(s for s in at.selectbox if s.label == "Vista:")
+    assert view.value == "case" and any("si sovrappongono" in c.value for c in at.caption)
+    view.set_value("group").run()
+    assert not at.exception
+    assert not any("si sovrappongono" in c.value for c in at.caption)
+
+
+def test_no_groups_section_without_fragility_groups(backend):
+    at = _app()
+    at.run()
+    assert not any(s.label == "Vista:" for s in at.selectbox)
