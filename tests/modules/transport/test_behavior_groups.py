@@ -358,11 +358,11 @@ def test_missing_crosswalk_says_how_to_fix(tmp_path, monkeypatch):
     import geopandas as gpd
     from shapely.geometry import box
 
-    from bdt_mobility.model import model
+    from bdt_mobility.model import fragility
     from bdt_mobility.utils.paths import PathRegistry
 
     aree = gpd.GeoDataFrame({"index": [0], "id_zone": [1], "type_zoi": ["inside"]},
                             geometry=[box(0, 0, 1, 1)], crs="EPSG:4326")
     monkeypatch.setattr(PathRegistry, "MAP_AS_ZONEPUMS", tmp_path / "missing.parquet")
     with pytest.raises(FileNotFoundError, match="ethics extraction step 02"):
-        model._origin_group_weights(aree, pd.DataFrame({"index": [0], "flow": [1.0]}), [0])
+        fragility.origin_group_weights(aree, pd.DataFrame({"index": [0], "flow": [1.0]}), [0])
