@@ -268,10 +268,18 @@ def test_ethics_disabled_by_default():
     assert m.expose.ethical_delta_mpi == {}
 
 
-def test_ethics_enabled(m):
+def test_ethics_enabled(m, evals):
+    from bdt_mobility.model.axis import Citizenship, Gender
     from bdt_mobility.modules.ethics.model import CASES
 
     assert set(m.ethical.outputs.delta_mpi) == set(m.expose.ethical_delta_mpi) == set(CASES)
+    # Every case reacts to the default policy (whole population): with the old income formula the
+    # burden was 0 for every fee up to 5 € on the 4–11 € band
+    for case in CASES:
+        total = evals.labeled(m.expose.ethical_delta_mpi[case]).sel(
+            gender=Gender.TOTAL, citizenship=Citizenship.TOTAL
+        )
+        assert total.values.max() > 0, case
 
 
 if __name__ == "__main__":

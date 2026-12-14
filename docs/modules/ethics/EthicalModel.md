@@ -40,7 +40,7 @@ Indicators are of two kinds, by modelling rule, enforced by the types:
 | --- | --- | --- |
 | elderly | `CareEthicalModel(fixed_overlap=True)` | care time, with a fixed overlap: no care windows |
 | minors | `CareEthicalModel` | care time: the policy window against the care windows |
-| income | `TicketBurdenEthicalModel` | ticket burden: the ticket cost against the acceptable cost of each group's income (`TICKET_INCOME`), net of the exempt families (`TICKET_EXEMPT`) |
+| income | `TicketBurdenEthicalModel` | ticket burden: the ticket cost on the acceptable band scaled by each group's income (`TICKET_INCOME`), net of the exempt families (`TICKET_EXEMPT`) |
 
 Elderly has no citizenship indicator, so its values are the same along that axis and the
 dashboard shows only its gender selector (`Case.axes`).
@@ -199,7 +199,7 @@ CareEthicalModel (elderly, minors)        Inputs: i_p_* policy window, i_b_* beh
                                           Σ w · area / Σ w, w = share · residents of the group
 TicketBurdenEthicalModel (income)         Inputs: i_p_cost, euro class split, indicators, weights, k
   [H.1] NormalizationModel                as above
-  [H.2] TicketBurdenEffectModel           ticket cost against the acceptable cost of each group's income
+  [H.2] TicketBurdenEffectModel           ticket cost on the acceptable band scaled by each group's income
                                           (indicators median_income and perfam_r60, not normalized)
   [H.4] MpiModel                          as above, with v = 1
   [H.6] MpiLevelsModel                    as above
@@ -215,7 +215,7 @@ the sub-models of a case are in `m.ethical.expose.<case>`:
 | --- | --- |
 | `NormalizationModel` | `normalized_indicators` |
 | `CareTimeEffectModel` | `effect`, `overlap_factor`, `flexibility`, `median_shift_hours` |
-| `TicketBurdenEffectModel` | `effect`, `accept_cost`, `burden_per_euro_class`, `burden` (before the exempt share) |
+| `TicketBurdenEffectModel` | `effect`, `burden_per_euro_class`, `burden` (before the exempt share) |
 | `VulnerabilityModel` (care cases) | `vulnerability`, `vulnerability_score` |
 | `MpiModel` | `area_delta_mpi`, `baseline_mpi`, `modified_normalized_indicators`, `modified_mpi` |
 

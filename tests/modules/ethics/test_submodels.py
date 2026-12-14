@@ -198,7 +198,7 @@ def test_care_time_effect_without_windows_uses_the_fallback():
     assert effect == pytest.approx(0.2 * 0.75 * 0.5)
 
 
-def _ticket_burden(income, exempt, income_ref=5.5, cost=(3.0, 8.0, 12.0, 20.0)):
+def _ticket_burden(income, exempt, income_ref=1.0, cost=(3.0, 8.0, 12.0, 20.0)):
     return TicketBurdenEffectModel(
         inputs=TicketBurdenEffectModel.Inputs(
             i_p_cost=EclIndex("cost", np.array(cost)),
@@ -212,15 +212,19 @@ def _ticket_burden(income, exempt, income_ref=5.5, cost=(3.0, 8.0, 12.0, 20.0)):
 
 
 def test_ticket_burden_per_area():
-    # At the midpoint 5.5 the acceptable cost equals the income.
-    model = _ticket_burden(_area("income", [4.0, 5.0, 6.0]), _area("exempt", [0.0, 0.0, 0.5]))
-    effect, accept = _evaluate(model, model.outputs.effect, model.expose.accept_cost)
-    np.testing.assert_allclose(accept, [4.0, 5.0, 6.0])
-    np.testing.assert_allclose(effect, [0.75, 0.65, (0 + 1 / 3 + 1 + 1) / 4 * 0.5])
+    # Band 4r–11r €: income ratio 1 -> 4–11, 2 -> 8–22, 0.5 -> 2–5.5 (half of it exempt).
+    model = _ticket_burden(_area("income", [1.0, 2.0, 0.5]), _area("exempt", [0.0, 0.0, 0.5]))
+    (effect,) = _evaluate(model, model.outputs.effect)
+    expected = [
+        (0 + 4 / 7 + 1 + 1) / 4,
+        (0 + 0 + 4 / 14 + 12 / 14) / 4,
+        ((3 - 2) / 3.5 + 1 + 1 + 1) / 4 * 0.5,
+    ]
+    np.testing.assert_allclose(effect, expected)
 
 
 def test_ticket_burden_follows_the_income_of_each_group():
-    # Accept 5.5 · 50 / 100 -> 4 (clipped) for foreigners, 5.5 · 200 / 100 -> 7 for Italians.
+    # Band 2–5.5 € for foreigners (ratio 0.5), 8–22 € for Italians (ratio 2): a 6 € fee is 1 and 0.
     by_citizenship = ConstIndex(
         "by citizenship", np.array([100.0, 200.0, 50.0]), axes=(CITIZENSHIP_AXIS,)
     )
@@ -228,14 +232,15 @@ def test_ticket_burden_follows_the_income_of_each_group():
     model = _ticket_burden(income, _area("exempt", [0.0]), income_ref=100.0, cost=(6.0,) * 4)
     (foreigners,) = _evaluate(model, model.outputs.effect, citizenship=Citizenship.STRANIERI)
     (italians,) = _evaluate(model, model.outputs.effect, citizenship=Citizenship.ITALIANI)
-    np.testing.assert_allclose(foreigners, 6.0 / 4.0 - 1.0)
+    np.testing.assert_allclose(foreigners, 1.0)
     np.testing.assert_allclose(italians, 0.0)
 
 
-def test_ticket_burden_at_the_midpoint_without_reference_income():
+def test_ticket_burden_on_the_reference_band_without_reference_income():
+    # No reference income: ratio 1 whatever the income, band 4–11 €.
     model = _ticket_burden(_area("income", [4.0, 6.0]), _area("exempt", [0.0, 0.0]), income_ref=0.0)
-    (accept,) = _evaluate(model, model.expose.accept_cost)
-    np.testing.assert_allclose(accept, [5.5, 5.5])
+    (effect,) = _evaluate(model, model.outputs.effect)
+    np.testing.assert_allclose(effect, [(0 + 4 / 7 + 1 + 1) / 4] * 2)
 
 
 CROSSWALK = pd.DataFrame({"zone": [7, 7, 9], "area": [101, 102, 103], "weight": [0.5, 0.5, 1.0]})
@@ -433,7 +438,7 @@ def test_care_model_projects_every_group_on_zones():
 
 
 def test_income_model_moves_with_the_ticket_cost():
-    # Reference income 50 in 2023 (100 in 2022, left out): accept 5.5, below the cost 6.
+    # Reference income 50 in 2023 (100 in 2022, left out): ratio 1, band 4–11 €, cost 6 inside it.
     income_columns = list(TICKET_INCOME.columns.values())
     data = _data(INCOME, {c: 50.0 for c in income_columns} | {TICKET_EXEMPT.name: 0.0})
     data.loc[data["anno"] == "2022", income_columns] = 100.0
