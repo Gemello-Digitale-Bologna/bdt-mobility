@@ -13,14 +13,19 @@ from civic_digital_twins.dt_model import (
 from bdt_mobility.model.axis import (
     AREA_AXIS,
     CITIZENSHIP_AXIS,
+    ECL_AXIS,
+    FRAGILITY_GROUP_AXIS,
     GENDER_AXIS,
     POPULATION_AXES,
     POPULATION_SHAPE,
+    ZONE_PT_AXIS,
     AreaGroupIndex,
     CareWindowIndex,
     Citizenship,
     EclIndex,
+    FragilityGroupIndex,
     Gender,
+    ZonePtIndex,
 )
 from bdt_mobility.modules.ethics.model import (
     ELDERLY,
@@ -34,6 +39,7 @@ from bdt_mobility.modules.ethics.model import (
 )
 from bdt_mobility.modules.ethics.model.cases import TICKET_EXEMPT, TICKET_INCOME
 from bdt_mobility.modules.ethics.model.submodels import (
+    BehaviorEffectModel,
     CareTimeEffectModel,
     MpiLevelsModel,
     MpiModel,
@@ -247,7 +253,7 @@ CROSSWALK = pd.DataFrame({"zone": [7, 7, 9], "area": [101, 102, 103], "weight": 
 ZONES = np.array([7, 8, 9])
 
 
-def test_projection_averages_areas_into_zones_for_every_group():
+def test_projection_averages_areas_over_residents_for_every_group():
     factors = {Gender.TOTAL: 1.0, Gender.MALE: 2.0, Gender.FEMALE: 3.0}
     cells = ConstIndex(
         "mpi cells",
@@ -259,18 +265,17 @@ def test_projection_averages_areas_into_zones_for_every_group():
             area_values=AreaGroupIndex("mpi", cells.broadcast(CITIZENSHIP_AXIS))
         ),
         config=ProjectionModel.Config(
-            crosswalk=CROSSWALK,
-            zones=ZONES,
-            areas=np.array([101, 102, 103]),
-            residents=np.ones((3, *POPULATION_SHAPE)),
-            name="mpi test",
+            crosswalk=CROSSWALK, zones=ZONES, areas=np.array([101, 102, 103]), name="mpi test",
+            # same residents for every group
+            residents=np.broadcast_to(np.array([100.0, 300.0, 50.0]).reshape(3, 1, 1), (3, *POPULATION_SHAPE)),
         ),
     )
     zone_values = _result(model).labeled(model.outputs.zone_values)
     for gender, factor in factors.items():
         np.testing.assert_allclose(
             zone_values.sel(gender=gender, citizenship=Citizenship.TOTAL).values,
-            np.array([20.0, 0.0, 5.0]) * factor,
+            # Zone 7: half of 101 (50 residents, 10) and of 102 (150, 30); zone 8 no area
+            np.array([(50 * 10.0 + 150 * 30.0) / 200, 0.0, 5.0]) * factor,
         )
     assert model.outputs.zone_values.name == "mpi test"
     np.testing.assert_array_equal(model.outputs.covered.concrete_default[:, 0, 0], [1.0, 0.0, 1.0])
@@ -464,3 +469,81 @@ def test_typed_indexes_reject_a_wrong_broadcast():
     per_area = ConstIndex("per area", np.ones(3), axes=(AREA_AXIS,))
     with pytest.raises(ValueError):
         AreaGroupIndex("missing group axes", per_area * 2.0)
+
+
+def _behavior_effect(flag=(0.0, 1.0), lost_harm=1.0, **shares):
+    # Group 0 is outside the case and has its own numbers, which must not count. Shares per trip
+    # of 50 and 100 daily trips: 40 of 100 pay, 20 shift, 10 + 10 switch, 10 are lost.
+    per_group = lambda name, values: FragilityGroupIndex(name, np.asarray(values, dtype=float))  # noqa: E731
+    inputs = dict(
+        group_drivers=per_group("drivers", [50.0, 100.0]),
+        paid_share_euro_class=Index(
+            "paid", np.array([[1.0, 0.0], [0.4, 0.0]]), axes=(FRAGILITY_GROUP_AXIS, ECL_AXIS)
+        ),
+        time_shifted_share=per_group("time", [0.0, 0.2]),
+        mode_shifted_share_zone=Index(
+            "mode", np.array([[0.0, 0.0], [0.1, 0.1]]), axes=(FRAGILITY_GROUP_AXIS, ZONE_PT_AXIS)
+        ),
+        lost_share=per_group("lost", [0.0, 0.1]),
+        exposure=ConstIndex("exposure", 1.0),
+    )
+    inputs.update(shares)
+    return BehaviorEffectModel(
+        inputs=BehaviorEffectModel.Inputs(
+            **inputs,
+            pt_extra_minutes=ZonePtIndex("extra", np.array([30.0, 120.0])),
+            i_p_cost=EclIndex("cost", np.array([8.0, 3.0])),
+            income=_area("income", [5.5, 8.25]),
+            income_ref=Index("income ref", 5.5),
+            i_b_p50_postponement=Index("mp", 0.5),
+            i_b_p50_anticipation=Index("ma", 0.5),
+            i_e_lost_harm=Index("lost harm", lost_harm),
+            i_e_max_extra_pt_time=Index("max extra", 60.0),
+        ),
+        config=BehaviorEffectModel.Config(case=INCOME, flag=np.array(flag)),
+    )
+
+
+def test_behavior_effect_is_the_expected_harm_per_trip():
+    model = _behavior_effect()
+    (effect,) = _evaluate(model, model.outputs.effect)
+    # 8 € fee on bands 4–11 and 6–16.5 € for 40 payers; 20 shifted 0.5h/6h; 10 + 10 mode-shifted
+    # at 30/60 and 1; 10 lost at 1
+    rest = 20 / 100 * 0.5 / 6 + (10 * 0.5 + 10 * 1.0) / 100 + 10 / 100
+    expected = [40 / 100 * (8 - 4) / 7 + rest, 40 / 100 * (8 - 6) / 10.5 + rest]
+    np.testing.assert_allclose(effect, expected)
+
+
+def test_behavior_effect_is_zero_without_trips_of_the_case():
+    model = _behavior_effect(flag=(0.0, 0.0))
+    (effect,) = _evaluate(model, model.outputs.effect)
+    np.testing.assert_allclose(effect, 0.0)
+
+
+def test_behavior_effect_grows_with_the_harm_of_a_lost_trip():
+    models = (_behavior_effect(lost_harm=0.0), _behavior_effect())
+    low, high = (_evaluate(m, m.outputs.effect)[0] for m in models)
+    np.testing.assert_allclose(high - low, 10 / 100)
+
+
+def test_behavior_effect_per_area_weighs_groups_by_area_and_scales_by_exposure():
+    # Two case groups; area 0 all group 1 (lost 0.1), area 1 half and half (group 2 lost 0.3).
+    # Nothing else happens. Area 1 drives half as much into the ZOI.
+    model = _behavior_effect(
+        flag=(0.0, 1.0, 1.0),
+        group_drivers=ConstIndex(
+            "make-up", np.array([[0.5, 0.0], [0.5, 0.5], [0.0, 0.5]]), axes=(FRAGILITY_GROUP_AXIS, AREA_AXIS)
+        ),
+        paid_share_euro_class=ConstIndex("paid", np.zeros((3, 2)), axes=(FRAGILITY_GROUP_AXIS, ECL_AXIS)),
+        time_shifted_share=FragilityGroupIndex("time", np.zeros(3)),
+        mode_shifted_share_zone=ConstIndex("mode", np.zeros((3, 2)), axes=(FRAGILITY_GROUP_AXIS, ZONE_PT_AXIS)),
+        lost_share=ConstIndex(
+            "lost", np.array([[0.9, 0.9], [0.1, 0.1], [0.3, 0.3]]), axes=(FRAGILITY_GROUP_AXIS, AREA_AXIS)
+        ),
+        exposure=ConstIndex("exposure", np.array([1.0, 0.5]), axes=(AREA_AXIS,)),
+    )
+    (effect,) = _evaluate(model, model.outputs.effect)
+    effect = np.asarray(effect)
+    # Same for every gender × citizenship cell; area axis last
+    np.testing.assert_allclose(effect[..., 0], 0.1)
+    np.testing.assert_allclose(effect[..., 1], 0.5 * (0.1 + 0.3) / 2)

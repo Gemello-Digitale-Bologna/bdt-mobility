@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import field
+
 import numpy as np
 import pandas as pd
 from civic_digital_twins.dt_model import (
@@ -24,10 +26,11 @@ from bdt_mobility.model.axis import (
     ZoneInGroupIndex,
 )
 
+from ..groups import group_flag
 from ..utils.data_loader import RESIDENTS, group_array, projection_matrix
 from ..utils.indicators import Case
 from ..utils.normalization import Normalization, reference_range
-from .effects import CareTimeEffectModel
+from .effects import BehaviorEffectModel, CareTimeEffectModel
 from .mpi import MpiModel
 from .mpi_levels import MpiLevelsModel
 from .normalization import NormalizationModel
@@ -78,6 +81,9 @@ class CareEthicalModel(Model):
         i_e_vulnerability_weights: Index
         i_e_sensibility_weights: Index
         i_e_k_scale: Index
+        # Inputs of BehaviorEffectModel; set = behavior effects, the effect comes from the
+        # transport model
+        behavior: dict[str, Index] = field(default_factory=dict)
 
     @outputs
     class Outputs:
@@ -103,13 +109,15 @@ class CareEthicalModel(Model):
         modified_mpi: AreaGroupIndex
         area_delta_mpi: AreaGroupIndex
         fragility_thresholds: Index
-        # MPI per zone, mean over its areas weighted by the crosswalk
+        # MPI per zone, mean over its areas weighted by the crosswalk and residents
         zone_baseline_mpi: ZoneInGroupIndex
         zone_modified_mpi: ZoneInGroupIndex
         # residents per area and group in ``year``
         residents: Index
         # residents per zone and group: Σ share · residents of the area (uniform density)
         zone_residents: Index
+        # Harm terms per trip of the behavior effects (pay, time, mode, lost); empty otherwise
+        harms: dict[str, Index] = field(default_factory=dict)
 
     @config
     class Config:
@@ -150,6 +158,19 @@ class CareEthicalModel(Model):
             ),
             config=CareTimeEffectModel.Config(case=case, fixed_overlap=config.fixed_overlap),
         )
+        # Behavior effects (fragility groups): the expected harm per trip of the case's groups.
+        # The parameter effect above stays built for its expose.
+        harms = {}
+        if inputs.behavior:
+            behavior_effect = BehaviorEffectModel(
+                inputs=BehaviorEffectModel.Inputs(**inputs.behavior),
+                config=BehaviorEffectModel.Config(case=case, flag=group_flag(case.name)),
+            )
+            parts = behavior_effect.expose
+            used_effect = behavior_effect.outputs.effect
+            harms = dict(pay=parts.pay_harm, time=parts.time_harm, mode=parts.mode_harm, lost=parts.lost_harm)
+        else:
+            used_effect = effect.outputs.effect
         vulnerability = VulnerabilityModel(
             inputs=VulnerabilityModel.Inputs(
                 normalized_indicators=normalized, weights=inputs.i_e_vulnerability_weights
@@ -159,7 +180,7 @@ class CareEthicalModel(Model):
         mpi = MpiModel(
             inputs=MpiModel.Inputs(
                 normalized_indicators=normalized,
-                effect=effect.outputs.effect,
+                effect=used_effect,
                 vulnerability=vulnerability.outputs.vulnerability,
                 mpi_weights=inputs.i_e_mpi_weights,
                 sensibility_weights=inputs.i_e_sensibility_weights,
@@ -205,7 +226,7 @@ class CareEthicalModel(Model):
             ),
             CareEthicalModel.Expose(
                 normalized_indicators=normalized,
-                effect=effect.outputs.effect,
+                effect=used_effect,
                 overlap_factor=effect.expose.overlap_factor,
                 flexibility=effect.expose.flexibility,
                 median_shift_hours=effect.expose.median_shift_hours,
@@ -226,5 +247,6 @@ class CareEthicalModel(Model):
                     np.tensordot(share, residents, axes=1),
                     axes=(ZONE_IN_AXIS, *POPULATION_AXES),
                 ),
+                harms=harms,
             ),
         )

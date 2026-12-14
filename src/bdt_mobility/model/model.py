@@ -25,7 +25,7 @@ Hierarchy
     ├── [A] BaseFlowsModel
     ├── [B] BaseZonalFlowsModel
     ├── [C] PolicyWindowModel
-    ├── [V.2] BehaviorModel                  ← ModelVariant(decision_strategy)
+    ├── [V.2] BehaviorModel                  ← ModelVariant(decision_strategy), over fragility groups
     │         └── [V.1] ModalShiftModel      ← ModelVariant(modal_shift_option)
     ├── [D] TimeShiftModel
     │         └── [V.3] ShiftFormula         ← ModelVariant(time_shift_strategy)
@@ -38,11 +38,15 @@ Hierarchy
     └── [H] EthicalModel
               └── CareEthicalModel (elderly, minors) | TicketBurdenEthicalModel (income), over gender × citizenship:
                         ├── [H.1] NormalizationModel   technique from the case model's config
-                        ├── [H.2] CareTimeEffectModel | TicketBurdenEffectModel
+                        ├── [H.2] CareTimeEffectModel | TicketBurdenEffectModel   (fragility_groups off)
+                        │         BehaviorEffectModel                             (fragility_groups on:
+                        │         harm per trip of the case's groups, per area of origin)
                         ├── [H.3] VulnerabilityModel   (care cases)
                         ├── [H.4] MpiModel             baseline, modified by the policy, ΔMPI
                         ├── [H.6] MpiLevelsModel       thresholds of the fragility levels
-                        └── [H.5] ProjectionModel
+                        └── [H.5] ProjectionModel      areas → ZOI zones, mean over residents
+
+With ``fragility_groups``, ``_area_outcomes`` and ``_ethics_behavior_by_area`` feed [H] from [V.2].
 """
 
 # SPDX-License-Identifier: Apache-2.0
@@ -52,20 +56,32 @@ from __future__ import annotations
 from dataclasses import field
 from typing import Any
 
+import geopandas as gpd
 import numpy as np
 import pandas as pd
 from scipy import stats
 
+from civic_digital_twins.dt_model.engine.frontend import graph
 from civic_digital_twins.dt_model import (
     DistributionEnsemble,
-    Index, TimeseriesIndex, DistributionIndex, ConstTimeseriesIndex,
+    Index, TimeseriesIndex, DistributionIndex, ConstIndex, ConstTimeseriesIndex,
     Model, Scenario, ModelVariant, Evaluation, EvaluationResult,
     define, inputs, outputs, expose, config,
     NumpyBackend,
 )
 from bdt_mobility.modules.ethics.model import (
     CASES,
+    GROUP_CASES,
+    GROUP_LABELS,
+    NON_FRAGILE_WEIGHTS,
+    INCOME,
     EthicalModel,
+    area_origin_shares,
+    cell_probabilities,
+    group_flag,
+    driver_group_weights,
+    zone_group_weights,
+    group_shares,
     load_indicators,
     yearly_indicators_index,
     zone_crosswalk,
@@ -92,12 +108,253 @@ from bdt_mobility.modules.transport.model import (
 
 from bdt_mobility.model.config_vars import behavioral_params, policy_params, config_params, ethical_params, ETHICAL_YEAR
 from bdt_mobility.model.axis import (
+    AREA_AXIS,
     CareWindowIndex,
+    ECL_AXIS,
     EclIndex,
+    FRAGILITY_GROUP_AXIS,
+    FragilityGroupIndex,
     ZoneInGroupIndex,
+    ZONE_PT_AXIS,
     ZonePtIndex,
     ZoneInTimeseriesIndex,
+    TIME_AXIS,
 )
+
+
+def _group_totals(
+    inputs: Any, ts: Any, policy: str, behavior: Any, time_shift: Any, exempted: Any
+) -> dict[str, FragilityGroupIndex]:
+    """KPI totals per fragility group; they sum to the aggregates. ``exempted`` may be per group."""
+    fractions = behavior.outputs
+    in_window = (ts >= inputs.i_p_start_time) & (ts <= inputs.i_p_end_time)
+    inflow = inputs.group_weights * inputs.ts_inflow
+    # Area-based also tolls the vehicles starting inside, split like the inflow
+    tolled = inputs.group_weights * (inputs.ts_inflow + inputs.ts_starting) if policy == "area-based" else inflow
+
+    def share(fraction_group, total):
+        # Group share of the vehicles choosing to shift; exact for the flexible shift (linear in the total)
+        return graph.piecewise(((fraction_group * inflow).sum(axis=TIME_AXIS) / total, total > 0), (0.0, True))
+
+    outs = time_shift.outputs
+    share_anticipating = share(fractions.fraction_anticipating_group, outs.total_anticipating)
+    share_postponing = share(fractions.fraction_postponing_group, outs.total_postponing)
+    number_time_shifted = outs.number_anticipated * share_anticipating + outs.number_postponed * share_postponing
+    modified_inflow = graph.piecewise(
+        ((exempted + fractions.fraction_rigid_group) * inflow, in_window),
+        (inflow + number_time_shifted, True),
+    )
+    paying = graph.piecewise((fractions.fraction_rigid_group * tolled, in_window), (0.0, True))
+    # Paying among the inflow only, comparable with lost and shifted
+    paying_inflow = graph.piecewise((fractions.fraction_rigid_group * inflow, in_window), (0.0, True))
+    paid = graph.piecewise(
+        ((inputs.i_p_cost * fractions.fraction_rigid_euro_class_group).sum(axis=ECL_AXIS) * tolled, in_window),
+        (0.0, True),
+    )
+    return dict(
+        total_base_inflow_group=FragilityGroupIndex("total base inflow per group", inflow.sum(axis=TIME_AXIS)),
+        total_modified_inflow_group=FragilityGroupIndex(
+            "total modified inflow per group", modified_inflow.sum(axis=TIME_AXIS)
+        ),
+        total_mode_shifted_group=FragilityGroupIndex(
+            "total mode shifted per group", (fractions.fraction_mode_shifted_group * inflow).sum(axis=TIME_AXIS)
+        ),
+        total_time_shifted_group=FragilityGroupIndex(
+            "total time shifted per group",
+            outs.total_anticipated * share_anticipating + outs.total_postponed * share_postponing,
+        ),
+        total_lost_group=FragilityGroupIndex(
+            "total lost per group", (fractions.fraction_lost_group * inflow).sum(axis=TIME_AXIS)
+        ),
+        total_paying_group=FragilityGroupIndex("total paying per group", paying.sum(axis=TIME_AXIS)),
+        total_paying_inflow_group=FragilityGroupIndex(
+            "total paying inflow per group", paying_inflow.sum(axis=TIME_AXIS)
+        ),
+        total_paid_group=FragilityGroupIndex("total paid fees per group", paid.sum(axis=TIME_AXIS)),
+    )
+
+
+def _ethics_behavior(
+    inputs: Any, ts: Any, behavior: Any, totals: dict[str, FragilityGroupIndex]
+) -> dict[str, Index]:
+    """City-wide share of each group's daily inflow per outcome; base of the per-area inputs."""
+    fractions = behavior.outputs
+    in_window = (ts >= inputs.i_p_start_time) & (ts <= inputs.i_p_end_time)
+    inflow = inputs.group_weights * inputs.ts_inflow
+    base = totals["total_base_inflow_group"]
+    divisor = graph.where(base > 0.0, base, 1.0)
+    return dict(
+        group_drivers=base,
+        paid_share_euro_class=Index(
+            "paid share per group and euro level",
+            graph.piecewise(
+                (fractions.fraction_rigid_euro_class_group * inflow, in_window), (0.0, True)
+            ).sum(axis=TIME_AXIS) / divisor,
+            axes=(FRAGILITY_GROUP_AXIS, ECL_AXIS),
+        ),
+        time_shifted_share=FragilityGroupIndex(
+            "time shifted share per group", totals["total_time_shifted_group"] / divisor
+        ),
+        mode_shifted_share_zone=Index(
+            "mode shifted share per group and pt zone",
+            (fractions.fraction_mode_shifted_zone * inputs.group_zone_proportions * inflow)
+            .sum(axis=TIME_AXIS) / divisor,
+            axes=(FRAGILITY_GROUP_AXIS, ZONE_PT_AXIS),
+        ),
+        lost_share=FragilityGroupIndex("lost share per group", totals["total_lost_group"] / divisor),
+        exposure=ConstIndex("no exposure scaling", 1.0),
+        pt_extra_minutes=_pt_extra_minutes(inputs),
+    )
+
+
+def _ethics_behavior_by_area(
+    city: dict[str, Index], outcomes: dict[str, Index], areas: pd.DataFrame
+) -> dict[str, Index]:
+    """Inputs of :class:`BehaviorEffectModel` per area of origin, scaled by ``min(1, e_a / median e)``.
+
+    ``e_a``: trips into the ZOI per resident; the payers' euro-class mix stays city-wide.
+    """
+    paid_ecl = city["paid_share_euro_class"]
+    paid = paid_ecl.sum(axis=ECL_AXIS)
+    mix = graph.where(paid > 0.0, paid_ecl / graph.where(paid > 0.0, paid, 1.0), 0.0)
+    per_resident = areas["sent_per_resident"].to_numpy(dtype=float)
+    reached = per_resident > 0
+    scale = np.minimum(1.0, per_resident / np.median(per_resident[reached])) if reached.any() else per_resident
+    return dict(
+        city,
+        group_drivers=ConstIndex(
+            "group make-up per area",
+            areas[list(GROUP_LABELS)].to_numpy(dtype=float).T,
+            axes=(FRAGILITY_GROUP_AXIS, AREA_AXIS),
+        ),
+        paid_share_euro_class=Index(
+            "paid share per group, area and euro level",
+            outcomes["paid_share"] * mix,
+            axes=(FRAGILITY_GROUP_AXIS, AREA_AXIS, ECL_AXIS),
+        ),
+        time_shifted_share=outcomes["time_shifted_share"],
+        mode_shifted_share_zone=outcomes["mode_shifted_share_zone"],
+        lost_share=outcomes["lost_share"],
+        exposure=ConstIndex("exposure scale per area", scale, axes=(AREA_AXIS,)),
+    )
+
+
+def _pt_extra_minutes(inputs: Any) -> ZonePtIndex:
+    # pt_avg_time_diff = car minus PT duration, negative where PT is slower
+    return ZonePtIndex("extra minutes of pt over car", -inputs.pt_avg_time_diff)
+
+
+def _area_outcomes(
+    inputs: Any, ts: Any, behavior: Any, totals: dict[str, FragilityGroupIndex],
+    area_origins: pd.DataFrame, areas: pd.DataFrame,
+) -> dict[str, Index]:
+    """Per group and statistical area, the outcome shares of its trips into the ZOI.
+
+    Each area averages its origin zones, weighted by the drivers it sends; areas sending none get 0.
+    """
+    fractions, zone = behavior.outputs, behavior.expose
+    in_window = (ts >= inputs.i_p_start_time) & (ts <= inputs.i_p_end_time)
+    daily = inputs.ts_inflow.sum(axis=TIME_AXIS)
+    flows = area_origins.to_numpy(dtype=float)
+    sent = flows.sum(axis=1)
+    origin = ConstIndex(
+        "origin zones of each area's drivers",
+        np.divide(flows, sent[:, None], out=np.zeros_like(flows), where=sent[:, None] > 0),
+        axes=(AREA_AXIS, ZONE_PT_AXIS),
+    )
+
+    # Weight of each time step in the daily inflow, 0 outside the policy window: one time vector,
+    # so each outcome below builds a single group × zone × time product (keeps memory down)
+    weight = graph.piecewise((inputs.ts_inflow, in_window), (0.0, True)) / daily
+
+    def by_zone(fraction_zone):
+        # Group × zone share of the daily inflow
+        return (fraction_zone * weight).sum(axis=TIME_AXIS)
+
+    def by_area(name, group_zone):
+        return Index(name, (origin * group_zone).sum(axis=ZONE_PT_AXIS), axes=(FRAGILITY_GROUP_AXIS, AREA_AXIS))
+
+    mode_zone = by_zone(fractions.fraction_mode_shifted_zone)
+    mode_shifted = by_area("mode shifted share per area and group", mode_zone)
+    mode_shifted_zone = Index(
+        "mode shifted share per group, area and pt zone",
+        origin * mode_zone,
+        axes=(FRAGILITY_GROUP_AXIS, AREA_AXIS, ZONE_PT_AXIS),
+    )
+    # pt_avg_time_diff = car minus PT duration, negative where PT is slower
+    mode_minutes = by_area("mode shifted minutes per area and group", mode_zone * -inputs.pt_avg_time_diff)
+    paying = totals["total_paying_group"]
+    fee = graph.piecewise((totals["total_paid_group"] / paying, paying > 0), (0.0, True))
+    every_area = ConstIndex("every area", np.ones(len(area_origins)), axes=(AREA_AXIS,))
+    return dict(
+        paid_share=by_area("paid share per area and group", by_zone(zone.fraction_rigid_zone)),
+        lost_share=by_area("lost share per area and group", by_zone(zone.fraction_lost_zone)),
+        time_shifted_share=by_area(
+            "time shifted share per area and group",
+            by_zone(zone.fraction_anticipating_zone) + by_zone(zone.fraction_postponing_zone),
+        ),
+        mode_shifted_share=mode_shifted,
+        mode_shifted_share_zone=mode_shifted_zone,
+        extra_pt_time=Index(
+            "extra pt minutes per mode shifted trip, per area and group",
+            graph.piecewise((mode_minutes / mode_shifted, mode_shifted > 0), (0.0, True)),
+            axes=(FRAGILITY_GROUP_AXIS, AREA_AXIS),
+        ),
+        fee_paid=Index(
+            "fee per paying trip, per area and group", every_area * fee, axes=(FRAGILITY_GROUP_AXIS, AREA_AXIS)
+        ),
+        exposure=Index(
+            "trips into the zoi per resident, per area",
+            daily * ConstIndex("drivers sent per resident", areas["sent_per_resident"].to_numpy(), axes=(AREA_AXIS,)),
+            axes=(AREA_AXIS,),
+        ),
+    )
+
+
+def _group_zone_proportions(pt_zone_proportions: ZonePtIndex, config: Any) -> Index:
+    """Each group's origin distribution ``q_go = p_o w_g|o / Σ_o p_o w_g|o``;
+    ``pt_zone_proportions`` itself without ``fragility_groups``."""
+    if config.zone_group_weights is None:
+        return pt_zone_proportions
+    joint = pt_zone_proportions.concrete_default[:, None] * config.zone_group_weights
+    return Index(
+        "share of each group's drivers per pt zone",
+        (joint / joint.sum(axis=0)).T,
+        axes=(FRAGILITY_GROUP_AXIS, ZONE_PT_AXIS),
+    )
+
+
+def _origin_group_weights(
+    aree_gdf: pd.DataFrame, zone_od_starting: pd.DataFrame, pt_zones
+) -> tuple[np.ndarray, np.ndarray, pd.DataFrame, pd.DataFrame]:
+    """Group weights of the drivers, per origin zone, the areas' share of each zone's flow and per-area data."""
+    # Zone parts (one row per side of the ZOI border) keyed by the simulation zone index
+    parts = aree_gdf[["index", "id_zone", "type_zoi"]]
+    surface = pd.Series(aree_gdf.to_crs(constants.CRS_PROJECTED).area.to_numpy(), index=aree_gdf["index"].to_numpy())
+    crosswalk = []
+    for side, path in (("inside", PathRegistry.MAP_AS_ZONEPUMS), ("outside", PathRegistry.MAP_AS_ZONEPUMS_OUTSIDE)):
+        df = gpd.read_parquet(path)
+        df = df.assign(type_zoi=side, overlap=df.area)
+        crosswalk.append(df.merge(parts, on=["id_zone", "type_zoi"])[["index", "codice_area_statistica", "perc_area_intersect", "overlap"]])
+    crosswalk = pd.concat(crosswalk).rename(
+        columns={"index": "zone", "codice_area_statistica": "area", "perc_area_intersect": "weight"}
+    )
+    origins = zone_od_starting.loc[zone_od_starting["index"].isin(pt_zones), ["index", "flow"]].rename(columns={"index": "zone"})
+    origins["flow"] = origins["flow"].fillna(0.0)
+    origins["covered"] = (crosswalk.groupby("zone")["overlap"].sum() / surface).reindex(origins["zone"]).fillna(0.0).to_numpy()
+
+    shares = group_shares(str(ETHICAL_YEAR))
+    weights, coverage = driver_group_weights(shares, crosswalk, origins)
+    logging.info(f"Group weights: {coverage:.1%} of the origin flow described by area data, the rest city-wide")
+    codes = shares["codice_area_statistica"].to_numpy()
+    area_origins = pd.DataFrame(
+        area_origin_shares(shares, crosswalk, origins), index=codes, columns=origins["zone"].to_numpy()
+    )
+    residents = shares["residenti"].to_numpy(dtype=float)
+    areas = pd.DataFrame(cell_probabilities(shares), index=codes, columns=list(GROUP_LABELS)).assign(
+        residenti=residents, sent_per_resident=area_origins.sum(axis=1).to_numpy() / residents
+    )
+    return weights, zone_group_weights(shares, crosswalk, origins)[0], area_origins, areas
 
 
 # ---------------------------------------------------------------------------
@@ -162,6 +419,7 @@ class MobilityModel(Model):
         i_p_end_time: Index
         i_p_cost: EclIndex
         i_p_fraction_exempted: Index
+        i_p_low_income_exempted: Index
         i_p_pt_frequency_modification: Index
         i_p_pt_capillarity_modification: Index
         i_p_pt_cost_modification: Index
@@ -176,6 +434,15 @@ class MobilityModel(Model):
         i_b_pt_frequency: Index
         i_b_pt_cost: Index
         i_b_pt_time: Index
+        i_b_income_elasticity: Index
+        i_b_cost_multiplier_minors: Index
+        i_b_cost_multiplier_elderly: Index
+        i_b_unskippable_income: Index
+        i_b_unskippable_minors: Index
+        i_b_unskippable_elderly: Index
+        i_b_unmovable_income: Index
+        i_b_unmovable_minors: Index
+        i_b_unmovable_elderly: Index
 
         ts_inflow: TimeseriesIndex
         ts_starting: TimeseriesIndex
@@ -194,11 +461,18 @@ class MobilityModel(Model):
         i_e_sensibility_weights_minors: Index
         i_e_mpi_weights_income: Index
         i_e_sensibility_weights_income: Index
+        i_e_lost_harm: Index
+        i_e_max_extra_pt_time: Index
         pt_zone_proportions: ZonePtIndex
+        # Each group's share of its drivers from each PT zone; pt_zone_proportions itself when the
+        # groups share one origin distribution (fragility_groups off)
+        group_zone_proportions: Index
         pt_capillarity: ZonePtIndex
         pt_frequency: ZonePtIndex
         pt_avg_cost: ZonePtIndex
         pt_avg_time_diff: ZonePtIndex
+        group_weights: FragilityGroupIndex
+        i_b_income_ratio: Index
         # case -> its indicators in ETHICAL_YEAR; empty without `enable_ethics`
         ethical_indicators: dict[str, Index] = field(default_factory=dict)
 
@@ -219,6 +493,14 @@ class MobilityModel(Model):
         total_paid: Index
         total_emissions: Index
         total_modified_emissions: Index
+        total_base_inflow_group: FragilityGroupIndex
+        total_modified_inflow_group: FragilityGroupIndex
+        total_mode_shifted_group: FragilityGroupIndex
+        total_time_shifted_group: FragilityGroupIndex
+        total_lost_group: FragilityGroupIndex
+        total_paying_group: FragilityGroupIndex
+        total_paying_inflow_group: FragilityGroupIndex
+        total_paid_group: FragilityGroupIndex
 
     @expose
     class Expose:
@@ -242,6 +524,8 @@ class MobilityModel(Model):
         ts_traffic_zone: ZoneInTimeseriesIndex
         # case -> delta MPI; empty without `enable_ethics`
         ethical_delta_mpi: dict[str, ZoneInGroupIndex] = field(default_factory=dict)
+        # name -> per (group ×) area outcome; empty without `fragility_groups`
+        area_outcomes: dict[str, Index] = field(default_factory=dict)
 
     @config
     class Config:
@@ -250,6 +534,7 @@ class MobilityModel(Model):
         time_shift_strategy: str
         modal_shift_option: str
         enable_ethics: bool
+        fragility_groups: bool
 
         all_zones: list[int]
         in_zones: list[int]
@@ -264,6 +549,14 @@ class MobilityModel(Model):
         ethical_crosswalk: pd.DataFrame | None
         # case -> indicator columns over every year, one row per (area, year)
         ethical_data: dict[str, pd.DataFrame] | None
+        # weight per fragility group; all on non-fragile when fragility_groups is off
+        group_weights: np.ndarray
+        # (origin zones, groups) in the order of pt_zone_proportions; None without fragility_groups
+        zone_group_weights: np.ndarray | None
+        # Areas' share of each origin zone's flow (area codes × pt zones); None without fragility_groups
+        area_origins: pd.DataFrame | None
+        # Per area: residenti, sent_per_resident, group make-up (GROUP_LABELS); None without fragility_groups
+        areas: pd.DataFrame | None
 
     @classmethod
     def default_config(
@@ -343,6 +636,18 @@ class MobilityModel(Model):
             }
             assert len(areas) == 1, f"The ethical cases cover different areas in {ETHICAL_YEAR}"
 
+        zone_group_weights_ = area_origins = areas = None
+        if config_params["fragility_groups"]:
+            group_weights, zone_group_weights_, area_origins, areas = _origin_group_weights(
+                aree_gdf, zone_od_starting, pt_zones
+            )
+            if ethical_data is not None:
+                income = ethical_data[INCOME.name]
+                ethics_areas = income.loc[income["anno"] == str(ETHICAL_YEAR), "codice_area_statistica"]
+                assert list(ethics_areas) == list(areas.index), "Group areas differ from the ethical areas"
+        else:
+            group_weights = NON_FRAGILE_WEIGHTS
+
         return MobilityModel.Config(
             **config_params,
             all_zones=all_zones,
@@ -356,6 +661,10 @@ class MobilityModel(Model):
             pt_metrics_df=pt_metrics_df,
             ethical_crosswalk=ethical_crosswalk,
             ethical_data=ethical_data,
+            group_weights=group_weights,
+            zone_group_weights=zone_group_weights_,
+            area_origins=area_origins,
+            areas=areas,
         )
 
     @classmethod
@@ -424,10 +733,12 @@ class MobilityModel(Model):
             euro_class_split=euro_class_split,
             euro_class_emission=euro_class_emission,
             pt_zone_proportions=pt_zone_proportions,
+            group_zone_proportions=_group_zone_proportions(pt_zone_proportions, config),
             pt_frequency=pt_frequency,
             pt_capillarity=pt_capillarity,
             pt_avg_cost=pt_avg_cost,
             pt_avg_time_diff=pt_avg_time_diff,
+            group_weights=FragilityGroupIndex("fragility group weights", config.group_weights),
             **ethical_params,
             ethical_indicators={
                 name: yearly_indicators_index(case, config.ethical_data[name], str(ETHICAL_YEAR))
@@ -500,6 +811,27 @@ class MobilityModel(Model):
         )
 
         # ---------------------------------------------------------------
+        # Exemption: per group with fragility groups (low-income exemption), else the policy scalar
+        # ---------------------------------------------------------------
+        group_income = ConstIndex(
+            "income-fragile groups", group_flag("income"), axes=(FRAGILITY_GROUP_AXIS,)
+        )
+        if config.fragility_groups:
+            exempted_group = FragilityGroupIndex(
+                "exempted vehicles per group",
+                inputs.i_p_fraction_exempted
+                + (1 - inputs.i_p_fraction_exempted)
+                * inputs.i_p_low_income_exempted
+                * group_income,
+            )
+            exempted = Index(
+                "exempted vehicles",
+                (exempted_group * inputs.group_weights).sum(axis=FRAGILITY_GROUP_AXIS),
+            )
+        else:
+            exempted_group = exempted = inputs.i_p_fraction_exempted
+
+        # ---------------------------------------------------------------
         # [V,2] BehaviorModel — ModelVariant on decision_strategy
         # ---------------------------------------------------------------
         _behavior_common = dict(
@@ -508,7 +840,7 @@ class MobilityModel(Model):
             delta_to_end=policy_window.outputs.delta_to_end,
             i_p_start_time=inputs.i_p_start_time,
             i_p_end_time=inputs.i_p_end_time,
-            i_p_fraction_exempted=inputs.i_p_fraction_exempted,
+            i_p_fraction_exempted=exempted_group,
             i_p_cost=inputs.i_p_cost,
             i_b_p50_cost=inputs.i_b_p50_cost,
             i_b_p50_anticipating=inputs.i_b_p50_anticipating,
@@ -526,7 +858,23 @@ class MobilityModel(Model):
             pt_frequency=inputs.pt_frequency,
             pt_avg_cost=inputs.pt_avg_cost,
             pt_avg_time_diff=inputs.pt_avg_time_diff,
-            pt_zone_proportions=inputs.pt_zone_proportions,
+            group_zone_proportions=inputs.group_zone_proportions,
+            group_weights=inputs.group_weights,
+            group_income=group_income,
+            group_minors=ConstIndex("groups with minors", group_flag("minors"), axes=(FRAGILITY_GROUP_AXIS,)),
+            group_elderly=ConstIndex("groups with elderly care", group_flag("elderly"), axes=(FRAGILITY_GROUP_AXIS,)),
+            i_b_income_ratio=inputs.i_b_income_ratio,
+            i_b_income_elasticity=inputs.i_b_income_elasticity,
+            i_b_cost_multiplier_minors=inputs.i_b_cost_multiplier_minors,
+            i_b_cost_multiplier_elderly=inputs.i_b_cost_multiplier_elderly,
+            i_b_unskippable_income=inputs.i_b_unskippable_income,
+            i_b_unskippable_minors=inputs.i_b_unskippable_minors,
+            i_b_unskippable_elderly=inputs.i_b_unskippable_elderly,
+            i_b_unmovable_income=inputs.i_b_unmovable_income,
+            i_b_unmovable_minors=inputs.i_b_unmovable_minors,
+            i_b_unmovable_elderly=inputs.i_b_unmovable_elderly,
+            i_e_care_start=inputs.i_e_care_start,
+            i_e_care_end=inputs.i_e_care_end,
         )
         _behavior_config_common = dict(
             policy=config.policy,
@@ -594,7 +942,7 @@ class MobilityModel(Model):
             delta_to_end=policy_window.outputs.delta_to_end,
             i_p_start_time=inputs.i_p_start_time,
             i_p_end_time=inputs.i_p_end_time,
-            i_p_fraction_exempted=inputs.i_p_fraction_exempted,
+            i_p_fraction_exempted=exempted,
             i_p_cost=inputs.i_p_cost,
             i_b_p50_anticipation=inputs.i_b_p50_anticipation,
             i_b_p50_postponement=inputs.i_b_p50_postponement,
@@ -690,6 +1038,18 @@ class MobilityModel(Model):
         # ---------------------------------------------------------------
         # [H] EthicalModel — CareEthicalModel (elderly, minors), TicketBurdenEthicalModel (income)
         # ---------------------------------------------------------------
+        group_totals = _group_totals(
+            inputs, ts, config.policy, behavior, time_shift, exempted_group
+        )
+        area_outcomes = (
+            _area_outcomes(inputs, ts, behavior, group_totals, config.area_origins, config.areas)
+            if config.area_origins is not None else {}
+        )
+        ethics_behavior = {}
+        if config.enable_ethics and area_outcomes:
+            ethics_behavior = _ethics_behavior_by_area(
+                _ethics_behavior(inputs, ts, behavior, group_totals), area_outcomes, config.areas
+            )
         # Built only when `enable_ethics` is set; ethics extraction always runs.
         ethical = None
         if config.enable_ethics:
@@ -715,6 +1075,9 @@ class MobilityModel(Model):
                     i_e_mpi_weights_income=inputs.i_e_mpi_weights_income,
                     i_e_sensibility_weights_income=inputs.i_e_sensibility_weights_income,
                     indicators=inputs.ethical_indicators,
+                    i_e_lost_harm=inputs.i_e_lost_harm,
+                    i_e_max_extra_pt_time=inputs.i_e_max_extra_pt_time,
+                    behavior=ethics_behavior,
                 ),
                 config=EthicalModel.Config(
                     data=config.ethical_data,
@@ -742,6 +1105,19 @@ class MobilityModel(Model):
         self.out_zones = config.out_zones
         self.all_zones = config.all_zones
         self.pt_zones = config.pt_zones
+        # Statistical areas of the ethics side (area axis order) and their residents; None without
+        # `enable_ethics`
+        ethical_rows = (
+            config.ethical_data[INCOME.name].query(f"anno == '{ETHICAL_YEAR}'")
+            if config.ethical_data is not None else None
+        )
+        self.ethical_areas = ethical_rows["codice_area_statistica"].to_numpy() if ethical_rows is not None else None
+        self.ethical_residents = ethical_rows["residenti"].to_numpy(dtype=float) if ethical_rows is not None else None
+        # Share of the ZOI inflow sent by statistical areas with data (the rest has no MPI); None
+        # without `fragility_groups`
+        self.attributed_share = (
+            float(config.area_origins.to_numpy().sum()) if config.area_origins is not None else None
+        )
 
         # View/dashboard aliases — backward-compatible flat attribute access
         # used by view.py (plot_flow, plot_traffic, plot_emissions) and the
@@ -817,6 +1193,7 @@ class MobilityModel(Model):
                 total_paid=revenue.outputs.total_paid,
                 total_emissions=emissions_model.outputs.total_emissions,
                 total_modified_emissions=emissions_model.outputs.total_modified_emissions,
+                **group_totals,
             ),
             MobilityModel.Expose(
                 modified_inflow=modified_flows.outputs.modified_inflow,
@@ -836,6 +1213,7 @@ class MobilityModel(Model):
                 ts_inflow_zone=base_zonal_flows.outputs.ts_inflow_zone,
                 ts_traffic_zone=base_zonal_flows.outputs.ts_traffic_zone,
                 ethical_delta_mpi=ethical.outputs.delta_mpi if ethical else {},
+                area_outcomes=area_outcomes,
             ),
         )
 
@@ -962,6 +1340,69 @@ def compute_kpis(m: MobilityModel, evals: EvaluationResult) -> dict:
             - _round_eval(evals.expected_value(m.outputs.total_emissions), 0)
         ),
     }
+
+
+# KPIs of compute_kpis that split by fragility group (traffic and emissions don't)
+_GROUP_KPI_OUTPUTS = {
+    "Base inflow [veh/day]": "total_base_inflow_group",
+    "Mode-shifted inflow [veh/day]": "total_mode_shifted_group",
+    "Time-shifted inflow [veh/day]": "total_time_shifted_group",
+    "Lost inflow [veh/day]": "total_lost_group",
+    "Modified inflow [veh/day]": "total_modified_inflow_group",
+    "Paying inflow [veh/day]": "total_paying_group",
+    "Paying base inflow [veh/day]": "total_paying_inflow_group",
+    "Collected fees [€/day]": "total_paid_group",
+}
+
+
+def compute_group_kpis(m: MobilityModel, evals: EvaluationResult, by: str = "group") -> dict[str, dict]:
+    """Compute the KPIs of :func:`compute_kpis` per fragility group.
+
+    Parameters
+    ----------
+    m :
+        The evaluated :class:`MobilityModel`.
+    evals :
+        Output of :func:`evaluate_model`.
+    by :
+        ``"group"``: the 8 disjoint groups, summing to :func:`compute_kpis`; ``"case"``:
+        non-fragile plus one row per case (rows overlap, never sum them).
+
+    Returns
+    -------
+    dict
+        Group (or case) label → KPI name → value; "Paying base inflow" counts only the inflow.
+    """
+    groups = np.eye(len(GROUP_LABELS))
+    if by == "group":
+        rows = dict(zip(GROUP_LABELS, groups))
+    elif by == "case":
+        rows = {GROUP_LABELS[0]: groups[0], **{case: group_flag(case) for case in GROUP_CASES}}
+    else:
+        raise ValueError(f"by must be 'group' or 'case', got {by!r}")
+
+    values = {
+        name: np.asarray(evals.expected_value(getattr(m.outputs, field))).reshape(-1)
+        for name, field in _GROUP_KPI_OUTPUTS.items()
+    }
+    kpis = {}
+    for label, members in rows.items():
+        v = {name: float(members @ x) for name, x in values.items()}
+        base, modified = int(v["Base inflow [veh/day]"]), int(v["Modified inflow [veh/day]"])
+        paying, paid = v["Paying inflow [veh/day]"], v["Collected fees [€/day]"]
+        kpis[label] = {
+            "Base inflow [veh/day]": base,
+            "Mode-shifted inflow [veh/day]": int(v["Mode-shifted inflow [veh/day]"]),
+            "Time-shifted inflow [veh/day]": int(v["Time-shifted inflow [veh/day]"]),
+            "Lost inflow [veh/day]": int(v["Lost inflow [veh/day]"]),
+            "Modified inflow [veh/day]": modified,
+            "Inflow difference [veh/day]": modified - base,
+            "Paying inflow [veh/day]": int(paying),
+            "Paying base inflow [veh/day]": int(v["Paying base inflow [veh/day]"]),
+            "Average cost [€/day]": round(paid / paying, 2) if paying > 0 else 0.0,
+            "Collected fees [€/day]": round(paid, 2),
+        }
+    return kpis
 
 
 # ---------------------------------------------------------------------------
