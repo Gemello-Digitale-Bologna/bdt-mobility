@@ -184,6 +184,32 @@ ethical_flagged = "Less reliable (more trips than residents, or top 10% exposure
 ethical_area = "Statistical area"
 ethical_area_code = "Area code"
 
+
+# ===========================================================================
+# Fragility groups
+# ===========================================================================
+
+group_header = "Fragility groups"
+group_select_view = "View:"
+group_view_case = "Fragility case"
+group_view_group = "Fragility group"
+group_case_note = "NOTE: cases overlap, a driver can belong to more than one case."
+group_non_fragile = "Non-fragile"
+group_behavior_header = "How trips react (% of each row's trips)"
+group_lost = "Lost"
+group_mode_shifted = "Mode shift"
+group_time_shifted = "Time shift"
+group_paid = "Pay"
+group_unaffected = "Not affected (exempt or off-hours)"
+group_welfare_header = "Welfare loss per intended trip"
+group_welfare = "\u20ac per trip"
+group_welfare_income = "\u20ac per trip, relative to income"
+group_welfare_note = (
+    "Fees paid, plus half the fee for every trip that was shifted or lost (rule of half). "
+    "Income-fragile rows are divided by their relative income ({ratio:.2f} of the city median)."
+)
+group_table = "Indicators per group"
+
 # ===========================================================================
 # Plot labels (used in view.py)
 # ===========================================================================

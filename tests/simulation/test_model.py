@@ -382,6 +382,29 @@ def test_case_kpis_directions(_groups_run):
     assert lost_rate("minors") < lost_rate("non_fragile")
 
 
+@pytest.mark.parametrize("policy", ["cordon-based", "area-based"])
+def test_group_outcomes_partition_the_inflow(policy):
+    from bdt_mobility.model import MobilityModel, compute_group_kpis, evaluate_model
+    from bdt_mobility.model.config_vars import behavioral_params, config_params, policy_params
+    from bdt_mobility.simulation.view import group_outcomes, group_welfare_loss
+
+    config = MobilityModel.default_config(
+        config_params={**config_params, "fragility_groups": True, "policy": policy}
+    )
+    inputs = MobilityModel.default_inputs(
+        config=config, policy_params=policy_params, behavioral_params=behavioral_params
+    )
+    m = MobilityModel(config=config, inputs=inputs)
+    by_case = compute_group_kpis(m, evaluate_model(m, overrides=None, size=20, rng=42), by="case")
+    for case, row in by_case.items():
+        shares = group_outcomes(row)
+        assert sum(shares.values()) == pytest.approx(1.0), case
+        # Int truncation of the counts: allow a few vehicles of slack
+        assert min(shares.values()) > -1e-3, (case, shares)
+        # Every trip loses at most the fee
+        assert 0 < group_welfare_loss(row) <= row["Average cost [€/day]"], case
+
+
 # ---------------------------------------------------------------------------
 # Low-income exemption
 # ---------------------------------------------------------------------------
