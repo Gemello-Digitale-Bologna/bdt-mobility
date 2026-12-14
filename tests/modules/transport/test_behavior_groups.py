@@ -352,3 +352,17 @@ def test_each_group_takes_the_behavior_of_its_own_origin_zones(cls):
     group = _groups(result, model, "mode_shifted")
     np.testing.assert_allclose(group[0], per_zone[0, 2], atol=1e-12)
     np.testing.assert_allclose(group[1], (per_zone[1] * ZONES[:, None]).sum(axis=0), atol=1e-12)
+
+
+def test_missing_crosswalk_says_how_to_fix(tmp_path, monkeypatch):
+    import geopandas as gpd
+    from shapely.geometry import box
+
+    from bdt_mobility.model import model
+    from bdt_mobility.utils.paths import PathRegistry
+
+    aree = gpd.GeoDataFrame({"index": [0], "id_zone": [1], "type_zoi": ["inside"]},
+                            geometry=[box(0, 0, 1, 1)], crs="EPSG:4326")
+    monkeypatch.setattr(PathRegistry, "MAP_AS_ZONEPUMS", tmp_path / "missing.parquet")
+    with pytest.raises(FileNotFoundError, match="ethics extraction step 02"):
+        model._origin_group_weights(aree, pd.DataFrame({"index": [0], "flow": [1.0]}), [0])

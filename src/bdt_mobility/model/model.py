@@ -333,6 +333,10 @@ def _origin_group_weights(
     surface = pd.Series(aree_gdf.to_crs(constants.CRS_PROJECTED).area.to_numpy(), index=aree_gdf["index"].to_numpy())
     crosswalk = []
     for side, path in (("inside", PathRegistry.MAP_AS_ZONEPUMS), ("outside", PathRegistry.MAP_AS_ZONEPUMS_OUTSIDE)):
+        if not path.exists():
+            raise FileNotFoundError(
+                f"{path} missing: run ethics extraction step 02, or set fragility_groups to False"
+            )
         df = gpd.read_parquet(path)
         df = df.assign(type_zoi=side, overlap=df.area)
         crosswalk.append(df.merge(parts, on=["id_zone", "type_zoi"])[["index", "codice_area_statistica", "perc_area_intersect", "overlap"]])
