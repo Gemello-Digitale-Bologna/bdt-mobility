@@ -92,7 +92,6 @@ class TicketBurdenEthicalModel(Model):
 
         normalized_indicators: Index
         effect: AreaGroupIndex
-        accept_cost: AreaGroupIndex
         burden_per_euro_class: Index
         burden: AreaGroupIndex
         baseline_mpi: AreaGroupIndex
@@ -198,7 +197,6 @@ class TicketBurdenEthicalModel(Model):
             TicketBurdenEthicalModel.Expose(
                 normalized_indicators=normalized,
                 effect=effect.outputs.effect,
-                accept_cost=effect.expose.accept_cost,
                 burden_per_euro_class=effect.expose.burden_per_euro_class,
                 burden=effect.expose.burden,
                 baseline_mpi=mpi.expose.baseline_mpi,

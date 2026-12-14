@@ -35,13 +35,33 @@ MAX_AVAILABILITY_HOURS = 6.0
 OVERLAP_EXPONENT = 0.7
 # Overlap factor without overlap or without care windows.
 OVERLAP_FALLBACK = 0.2
-# Acceptable ticket cost bounds (EUR); the midpoint is reached at the reference income.
+# Acceptable ticket cost band (EUR) at the reference income, scaled by income per area. Same range as
+# transport's p50_cost, U(4, 11): there the uncertainty on one city-wide median, here the spread across people.
 ACCEPT_ZONE_MIN = 4.0
-ACCEPT_ZONE_MAX = 7.0
+ACCEPT_ZONE_MAX = 11.0
 
 
 def _clip(x, low, high) -> graph.Node:
     return graph.piecewise((low, x < low), (high, x > high), (x, True))
+
+
+def _band_burden_per_euro_class(label: str, cost, income, income_ref) -> Index:
+    """Burden of the ticket per area, euro class and group, on the acceptable band scaled by income:
+    0 up to ``ACCEPT_ZONE_MIN · r``, 1 from ``ACCEPT_ZONE_MAX · r``, linear in between,
+    ``r = income / income_ref`` (not clipped)."""
+    # No reference income: ratio 1, as if every income were the reference.
+    has_ref = income_ref != 0.0
+    ratio = graph.where(has_ref, income / graph.where(has_ref, income_ref, 1.0), 1.0)
+    low = ACCEPT_ZONE_MIN * ratio
+    width = (ACCEPT_ZONE_MAX - ACCEPT_ZONE_MIN) * ratio
+    # No income: any fee is fully unaffordable
+    return Index(
+        f"ticket band burden per euro class {label}",
+        graph.where(
+            width > 0.0, _clip((cost - low) / graph.where(width > 0.0, width, 1.0), 0.0, 1.0), 1.0
+        ),
+        axes=(AREA_AXIS, ECL_AXIS, *POPULATION_AXES),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -164,8 +184,8 @@ class CareTimeEffectModel(Model):
 class TicketBurdenEffectModel(Model):
     """Ticket burden per area and group, averaged over euro classes and net of the exempt share.
 
-    ``accept = clip(midpoint · income / income_ref, ACCEPT_ZONE_MIN, ACCEPT_ZONE_MAX)``; per euro
-    class ``clip(price / accept − 1, 0, 1)``: 0 below ``accept``, 1 above twice it.
+    Per euro class the band burden (:func:`_band_burden_per_euro_class`): 0 up to
+    ``ACCEPT_ZONE_MIN · r``, 1 from ``ACCEPT_ZONE_MAX · r``, ``r = income / income_ref``.
 
     Parameters
     ----------
@@ -178,7 +198,7 @@ class TicketBurdenEffectModel(Model):
     exempt_share :
         Share of exempt families per area and group, before normalization.
     income_ref :
-        Income at which the acceptable cost is the midpoint.
+        Income at which the acceptable band is ``ACCEPT_ZONE_MIN``–``ACCEPT_ZONE_MAX`` (r = 1).
     """
 
     @inputs
@@ -201,7 +221,6 @@ class TicketBurdenEffectModel(Model):
     class Expose:
         """Partial results of :class:`TicketBurdenEffectModel`."""
 
-        accept_cost: AreaGroupIndex
         burden_per_euro_class: Index
         burden: AreaGroupIndex
 
@@ -211,22 +230,8 @@ class TicketBurdenEffectModel(Model):
 
     def compute(self, inputs: Inputs, config: Config) -> tuple[Outputs, Expose]:
         label = config.case.name
-        midpoint = (ACCEPT_ZONE_MIN + ACCEPT_ZONE_MAX) / 2.0
-        # No reference income: the midpoint, as if every income were the reference.
-        has_ref = inputs.income_ref != 0.0
-        ref = graph.where(has_ref, inputs.income_ref, 1.0)
-        accept = AreaGroupIndex(
-            f"accept zone {label}",
-            graph.where(
-                has_ref,
-                _clip(midpoint * inputs.income / ref, ACCEPT_ZONE_MIN, ACCEPT_ZONE_MAX),
-                midpoint,
-            ),
-        )
-        burden_ecl = Index(
-            f"ticket burden per euro class {label}",
-            _clip(inputs.i_p_cost / accept - 1.0, 0.0, 1.0),
-            axes=(AREA_AXIS, ECL_AXIS, *POPULATION_AXES),
+        burden_ecl = _band_burden_per_euro_class(
+            label, inputs.i_p_cost, inputs.income, inputs.income_ref
         )
         burden = AreaGroupIndex(
             f"ticket burden {label}",
@@ -239,6 +244,6 @@ class TicketBurdenEffectModel(Model):
                 ),
             ),
             TicketBurdenEffectModel.Expose(
-                accept_cost=accept, burden_per_euro_class=burden_ecl, burden=burden
+                burden_per_euro_class=burden_ecl, burden=burden
             ),
         )
