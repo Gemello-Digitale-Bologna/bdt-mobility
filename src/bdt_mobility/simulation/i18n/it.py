@@ -165,6 +165,28 @@ ethical_citizenship_italiani = "Italiani"
 ethical_citizenship_stranieri = "Stranieri"
 ethical_delta_mpi_header = "\u0394MPI {case} \u2014 {slice} ({year})"
 ethical_delta_mpi_label = "\u0394MPI {case}"
+ethical_map_view = "Mappa:"
+ethical_map_areas = "Aree statistiche"
+ethical_map_zones = "Zone dentro la ZOI"
+ethical_mode_behavior = (
+    "Effetti da ciò che fanno nella simulazione i conducenti di ogni area statistica (area di "
+    "origine)."
+)
+ethical_relative_note = (
+    "Confrontare aree, gruppi e policy: l'ampiezza del \u0394MPI dipende da parametri "
+    "provvisori."
+)
+ethical_attributed = (
+    "Il {share:.0%} dei flussi in ingresso nella ZOI viene da aree statistiche con dati; il "
+    "resto (fuori Bologna o senza dati) non entra nell'MPI."
+)
+ethical_not_exposed = (
+    "In bianco: aree che non mandano conducenti nella ZOI ({n}, non coinvolte) o senza dati. "
+    "Punti: attribuzione meno affidabile."
+)
+ethical_flagged = "Meno affidabile (più viaggi che residenti, o nel 10% più esposto)"
+ethical_area = "Area statistica"
+ethical_area_code = "Codice area"
 
 # ===========================================================================
 # Plot labels (used in view.py)

@@ -245,3 +245,40 @@ def plot_ethics_map(values_by_zone, *, label, column, year, year_label="anno"):
         coloraxis_colorbar_title_text=None,
     )
     return fig
+
+
+def plot_area_map(areas, values_by_area, *, label, column, year, flagged=(), flagged_label="",
+                  year_label="anno"):
+    """Choropleth of per-area ethics values (area code -> value; NaN or missing: blank), with a
+    marker on the ``flagged`` areas."""
+    gdf = areas.copy().set_index("code")
+    gdf[column] = gdf.index.map(values_by_area)
+    gdf[year_label] = year
+    fig = px.choropleth_map(
+        gdf,
+        geojson=gdf.geometry,
+        locations=gdf.index,
+        color=column,
+        hover_name="name",
+        hover_data={year_label: True, column: True},
+        labels={column: label},
+        center={"lat": 44.4949, "lon": 11.3426},
+        map_style=_map_style(),
+        zoom=10.6,
+        opacity=0.55,
+        color_continuous_scale="Reds",
+    )
+    marked = gdf.loc[gdf.index.isin(list(flagged))]
+    if len(marked):
+        points = marked.geometry.representative_point()
+        fig.add_scattermap(lat=points.y, lon=points.x, mode="markers",
+                           marker=dict(size=9, color=_ink()), name=flagged_label,
+                           hovertext=marked["name"], showlegend=True)
+    fig.update_layout(
+        height=600,
+        margin=dict(l=20, r=20, t=40, b=20),
+        hoverlabel=dict(bordercolor="gray"),
+        coloraxis_colorbar_title_text=None,
+        legend=dict(yanchor="bottom", y=0.01, xanchor="left", x=0.01),
+    )
+    return fig

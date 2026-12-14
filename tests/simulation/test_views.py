@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import datetime
 
+import numpy as np
 import pytest
 
-from bdt_mobility.simulation.plot import plot_ethics_map, set_map
+from bdt_mobility.simulation.plot import plot_area_map, plot_ethics_map, set_map
 from bdt_mobility.simulation.view import plot_emissions, plot_flow, plot_traffic
 from tests.fakes import FakeBackend, fake_output
 
@@ -63,3 +64,27 @@ def test_ethics_map(result):
 def test_ethics_map_rejects_unknown_zone():
     with pytest.raises(ValueError, match="Unexpected zone keys"):
         plot_ethics_map({99: 1.0}, label="x", column="c", year=2023)
+
+
+def test_area_map_marks_flagged_areas():
+    out = fake_output(groups=True)
+    m = out.ethics_areas["elderly"]["total/total"]
+    fig = plot_area_map(FakeBackend().areas(), m.values, label="ΔMPI", column=m.column, year=2023,
+                        flagged=out.flagged_areas, flagged_label="less reliable")
+    assert [d.type for d in fig.data] == ["choroplethmap", "scattermap"]
+    assert list(fig.data[1].hovertext) == ["C"]
+    assert np.isnan(fig.data[0].z[1])  # area 12 sends no drivers: blank
+
+
+def test_area_map_without_flagged_areas():
+    fig = plot_area_map(FakeBackend().areas(), {11: 0.1}, label="x", column="c", year=2023)
+    assert [d.type for d in fig.data] == ["choroplethmap"]
+
+
+def test_area_dataframe():
+    from bdt_mobility.simulation.ui.components.ethics import area_dataframe
+
+    labels = {"gender": {"total": "Tot"}, "citizenship": {"total": "Tot"}}
+    df = area_dataframe(FakeBackend().areas(), fake_output(groups=True), "elderly", labels)
+    assert df.index.tolist() == ["A", "B", "C"] and df.columns[1] == "Tot / Tot"
+    assert df.iloc[:, 0].tolist() == [11, 12, 13]
