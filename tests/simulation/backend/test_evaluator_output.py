@@ -92,3 +92,15 @@ def test_area_reliability():
     # more trips than residents, or top 10% of the exposed areas
     assert flagged[4] and not flagged[0] and not flagged[1]
     assert not area_reliability(np.zeros(3))[1].any()
+
+
+def test_backend_reads_the_areas_once(monkeypatch):
+    import geopandas as gpd
+
+    from bdt_mobility.simulation.backend import backend
+
+    calls = []
+    monkeypatch.setattr(backend, "load_areas", lambda: calls.append(1) or gpd.GeoDataFrame())
+    b = backend.MobilityBackend.__new__(backend.MobilityBackend)
+    b.areas(), b.areas()
+    assert len(calls) == 1

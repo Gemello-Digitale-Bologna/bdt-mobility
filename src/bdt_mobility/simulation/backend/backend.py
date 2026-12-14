@@ -9,6 +9,7 @@ top of this class.
 
 from __future__ import annotations
 
+import functools
 import logging
 from collections.abc import Mapping
 from typing import Any
@@ -151,9 +152,13 @@ class MobilityBackend:
         """Zones inside the zone of interest (see :func:`load_zones`)."""
         return self._zones.copy()
 
-    def areas(self) -> gpd.GeoDataFrame:
-        """Statistical areas (see :func:`load_areas`), read on each call."""
+    @functools.cached_property
+    def _areas(self) -> gpd.GeoDataFrame:
         return load_areas()
+
+    def areas(self) -> gpd.GeoDataFrame:
+        """Statistical areas (see :func:`load_areas`), read on first use."""
+        return self._areas.copy()
 
     def evaluate(self, param_overrides: Mapping[str, Any] | None = None) -> MobilityOutput:
         """Evaluate the model under ``{index name: value}`` overrides.
