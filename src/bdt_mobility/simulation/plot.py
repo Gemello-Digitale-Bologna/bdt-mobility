@@ -7,6 +7,7 @@ from scipy import stats
 import plotly.express as px
 from plotly import graph_objects as go
 import geopandas as gpd
+import streamlit as st
 
 from bdt_mobility.simulation.utils import to_number
 from bdt_mobility.simulation.session_lang import t
@@ -19,6 +20,20 @@ AREAS = None
 def set_map(areas):
     global AREAS
     AREAS = areas
+
+
+def _dark():
+    """Whether the app is on the dark theme (kept by ``ui.page.watch_theme``)."""
+    return st.session_state.get("__theme_type__") == "dark"
+
+
+def _map_style():
+    return "carto-darkmatter" if _dark() else "carto-positron"
+
+
+def _ink():
+    """Line color of the time series: black on the light theme, white on the dark one."""
+    return 'white' if _dark() else 'black'
 
 def roundup(val):
     v = val * 1.4
@@ -78,8 +93,6 @@ def plot_field_graph(field,
         colorscale=field_color,
         autocolorscale=False,
         colorbar=dict(
-            bordercolor='black',
-            tickfont=dict(color='black'),
             tickmode='array',
             tickvals=[0.0,0.25,0.5,0.75,1.0],
             ticktext=['0%','25%','50%','75%','100%'],
@@ -89,25 +102,20 @@ def plot_field_graph(field,
         fig.add_trace(go.Scatter(x=pd.date_range(start='00:00:00', periods=12 * 24, freq='5min'),
                                  y=vertical_transformer(reference_line),
                                  mode='lines',
-                                 line=dict(color='black', width=1, dash='dash'),
+                                 line=dict(color=_ink(), width=1, dash='dash'),
                                  name=t("plot_reference"),
                                  hovertemplate='<br>%{y:.0f} '+vertical_unit))
     fig.add_trace(go.Scatter(x=pd.date_range(start='00:00:00', periods=12 * 24, freq='5min'),
                              y=vertical_transformer(field.mean(axis=0)),
                              mode='lines',
-                             line=dict(color='black', width=2),
+                             line=dict(color=_ink(), width=2),
                              name=t("plot_modified"),
                              hovertemplate='<br>%{y:.0f} '+vertical_unit))
     fig.update_layout(
-        autosize=False,
-        width=800,
         height=500,
         margin=dict(l=20, r=20, t=40, b=20),
         hovermode="x unified",
-        hoverlabel=dict(
-            bordercolor='gray',
-            font=dict(color='black'),
-        ),
+        hoverlabel=dict(bordercolor='gray'),
         legend=dict(
             yanchor="top",
             y=0.99,
@@ -117,17 +125,11 @@ def plot_field_graph(field,
             borderwidth=1,
         ),
         xaxis=dict(
-            title=dict(
-                text=horizontal_label,
-                font=dict(color='black'),
-            ),
+            title=dict(text=horizontal_label),
             tickformat='%H:%M:%S',
             ticks='outside',
             tickson='labels',
-            tickcolor='black',
             tickangle=45,
-            tickfont=dict(color='black'),
-            linecolor='black',
             linewidth=1,
             mirror=True,
             showgrid=True,
@@ -135,13 +137,9 @@ def plot_field_graph(field,
         yaxis=dict(
             title=dict(
                 text=vertical_label + " [" + vertical_unit + "]" if vertical_unit else vertical_label,
-                font=dict(color='black'),
             ),
             ticks='outside',
             tickson='labels',
-            tickcolor='black',
-            tickfont=dict(color='black'),
-            linecolor='black',
             linewidth=1,
             mirror=True,
             showgrid=True,
@@ -204,20 +202,15 @@ def plot_map_graph(values, label, *, unit=None, time=None, range=None, function=
         hover_data={"value": ":d"},
         labels={'id_zone': t("plot_zone_code"), 'value': f'{label} ({unit})' if unit is not None else label},
         center={"lat": 44.492, "lon": 11.341},
-        map_style="carto-positron",
+        map_style=_map_style(),
         zoom=11.5,
         opacity=0.5,
         color_continuous_scale='Reds',
     )
     fig.update_layout(
-        autosize=False,
-        width=800,
         height=500,
         margin=dict(l=20, r=20, t=40, b=20),
-        hoverlabel=dict(
-            bordercolor='gray',
-            font=dict(color='black'),
-        ),
+        hoverlabel=dict(bordercolor='gray'),
         coloraxis_colorbar_title_text=None,
     )
     return fig
@@ -240,17 +233,15 @@ def plot_ethics_map(values_by_zone, *, label, column, year, year_label="anno"):
         hover_data={"id_zone": True, year_label: True, column: True},
         labels={column: label},
         center={"lat": 44.4949, "lon": 11.3426},
-        map_style="carto-positron",
+        map_style=_map_style(),
         zoom=11.3,
         opacity=0.55,
         color_continuous_scale="Reds",
     )
     fig.update_layout(
-        autosize=False,
-        width=850,
         height=600,
         margin=dict(l=20, r=20, t=40, b=20),
-        hoverlabel=dict(bordercolor="gray", font=dict(color="black")),
+        hoverlabel=dict(bordercolor="gray"),
         coloraxis_colorbar_title_text=None,
     )
     return fig
