@@ -73,8 +73,9 @@ class EthicalModel(Model):
         ``case.mpi_weights``, ``case.vulnerability_weights``, ``case.sensibility_weights``.
     indicators :
         case -> its indicators in ``year`` (from :func:`yearly_indicators_index`).
-    i_e_lost_harm, i_e_max_extra_pt_time :
-        Harm of a lost trip; extra PT minutes at which a mode shift has full harm.
+    i_e_forced_harm, i_e_lost_harm, i_e_max_extra_pt_time :
+        Least harm of paying for lack of alternatives; harm of a lost trip; extra PT minutes at
+        which a mode shift has full harm.
     behavior :
         Inputs of :class:`BehaviorEffectModel`, per group × area of origin (fragility groups);
         empty: the effects come from the policy parameters.
@@ -104,6 +105,7 @@ class EthicalModel(Model):
         i_e_mpi_weights_income: Index
         i_e_sensibility_weights_income: Index
         indicators: dict[str, Index]
+        i_e_forced_harm: Index
         i_e_lost_harm: Index
         i_e_max_extra_pt_time: Index
         behavior: dict[str, Index] = field(default_factory=dict)
@@ -164,6 +166,7 @@ class EthicalModel(Model):
                 ),
                 i_b_p50_postponement=inputs.i_b_p50_postponement,
                 i_b_p50_anticipation=inputs.i_b_p50_anticipation,
+                i_e_forced_harm=inputs.i_e_forced_harm,
                 i_e_lost_harm=inputs.i_e_lost_harm,
                 i_e_max_extra_pt_time=inputs.i_e_max_extra_pt_time,
             )

@@ -1,7 +1,4 @@
-"""Crosswalk between statistical areas and PUMS OD zones, weighted by overlap area.
-
-One output per side of the ZOI border: zones inside (MPI projection), parts outside (group shares).
-"""
+"""Crosswalks of statistical areas and PUMS OD zones by overlap area, inside and outside the ZOI."""
 import geopandas as gpd
 import pandas as pd
 from shapely import wkb

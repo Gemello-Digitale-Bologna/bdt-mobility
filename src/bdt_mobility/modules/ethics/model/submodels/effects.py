@@ -259,7 +259,8 @@ def _band_burden_per_euro_class(label: str, cost, income, income_ref) -> Index:
 class BehaviorEffectModel(Model):
     """Expected harm per trip of the case's groups: ``exposure · Σ_k share_k · h_k``, in 0–1.
 
-    k = pay (band burden), time shift, mode shift (extra PT time), lost; see EthicalModel.md.
+    k = pay (band burden), forced (top-up for paying without a choice), time shift, mode shift
+    (extra PT time), lost; see EthicalModel.md.
 
     Parameters
     ----------
@@ -267,6 +268,8 @@ class BehaviorEffectModel(Model):
         Weight of each group's trips, per group [× area].
     paid_share_euro_class :
         Share of the trips that pay, per group [× area] × euro class.
+    forced_share_euro_class :
+        The part of ``paid_share_euro_class`` that pays only for lack of alternatives.
     time_shifted_share, lost_share :
         Share of the trips time-shifted and lost, per group [× area].
     mode_shifted_share_zone :
@@ -281,6 +284,8 @@ class BehaviorEffectModel(Model):
         Income per area and group; income where the band is ``ACCEPT_ZONE_MIN``–``ACCEPT_ZONE_MAX``.
     i_b_p50_postponement, i_b_p50_anticipation :
         Median postponement / anticipation, in hours.
+    i_e_forced_harm :
+        Least harm of a trip that pays for lack of alternatives (0–1); 0 = its ticket burden only.
     i_e_lost_harm :
         Harm of a lost trip, relative to a fully unacceptable fee (0–1).
     i_e_max_extra_pt_time :
@@ -293,6 +298,7 @@ class BehaviorEffectModel(Model):
 
         group_drivers: Index
         paid_share_euro_class: Index
+        forced_share_euro_class: Index
         time_shifted_share: Index
         mode_shifted_share_zone: Index
         lost_share: Index
@@ -303,6 +309,7 @@ class BehaviorEffectModel(Model):
         income_ref: Index
         i_b_p50_postponement: Index
         i_b_p50_anticipation: Index
+        i_e_forced_harm: Index
         i_e_lost_harm: Index
         i_e_max_extra_pt_time: Index
 
@@ -317,6 +324,7 @@ class BehaviorEffectModel(Model):
         """Partial results of :class:`BehaviorEffectModel`, per trip of the case's groups."""
 
         pay_harm: AreaGroupIndex
+        forced_harm: AreaGroupIndex
         time_harm: Index
         mode_harm: Index
         lost_harm: Index
@@ -345,6 +353,12 @@ class BehaviorEffectModel(Model):
             f"pay harm {label}",
             per_trip("paid burden", (burden_ecl * inputs.paid_share_euro_class).sum(axis=ECL_AXIS)),
         )
+        # max(burden, forced harm) for the forced payers: their burden is already in pay_harm
+        top_up = _clip(inputs.i_e_forced_harm - burden_ecl, 0.0, 1.0)
+        forced_harm = AreaGroupIndex(
+            f"forced harm {label}",
+            per_trip("forced top-up", (top_up * inputs.forced_share_euro_class).sum(axis=ECL_AXIS)),
+        )
         shift_hours = (inputs.i_b_p50_postponement + inputs.i_b_p50_anticipation) / 2.0
         shift_harm = _clip(shift_hours / MAX_AVAILABILITY_HOURS, 0.0, 1.0)
         time_harm = Index(f"time harm {label}", per_trip("time shifted", inputs.time_shifted_share) * shift_harm)
@@ -360,10 +374,11 @@ class BehaviorEffectModel(Model):
             BehaviorEffectModel.Outputs(
                 effect=AreaGroupIndex(
                     f"behaviour harm {label}",
-                    (pay_harm + time_harm + mode_harm + lost_harm) * inputs.exposure,
+                    (pay_harm + forced_harm + time_harm + mode_harm + lost_harm) * inputs.exposure,
                 ),
             ),
             BehaviorEffectModel.Expose(
-                pay_harm=pay_harm, time_harm=time_harm, mode_harm=mode_harm, lost_harm=lost_harm
+                pay_harm=pay_harm, forced_harm=forced_harm, time_harm=time_harm,
+                mode_harm=mode_harm, lost_harm=lost_harm,
             ),
         )

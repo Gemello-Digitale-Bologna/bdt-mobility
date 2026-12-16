@@ -216,6 +216,7 @@ class MobilityModel(Model):
         i_e_sensibility_weights_minors: Index
         i_e_mpi_weights_income: Index
         i_e_sensibility_weights_income: Index
+        i_e_forced_harm: Index
         i_e_lost_harm: Index
         i_e_max_extra_pt_time: Index
         pt_zone_proportions: ZonePtIndex
@@ -834,6 +835,7 @@ class MobilityModel(Model):
                     i_e_mpi_weights_income=inputs.i_e_mpi_weights_income,
                     i_e_sensibility_weights_income=inputs.i_e_sensibility_weights_income,
                     indicators=inputs.ethical_indicators,
+                    i_e_forced_harm=inputs.i_e_forced_harm,
                     i_e_lost_harm=inputs.i_e_lost_harm,
                     i_e_max_extra_pt_time=inputs.i_e_max_extra_pt_time,
                     behavior=ethics_behavior,

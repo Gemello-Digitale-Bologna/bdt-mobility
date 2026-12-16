@@ -80,7 +80,12 @@ outcome, and `effect = exposure · Σ_k share_k · h_k`, in 0–1:
 | time shift | median shift hours / `MAX_AVAILABILITY_HOURS` |
 | mode shift | `min(1, extra PT minutes of the origin zone / i_e_max_extra_pt_time)` |
 | lost | `i_e_lost_harm` |
+| pay for lack of alternatives | at least `i_e_forced_harm`: `max(h_pay, i_e_forced_harm)` (default 0: as pay) |
 | exempt, outside the policy window | 0 |
+
+A trip pays for lack of alternatives when it can't be skipped (`i_b_unskippable_*`) and its driver would
+not pay the fee with a choice: `r · (1 − 0.5^(fee / p50))` of the trips that may pay. `harms.forced` is
+the top-up over its ticket burden, so no trip counts twice.
 
 The cases differ only in which groups they read (`group_flag(case)`); a group with two flags counts
 in both cases, so **case ΔMPIs must never be summed**. The shares are per area of origin: each
@@ -88,8 +93,8 @@ area's drivers, from the outcomes of the origin zones they leave from (`m.expose
 the groups weighted by the area's make-up; `exposure = min(1, e_a / median e)`, `e_a` the trips into
 the ZOI per resident. Areas sending no drivers get 0.
 
-The harm terms are in `m.ethical.expose.<case>.harms` (`pay`, `time`, `mode`, `lost`, before the
-exposure scale; empty without fragility groups). The values of `i_e_k_scale`, `i_e_lost_harm` and
+The harm terms are in `m.ethical.expose.<case>.harms` (`pay`, `forced`, `time`, `mode`, `lost`, before the
+exposure scale; empty without fragility groups). The values of `i_e_k_scale`, `i_e_forced_harm`, `i_e_lost_harm` and
 `i_e_max_extra_pt_time` are placeholders: read the results as relative (which areas, groups,
 policies fare worse), not as absolute ΔMPI.
 
@@ -282,6 +287,7 @@ None of these rebuild the model:
 | other weights | `{m.inputs.i_e_sensibility_weights_minors: array}`, one value per indicator of the case |
 | a stronger or weaker effect | `i_e_k_scale`, `i_e_care_start` / `i_e_care_end` |
 | a lost trip or a slow PT trip weighs more | `i_e_lost_harm`, `i_e_max_extra_pt_time` (fragility groups) |
+| having no alternative to paying is a harm | `i_e_forced_harm` (0–1, fragility groups) |
 | low-income families are exempt | `i_p_low_income_exempted` (0–1, fragility groups) |
 
 ## Extending and tuning
@@ -295,7 +301,7 @@ None of these rebuild the model:
 | Add an effect type | an effect sub-model in `submodels/effects.py` and a case model that uses it, like `TicketBurdenEthicalModel` |
 | Add a group axis | a `DomainAxis` and its `IntEnum` (`TOTAL = 0`) in `POPULATION` in `model/axis.py`; its columns in the steps; i18n `ethical_select_{axis}`, `ethical_{axis}_{member}` (lowercase, `total` included) |
 | Change a default weight | the indicator's field in `cases.py` |
-| Tune the effect | `i_e_k_scale` (all cases), `i_e_care_start` / `i_e_care_end`; the constants on top of `submodels/effects.py` (incl. `ACCEPT_ZONE_MIN/MAX`, with or without groups); with fragility groups: `i_e_lost_harm`, `i_e_max_extra_pt_time` |
+| Tune the effect | `i_e_k_scale` (all cases), `i_e_care_start` / `i_e_care_end`; the constants on top of `submodels/effects.py` (incl. `ACCEPT_ZONE_MIN/MAX`, with or without groups); with fragility groups: `i_e_forced_harm`, `i_e_lost_harm`, `i_e_max_extra_pt_time` |
 | Change normalization years | `year` in `EthicalModel.Config` (`ETHICAL_YEAR` in `config_vars.py`); `AMPI_BASE_YEAR`, `AMPI_YEARS` in `utils/normalization.py` for `ampi_range` |
 
 The changes from `main` and where the old code went are in [REFACTORING.md](REFACTORING.md).

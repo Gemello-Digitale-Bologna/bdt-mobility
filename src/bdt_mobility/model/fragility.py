@@ -94,12 +94,21 @@ def ethics_behavior(
     inflow = inputs.group_weights * inputs.ts_inflow
     base = totals["total_base_inflow_group"]
     divisor = graph.where(base > 0.0, base, 1.0)
+    forced = behavior.expose.forced_share_euro_class
     return dict(
         group_drivers=base,
         paid_share_euro_class=Index(
             "paid share per group and euro level",
             graph.piecewise(
                 (fractions.fraction_rigid_euro_class_group * inflow, in_window), (0.0, True)
+            ).sum(axis=TIME_AXIS) / divisor,
+            axes=(FRAGILITY_GROUP_AXIS, ECL_AXIS),
+        ),
+        forced_share_euro_class=Index(
+            "forced share per group and euro level",
+            graph.piecewise(
+                (fractions.fraction_rigid_group * forced * inflow, in_window),
+                (0.0, True),
             ).sum(axis=TIME_AXIS) / divisor,
             axes=(FRAGILITY_GROUP_AXIS, ECL_AXIS),
         ),
@@ -121,13 +130,14 @@ def ethics_behavior(
 def ethics_behavior_by_area(
     city: dict[str, Index], outcomes: dict[str, Index], areas: pd.DataFrame
 ) -> dict[str, Index]:
-    """Inputs of :class:`BehaviorEffectModel` per area of origin, scaled by ``min(1, e_a / median e)``.
-
-    ``e_a``: trips into the ZOI per resident; the payers' euro-class mix stays city-wide.
-    """
+    """Inputs of :class:`BehaviorEffectModel` per area of origin, scaled by its trips per resident;
+    the payers' euro-class mix and forced part stay city-wide."""
     paid_ecl = city["paid_share_euro_class"]
     paid = paid_ecl.sum(axis=ECL_AXIS)
     mix = graph.where(paid > 0.0, paid_ecl / graph.where(paid > 0.0, paid, 1.0), 0.0)
+    forced = graph.where(
+        paid > 0.0, city["forced_share_euro_class"] / graph.where(paid > 0.0, paid, 1.0), 0.0
+    )
     per_resident = areas["sent_per_resident"].to_numpy(dtype=float)
     reached = per_resident > 0
     scale = np.minimum(1.0, per_resident / np.median(per_resident[reached])) if reached.any() else per_resident
@@ -141,6 +151,11 @@ def ethics_behavior_by_area(
         paid_share_euro_class=Index(
             "paid share per group, area and euro level",
             outcomes["paid_share"] * mix,
+            axes=(FRAGILITY_GROUP_AXIS, AREA_AXIS, ECL_AXIS),
+        ),
+        forced_share_euro_class=Index(
+            "forced share per group, area and euro level",
+            outcomes["paid_share"] * forced,
             axes=(FRAGILITY_GROUP_AXIS, AREA_AXIS, ECL_AXIS),
         ),
         time_shifted_share=outcomes["time_shifted_share"],
@@ -159,10 +174,8 @@ def area_outcomes(
     inputs: Any, ts: Any, behavior: Any, totals: dict[str, FragilityGroupIndex],
     area_origins: pd.DataFrame, areas: pd.DataFrame,
 ) -> dict[str, Index]:
-    """Per group and statistical area, the outcome shares of its trips into the ZOI.
-
-    Each area averages its origin zones, weighted by the drivers it sends; areas sending none get 0.
-    """
+    """Outcome shares of the trips into the ZOI per group and area: the mean of the area's origin
+    zones, weighted by the drivers it sends (0 if none)."""
     fractions, zone = behavior.outputs, behavior.expose
     in_window = (ts >= inputs.i_p_start_time) & (ts <= inputs.i_p_end_time)
     daily = inputs.ts_inflow.sum(axis=TIME_AXIS)
