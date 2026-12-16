@@ -116,7 +116,7 @@ class CareEthicalModel(Model):
         residents: Index
         # residents per zone and group: Σ share · residents of the area (uniform density)
         zone_residents: Index
-        # Harm terms per trip of the behavior effects (pay, time, mode, lost); empty otherwise
+        # Harm per trip of the behavior effects (pay, forced, time, mode, lost); empty otherwise
         harms: dict[str, Index] = field(default_factory=dict)
 
     @config
@@ -168,7 +168,10 @@ class CareEthicalModel(Model):
             )
             parts = behavior_effect.expose
             used_effect = behavior_effect.outputs.effect
-            harms = dict(pay=parts.pay_harm, time=parts.time_harm, mode=parts.mode_harm, lost=parts.lost_harm)
+            harms = dict(
+                pay=parts.pay_harm, forced=parts.forced_harm, time=parts.time_harm,
+                mode=parts.mode_harm, lost=parts.lost_harm,
+            )
         else:
             used_effect = effect.outputs.effect
         vulnerability = VulnerabilityModel(

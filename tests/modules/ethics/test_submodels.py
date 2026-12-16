@@ -471,7 +471,7 @@ def test_typed_indexes_reject_a_wrong_broadcast():
         AreaGroupIndex("missing group axes", per_area * 2.0)
 
 
-def _behavior_effect(flag=(0.0, 1.0), lost_harm=1.0, **shares):
+def _behavior_effect(flag=(0.0, 1.0), lost_harm=1.0, forced_harm=0.0, **shares):
     # Group 0 is outside the case and has its own numbers, which must not count. Shares per trip
     # of 50 and 100 daily trips: 40 of 100 pay, 20 shift, 10 + 10 switch, 10 are lost.
     per_group = lambda name, values: FragilityGroupIndex(name, np.asarray(values, dtype=float))  # noqa: E731
@@ -479,6 +479,10 @@ def _behavior_effect(flag=(0.0, 1.0), lost_harm=1.0, **shares):
         group_drivers=per_group("drivers", [50.0, 100.0]),
         paid_share_euro_class=Index(
             "paid", np.array([[1.0, 0.0], [0.4, 0.0]]), axes=(FRAGILITY_GROUP_AXIS, ECL_AXIS)
+        ),
+        # 30 of the 40 payers have no alternative
+        forced_share_euro_class=Index(
+            "forced", np.array([[1.0, 0.0], [0.3, 0.0]]), axes=(FRAGILITY_GROUP_AXIS, ECL_AXIS)
         ),
         time_shifted_share=per_group("time", [0.0, 0.2]),
         mode_shifted_share_zone=Index(
@@ -497,6 +501,7 @@ def _behavior_effect(flag=(0.0, 1.0), lost_harm=1.0, **shares):
             income_ref=Index("income ref", 5.5),
             i_b_p50_postponement=Index("mp", 0.5),
             i_b_p50_anticipation=Index("ma", 0.5),
+            i_e_forced_harm=Index("forced harm", forced_harm),
             i_e_lost_harm=Index("lost harm", lost_harm),
             i_e_max_extra_pt_time=Index("max extra", 60.0),
         ),
@@ -526,6 +531,14 @@ def test_behavior_effect_grows_with_the_harm_of_a_lost_trip():
     np.testing.assert_allclose(high - low, 10 / 100)
 
 
+def test_forced_payers_have_at_least_the_forced_harm():
+    base, forced = _behavior_effect(), _behavior_effect(forced_harm=0.5)
+    (low,), (high,) = (_evaluate(m, m.outputs.effect) for m in (base, forced))
+    # Burden 4/7 is already above 0.5; 2/10.5 is topped up for the 30 forced payers only
+    expected = np.broadcast_to([0.0, 30 / 100 * (0.5 - 2 / 10.5)], np.shape(high))
+    np.testing.assert_allclose(high - low, expected, atol=1e-12)
+
+
 def test_behavior_effect_per_area_weighs_groups_by_area_and_scales_by_exposure():
     # Two case groups; area 0 all group 1 (lost 0.1), area 1 half and half (group 2 lost 0.3).
     # Nothing else happens. Area 1 drives half as much into the ZOI.
@@ -535,6 +548,9 @@ def test_behavior_effect_per_area_weighs_groups_by_area_and_scales_by_exposure()
             "make-up", np.array([[0.5, 0.0], [0.5, 0.5], [0.0, 0.5]]), axes=(FRAGILITY_GROUP_AXIS, AREA_AXIS)
         ),
         paid_share_euro_class=ConstIndex("paid", np.zeros((3, 2)), axes=(FRAGILITY_GROUP_AXIS, ECL_AXIS)),
+        forced_share_euro_class=ConstIndex(
+            "forced", np.zeros((3, 2)), axes=(FRAGILITY_GROUP_AXIS, ECL_AXIS)
+        ),
         time_shifted_share=FragilityGroupIndex("time", np.zeros(3)),
         mode_shifted_share_zone=ConstIndex("mode", np.zeros((3, 2)), axes=(FRAGILITY_GROUP_AXIS, ZONE_PT_AXIS)),
         lost_share=ConstIndex(

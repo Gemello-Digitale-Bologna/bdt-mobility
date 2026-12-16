@@ -245,6 +245,24 @@ def test_elderly_rigid_share_has_a_floor(cls):
     assert lost[G["elderly"], T_FREE] < lost[G["non_fragile"], T_FREE]
 
 
+@pytest.mark.parametrize("cls", MODELS)
+def test_forced_payers_are_the_unskippable_trips_unwilling_to_pay(cls):
+    def forced(cost=COST):
+        model = _build(cls, "cordon-based", weights=SPREAD_WEIGHTS, unavoidable=0.3, cost=cost)
+        index = model.expose.forced_share_euro_class
+        return _get(_run(model), index, "fragility groups", "euro class level", "time")
+
+    share = forced()
+    willing = 0.5 ** (COST / P50_COST)
+    expected = SPLIT * 0.3 * (1 - willing) / (SPLIT * (0.3 + 0.7 * willing)).sum()
+    np.testing.assert_allclose(share[G["elderly"], :, T_FREE], expected, rtol=1e-12)
+    # Minors have no choice in the care windows only; nobody else is forced, nor without a fee
+    np.testing.assert_allclose(share[G["minors"], :, T_CARE], SPLIT * (1 - willing), rtol=1e-12)
+    np.testing.assert_allclose(share[G["minors"], :, T_FREE], 0.0, atol=1e-12)
+    np.testing.assert_allclose(share[G["non_fragile"]], 0.0, atol=1e-12)
+    np.testing.assert_allclose(forced(np.zeros(7)), 0.0, atol=1e-12)
+
+
 def test_elderly_and_income_compose_on_the_rigid_probability():
     model = _build(
         ParallelBehaviorModel,

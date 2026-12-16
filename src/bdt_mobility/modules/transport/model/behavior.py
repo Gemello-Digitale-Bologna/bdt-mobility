@@ -67,8 +67,9 @@ def _case_share(name: str, inputs: Any, kind: str) -> FragilityGroupTimeseriesIn
     return FragilityGroupTimeseriesIndex(name, 1 - kept)
 
 
-def _p_rigid_euro_class(inputs: Any) -> FragilityGroupTimeseriesEclIndex:
-    """Fee-driven rigid probability per group, p50_cost scaled per case, floored by unskippable trips."""
+def _p_rigid_euro_class(inputs: Any) -> tuple[Index, Index]:
+    """Fee-driven rigid probability per group, p50_cost scaled per case, floored by unskippable
+    trips; and its forced part: the unskippable trips that would not pay if they had a choice."""
     p50_cost = FragilityGroupIndex(
         "cost 50% threshold per group",
         inputs.i_b_p50_cost
@@ -77,12 +78,26 @@ def _p_rigid_euro_class(inputs: Any) -> FragilityGroupTimeseriesEclIndex:
         * inputs.i_b_cost_multiplier_elderly ** inputs.group_elderly,
     )
     floor = _case_share("unskippable trips per group", inputs, "unskippable")
-    return FragilityGroupTimeseriesEclIndex(
+    willing = graph.piecewise(
+        (0.0, p50_cost == 0), (np.e ** (inputs.i_p_cost / p50_cost * np.log(0.5)), True)
+    )
+    p_rigid = FragilityGroupTimeseriesEclIndex(
         "fraction of possibly rigid vehicles per group and euro level",
-        graph.piecewise(
-            (floor, p50_cost == 0),
-            (floor + (1 - floor) * np.e ** (inputs.i_p_cost / p50_cost * np.log(0.5)), True),
-        ),
+        floor + (1 - floor) * willing,
+    )
+    p_forced = FragilityGroupTimeseriesEclIndex(
+        "fraction of possibly rigid vehicles without a choice per group and euro level",
+        floor * (1 - willing),
+    )
+    return p_rigid, p_forced
+
+
+def _forced_euro_class(p_rigid: Index, p_forced: Index, inputs: Any) -> Index:
+    """Share of the rigid vehicles that pay for lack of alternatives, split by euro class."""
+    total = (p_rigid * inputs.euro_class_split).sum(axis=ECL_AXIS)
+    return FragilityGroupTimeseriesEclIndex(
+        "forced share of rigid vehicles per group and euro level",
+        graph.piecewise((p_forced * inputs.euro_class_split / total, total > 0), (0.0, True)),
     )
 
 
@@ -482,6 +497,8 @@ class ParallelBehaviorModel(Model):
         fraction_anticipating_zone: FragilityGroupZonePtTimeseriesIndex
         fraction_postponing_zone: FragilityGroupZonePtTimeseriesIndex
         fraction_lost_zone: FragilityGroupZonePtTimeseriesIndex
+        # Of the rigid vehicles, those paying for lack of alternatives
+        forced_share_euro_class: FragilityGroupTimeseriesEclIndex
 
     @config
     class Config:
@@ -496,7 +513,7 @@ class ParallelBehaviorModel(Model):
     ) -> tuple[Outputs, Expose]:
 
         # Possibly-rigid fractions per group and euro class
-        fraction_p_rigid_euro_class = _p_rigid_euro_class(inputs)
+        fraction_p_rigid_euro_class, fraction_p_forced = _p_rigid_euro_class(inputs)
 
         fraction_p_rigid = FragilityGroupTimeseriesIndex(
             "fraction of possibly rigid vehicles",
@@ -744,6 +761,9 @@ class ParallelBehaviorModel(Model):
                 fraction_anticipating_zone=fraction_anticipating_zone,
                 fraction_postponing_zone=fraction_postponing_zone,
                 fraction_lost_zone=fraction_lost_zone,
+                forced_share_euro_class=_forced_euro_class(
+                    fraction_p_rigid_euro_class, fraction_p_forced, inputs
+                ),
             ),
         )
 
@@ -869,6 +889,8 @@ class SequentialBehaviorModel(Model):
         fraction_anticipating_zone: FragilityGroupZonePtTimeseriesIndex
         fraction_postponing_zone: FragilityGroupZonePtTimeseriesIndex
         fraction_lost_zone: FragilityGroupZonePtTimeseriesIndex
+        # Of the rigid vehicles, those paying for lack of alternatives
+        forced_share_euro_class: FragilityGroupTimeseriesEclIndex
 
     @config
     class Config:
@@ -884,9 +906,10 @@ class SequentialBehaviorModel(Model):
 
         # Rigid fractions per group and euro class, then zone (identical across zones in sequential)
         # Paying comes first, so unskippable trips take no mode shift either (unlike parallel)
+        fraction_p_rigid_euro_class, fraction_p_forced = _p_rigid_euro_class(inputs)
         fraction_rigid_euro_class_group = FragilityGroupTimeseriesEclIndex(
             "fraction rigid vehicles per group and euro level",
-            (1 - inputs.i_p_fraction_exempted) * _p_rigid_euro_class(inputs) * inputs.euro_class_split,
+            (1 - inputs.i_p_fraction_exempted) * fraction_p_rigid_euro_class * inputs.euro_class_split,
         )
         unmovable = _case_share("unmovable trips per group", inputs, "unmovable")
 
@@ -1071,5 +1094,8 @@ class SequentialBehaviorModel(Model):
                 fraction_anticipating_zone=fraction_anticipating_zone,
                 fraction_postponing_zone=fraction_postponing_zone,
                 fraction_lost_zone=fraction_lost_zone,
+                forced_share_euro_class=_forced_euro_class(
+                    fraction_p_rigid_euro_class, fraction_p_forced, inputs
+                ),
             ),
         )

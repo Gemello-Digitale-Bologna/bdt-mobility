@@ -97,6 +97,9 @@ i_e_k_scale = Index("ethical k_scale", 1.0)
 # Minors care windows [hour of day]: school entry, lunch and exit; assumed school times, no validation
 i_e_care_start = CareWindowIndex("care window start", np.array([7.0, 12.0, 15.0]))
 i_e_care_end = CareWindowIndex("care window end", np.array([9.0, 13.0, 16.0]))
+# Behavior effects (fragility groups): least harm of paying for lack of alternatives [0-1];
+# 0 = only the ticket burden; placeholder, not above i_e_lost_harm; no validation
+i_e_forced_harm = Index("harm of a trip without alternatives", 0.0)
 # Behavior effects (fragility groups): harm of a lost trip relative to a fully unacceptable fee
 # [0-1]; placeholder guess, to tune (sensitivity, expert check); no validation
 i_e_lost_harm = Index("harm of a lost trip", 1.0)
@@ -108,6 +111,7 @@ ethical_params = {
     "i_e_k_scale": i_e_k_scale,
     "i_e_care_start": i_e_care_start,
     "i_e_care_end": i_e_care_end,
+    "i_e_forced_harm": i_e_forced_harm,
     "i_e_lost_harm": i_e_lost_harm,
     "i_e_max_extra_pt_time": i_e_max_extra_pt_time,
     "i_e_mpi_weights_elderly": ELDERLY.mpi_weights,

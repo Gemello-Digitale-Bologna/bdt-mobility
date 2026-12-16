@@ -647,7 +647,9 @@ def _harms(m, overrides):
 
 
 def test_behavior_directions():
-    from bdt_mobility.model.config_vars import i_b_unskippable_elderly, i_e_care_end, i_e_care_start, i_p_cost
+    from bdt_mobility.model.config_vars import (
+        i_b_unskippable_elderly, i_e_care_end, i_e_care_start, i_e_forced_harm, i_p_cost,
+    )
 
     m = _behavior_model()
     base = _harms(m, None)
@@ -662,6 +664,12 @@ def test_behavior_directions():
     rigid = _harms(m, {i_b_unskippable_elderly: 0.8})
     assert rigid["elderly"]["pay"] > base["elderly"]["pay"]
     assert rigid["elderly"]["lost"] < base["elderly"]["lost"]
+    # Having no alternative counts only when asked, and leaves the pay term alone
+    forced = _harms(m, {i_e_forced_harm: 1.0})
+    assert all(base[case]["forced"] == 0 for case in base)
+    assert all(forced[case]["forced"] > 0 for case in base)
+    assert forced["minors"]["delta"] > base["minors"]["delta"]
+    assert forced["minors"]["pay"] == pytest.approx(base["minors"]["pay"])
 
 
 def test_case_delta_mpis_are_never_summed():
