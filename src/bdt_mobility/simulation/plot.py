@@ -245,3 +245,62 @@ def plot_ethics_map(values_by_zone, *, label, column, year, year_label="anno"):
         coloraxis_colorbar_title_text=None,
     )
     return fig
+
+
+def plot_area_map(areas, values_by_area, *, label, column, year, flagged=(), flagged_label="",
+                  year_label="anno"):
+    """Choropleth of per-area ethics values (area code -> value; NaN or missing: blank), with a
+    marker on the ``flagged`` areas."""
+    gdf = areas.copy().set_index("code")
+    gdf[column] = gdf.index.map(values_by_area)
+    gdf[year_label] = year
+    fig = px.choropleth_map(
+        gdf,
+        geojson=gdf.geometry,
+        locations=gdf.index,
+        color=column,
+        hover_name="name",
+        hover_data={year_label: True, column: True},
+        labels={column: label},
+        center={"lat": 44.4949, "lon": 11.3426},
+        map_style=_map_style(),
+        zoom=10.6,
+        opacity=0.55,
+        color_continuous_scale="Reds",
+    )
+    marked = gdf.loc[gdf.index.isin(list(flagged))]
+    if len(marked):
+        points = marked.geometry.representative_point()
+        fig.add_scattermap(lat=points.y, lon=points.x, mode="markers",
+                           marker=dict(size=9, color=_ink()), name=flagged_label,
+                           hovertext=marked["name"], showlegend=True)
+    fig.update_layout(
+        height=600,
+        margin=dict(l=20, r=20, t=40, b=20),
+        hoverlabel=dict(bordercolor="gray"),
+        coloraxis_colorbar_title_text=None,
+        legend=dict(yanchor="bottom", y=0.01, xanchor="left", x=0.01),
+    )
+    return fig
+
+
+def plot_bar_graph(categories, series, *, unit, stack=False, colors=None):
+    """Horizontal bars, one trace per ``series`` entry (name -> values per category)."""
+    fig = go.Figure()
+    # Reds, as in the maps; darker first
+    colors = colors or px.colors.sequential.Reds[::-1][1::2]
+    for (name, values), color in zip(series.items(), colors):
+        fig.add_trace(go.Bar(y=categories, x=values, name=name, orientation="h",
+                             marker_color=color, hovertemplate="%{x:.2f} " + unit))
+    fig.update_layout(
+        height=120 + 25 * len(categories) * (1 if stack else max(len(series), 1)),
+        margin=dict(l=20, r=20, t=90 if stack else 40, b=20),
+        barmode="stack" if stack else "group",
+        showlegend=len(series) > 1,
+        hoverlabel=dict(bordercolor="gray"),
+        legend=dict(traceorder="normal", yanchor="bottom", y=1.05, xanchor="right", x=1.0,
+                    orientation="h"),
+        xaxis=dict(title=dict(text=unit), ticks="outside", linewidth=1, mirror=True, showgrid=True),
+        yaxis=dict(autorange="reversed", automargin=True, linewidth=1, mirror=True),
+    )
+    return fig

@@ -84,6 +84,14 @@ The ethics module is disabled by default in the model and dashboard; enable it w
 `"enable_ethics": True` in `config_params` (`src/bdt_mobility/model/config_vars.py`).
 The ethics extraction steps always run as part of the extraction pipeline.
 
+### Fragility groups
+
+`"fragility_groups": True` (default `False`) splits the drivers into fragility groups, each origin
+zone with its own group make-up from the ethics data (extraction steps 02, 03, 04, 06). The
+transport KPIs then change; with `enable_ethics` the ethics effects come from what each group does,
+per statistical area of origin, and the dashboard shows the per-area map and a fragility groups
+section. One default evaluation (100 samples) peaks at about 8.5 GB with both on (6 GB without).
+
 ## Optional checks
 
 ### Tests

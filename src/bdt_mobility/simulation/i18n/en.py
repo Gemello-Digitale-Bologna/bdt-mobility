@@ -161,6 +161,54 @@ ethical_citizenship_italiani = "Italians"
 ethical_citizenship_stranieri = "Foreigners"
 ethical_delta_mpi_header = "\u0394MPI {case} \u2014 {slice} ({year})"
 ethical_delta_mpi_label = "\u0394MPI {case}"
+ethical_map_view = "Map:"
+ethical_map_areas = "Statistical areas"
+ethical_map_zones = "Zones inside the ZOI"
+ethical_mode_behavior = (
+    "Effects from what the drivers of each statistical area do in the simulation (area of "
+    "origin)."
+)
+ethical_relative_note = (
+    "Compare areas, groups and policies: the size of \u0394MPI depends on placeholder "
+    "parameters."
+)
+ethical_attributed = (
+    "{share:.0%} of the ZOI inflow comes from statistical areas with data; the rest (outside "
+    "Bologna or without data) is not in the MPI."
+)
+ethical_not_exposed = (
+    "Blank: areas sending no drivers into the ZOI ({n}, not affected) or without data. Dots: "
+    "less reliable attribution."
+)
+ethical_flagged = "Less reliable (more trips than residents, or top 10% exposure)"
+ethical_area = "Statistical area"
+ethical_area_code = "Area code"
+
+
+# ===========================================================================
+# Fragility groups
+# ===========================================================================
+
+group_header = "Fragility groups"
+group_select_view = "View:"
+group_view_case = "Fragility case"
+group_view_group = "Fragility group"
+group_case_note = "NOTE: cases overlap, a driver can belong to more than one case."
+group_non_fragile = "Non-fragile"
+group_behavior_header = "How trips react (% of each row's trips)"
+group_lost = "Lost"
+group_mode_shifted = "Mode shift"
+group_time_shifted = "Time shift"
+group_paid = "Pay"
+group_unaffected = "Not affected (exempt or off-hours)"
+group_welfare_header = "Welfare loss per intended trip"
+group_welfare = "\u20ac per trip"
+group_welfare_income = "\u20ac per trip, relative to income"
+group_welfare_note = (
+    "Fees paid, plus half the fee for every trip that was shifted or lost (rule of half). "
+    "Income-fragile rows are divided by their relative income ({ratio:.2f} of the city median)."
+)
+group_table = "Indicators per group"
 
 # ===========================================================================
 # Plot labels (used in view.py)

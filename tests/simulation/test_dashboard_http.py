@@ -26,9 +26,7 @@ def _clear_caches():
     st.cache_data.clear()
 
 
-@pytest.fixture
-def backend(monkeypatch):
-    backend = FakeBackend()
+def _serve(monkeypatch, backend):
     monkeypatch.setattr(registry, "BACKEND_REGISTRY", {"bologna": lambda: backend})
     registry.reset()
     real = http_adapter.HttpAdapter
@@ -42,6 +40,16 @@ def backend(monkeypatch):
         finally:
             _clear_caches()
             registry.reset()
+
+
+@pytest.fixture
+def backend(monkeypatch):
+    yield from _serve(monkeypatch, FakeBackend())
+
+
+@pytest.fixture
+def groups_backend(monkeypatch):
+    yield from _serve(monkeypatch, FakeBackend(groups=True))
 
 
 @pytest.fixture
@@ -130,3 +138,43 @@ def test_model_failure_during_session_shows_a_message(backend, monkeypatch):
     at.slider(key="exempted vehicles %").set_value(0.30).run()
     assert not at.exception
     assert at.error and "servizio di simulazione" in at.error[0].value
+
+
+def _map_view(at):
+    return next((s for s in at.selectbox if s.label == "Mappa:"), None)
+
+
+def test_no_area_map_without_fragility_groups(backend):
+    at = _app()
+    at.run()
+    assert _map_view(at) is None
+
+
+def test_area_map_over_http(groups_backend):
+    at = _app()
+    at.run()
+    assert not at.exception
+    assert _map_view(at).value == "areas"
+    captions = [c.value for c in at.caption]
+    assert any("Il 40%" in c for c in captions)
+    assert any("(1, non coinvolte)" in c for c in captions)  # area 12 sends no drivers
+    _map_view(at).set_value("zones").run()
+    assert not at.exception
+    assert not any("non coinvolte" in c.value for c in at.caption)
+
+
+def test_groups_section_over_http(groups_backend):
+    at = _app()
+    at.run()
+    assert not at.exception
+    view = next(s for s in at.selectbox if s.label == "Vista:")
+    assert view.value == "case" and any("si sovrappongono" in c.value for c in at.caption)
+    view.set_value("group").run()
+    assert not at.exception
+    assert not any("si sovrappongono" in c.value for c in at.caption)
+
+
+def test_no_groups_section_without_fragility_groups(backend):
+    at = _app()
+    at.run()
+    assert not any(s.label == "Vista:" for s in at.selectbox)

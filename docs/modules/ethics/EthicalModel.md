@@ -16,7 +16,7 @@ each subgroup of those populations.
 | **column** | The data column of one indicator for one group of its axes | `single_parents_18y_female_stranieri` |
 | **case** | A fragile population, defined by its indicators | elderly, minors, income |
 | **indicator axis** | `Case.axis`, one per case; its positions are the case's indicators, in the order of `Case.labels` | `elderly indicators`: `ultra80`, …, `care_on_their_own` |
-| **effect** | How the policy reaches a case | care time, ticket burden |
+| **effect** | How the policy reaches a case | care time, ticket burden; with fragility groups, the expected harm per trip |
 
 The indicators of a case are one Index over (area, the case's indicators, gender, citizenship),
 the weights one Index per kind over the case's indicators, and the sums over indicators are
@@ -40,7 +40,7 @@ Indicators are of two kinds, by modelling rule, enforced by the types:
 | --- | --- | --- |
 | elderly | `CareEthicalModel(fixed_overlap=True)` | care time, with a fixed overlap: no care windows |
 | minors | `CareEthicalModel` | care time: the policy window against the care windows |
-| income | `TicketBurdenEthicalModel` | ticket burden: the ticket cost against the acceptable cost of each group's income (`TICKET_INCOME`), net of the exempt families (`TICKET_EXEMPT`) |
+| income | `TicketBurdenEthicalModel` | ticket burden: the ticket cost on the acceptable band scaled by each group's income (`TICKET_INCOME`), net of the exempt families (`TICKET_EXEMPT`) |
 
 Elderly has no citizenship indicator, so its values are the same along that axis and the
 dashboard shows only its gender selector (`Case.axes`).
@@ -59,7 +59,44 @@ dashboard shows only its gender selector (`Case.axes`).
   the average area of the whole population; a group structurally more vulnerable is above 1.
   The ticket burden case uses `v = 1`.
 
-Together: `ΔMPI = k · effect · v · Σ mpi_weight · sensibility · x`.
+Together: `ΔMPI = k · effect · v · Σ mpi_weight · sensibility · x`. It is linear in `k`, one value
+for every case: `k` sets the unit, not any ranking between areas, groups, cases or policies.
+
+## Behavior effects (fragility groups)
+
+`config_params["fragility_groups"]` picks where the effect comes from:
+
+| `fragility_groups` | Effect |
+| --- | --- |
+| `False` (default) | the effects above, from the policy parameters, as if every driver behaved alike |
+| `True` | `BehaviorEffectModel`: the expected harm per trip of the case's fragility groups, from what they do in the transport model, per area of origin |
+
+With fragility groups, every trip of the daily inflow of the groups carrying the case's flag ends in one
+outcome, and `effect = exposure · Σ_k share_k · h_k`, in 0–1:
+
+| Outcome k | Harm `h_k` |
+| --- | --- |
+| pay | the ticket burden on the cell's acceptable band: `clip((fee − 4 € · r) / (7 € · r), 0, 1)`, `r = income / income_ref` (`ACCEPT_ZONE_MIN/MAX`), per euro class of the payers |
+| time shift | median shift hours / `MAX_AVAILABILITY_HOURS` |
+| mode shift | `min(1, extra PT minutes of the origin zone / i_e_max_extra_pt_time)` |
+| lost | `i_e_lost_harm` |
+| pay for lack of alternatives | at least `i_e_forced_harm`: `max(h_pay, i_e_forced_harm)` (default 0: as pay) |
+| exempt, outside the policy window | 0 |
+
+A trip pays for lack of alternatives when it can't be skipped (`i_b_unskippable_*`) and its driver would
+not pay the fee with a choice: `r · (1 − 0.5^(fee / p50))` of the trips that may pay. `harms.forced` is
+the top-up over its ticket burden, so no trip counts twice.
+
+The cases differ only in which groups they read (`group_flag(case)`); a group with two flags counts
+in both cases, so **case ΔMPIs must never be summed**. The shares are per area of origin: each
+area's drivers, from the outcomes of the origin zones they leave from (`m.expose.area_outcomes`),
+the groups weighted by the area's make-up; `exposure = min(1, e_a / median e)`, `e_a` the trips into
+the ZOI per resident. Areas sending no drivers get 0.
+
+The harm terms are in `m.ethical.expose.<case>.harms` (`pay`, `forced`, `time`, `mode`, `lost`, before the
+exposure scale; empty without fragility groups). The values of `i_e_k_scale`, `i_e_forced_harm`, `i_e_lost_harm` and
+`i_e_max_extra_pt_time` are placeholders: read the results as relative (which areas, groups,
+policies fare worse), not as absolute ΔMPI.
 
 ## Files
 
@@ -193,14 +230,16 @@ CareEthicalModel (elderly, minors)        Inputs: i_p_* policy window, i_b_* beh
   [H.3] VulnerabilityModel                v = Σ w · x relative to the mean area of the total
   [H.4] MpiModel                          x' = x · (1 + k · effect · sensibility · v)
                                           Σ w · x (baseline) and Σ w · x' (modified); ΔMPI
+  [H.2'] BehaviorEffectModel            fragility_groups on: expected harm per trip, replaces [H.2]
   [H.6] MpiLevelsModel                    thresholds of the fragility levels 0–4: center ± 0.5σ / ± 1σ,
                                           center the MPI of the reference area, σ over the areas
   [H.5] ProjectionModel                   ΔMPI, baseline and modified MPI per area → zones,
                                           Σ w · area / Σ w, w = share · residents of the group
 TicketBurdenEthicalModel (income)         Inputs: i_p_cost, euro class split, indicators, weights, k
   [H.1] NormalizationModel                as above
-  [H.2] TicketBurdenEffectModel           ticket cost against the acceptable cost of each group's income
+  [H.2] TicketBurdenEffectModel           ticket cost on the acceptable band scaled by each group's income
                                           (indicators median_income and perfam_r60, not normalized)
+  [H.2'] BehaviorEffectModel            as above
   [H.4] MpiModel                          as above, with v = 1
   [H.6] MpiLevelsModel                    as above
   [H.5] ProjectionModel                   as above
@@ -215,7 +254,8 @@ the sub-models of a case are in `m.ethical.expose.<case>`:
 | --- | --- |
 | `NormalizationModel` | `normalized_indicators` |
 | `CareTimeEffectModel` | `effect`, `overlap_factor`, `flexibility`, `median_shift_hours` |
-| `TicketBurdenEffectModel` | `effect`, `accept_cost`, `burden_per_euro_class`, `burden` (before the exempt share) |
+| `TicketBurdenEffectModel` | `effect`, `burden_per_euro_class`, `burden` (before the exempt share) |
+| `BehaviorEffectModel` | `effect`, `harms` (`pay`, `time`, `mode`, `lost`) |
 | `VulnerabilityModel` (care cases) | `vulnerability`, `vulnerability_score` |
 | `MpiModel` | `area_delta_mpi`, `baseline_mpi`, `modified_normalized_indicators`, `modified_mpi` |
 
@@ -246,6 +286,9 @@ None of these rebuild the model:
 | an area had other indicators | `{m.inputs.ethical_indicators["elderly"]: array}`, the default from `.concrete_default` with some entries changed |
 | other weights | `{m.inputs.i_e_sensibility_weights_minors: array}`, one value per indicator of the case |
 | a stronger or weaker effect | `i_e_k_scale`, `i_e_care_start` / `i_e_care_end` |
+| a lost trip or a slow PT trip weighs more | `i_e_lost_harm`, `i_e_max_extra_pt_time` (fragility groups) |
+| having no alternative to paying is a harm | `i_e_forced_harm` (0–1, fragility groups) |
+| low-income families are exempt | `i_p_low_income_exempted` (0–1, fragility groups) |
 
 ## Extending and tuning
 
@@ -258,7 +301,7 @@ None of these rebuild the model:
 | Add an effect type | an effect sub-model in `submodels/effects.py` and a case model that uses it, like `TicketBurdenEthicalModel` |
 | Add a group axis | a `DomainAxis` and its `IntEnum` (`TOTAL = 0`) in `POPULATION` in `model/axis.py`; its columns in the steps; i18n `ethical_select_{axis}`, `ethical_{axis}_{member}` (lowercase, `total` included) |
 | Change a default weight | the indicator's field in `cases.py` |
-| Tune the effect | `i_e_k_scale` (all cases), `i_e_care_start` / `i_e_care_end`; the constants on top of `submodels/effects.py` |
+| Tune the effect | `i_e_k_scale` (all cases), `i_e_care_start` / `i_e_care_end`; the constants on top of `submodels/effects.py` (incl. `ACCEPT_ZONE_MIN/MAX`, with or without groups); with fragility groups: `i_e_forced_harm`, `i_e_lost_harm`, `i_e_max_extra_pt_time` |
 | Change normalization years | `year` in `EthicalModel.Config` (`ETHICAL_YEAR` in `config_vars.py`); `AMPI_BASE_YEAR`, `AMPI_YEARS` in `utils/normalization.py` for `ampi_range` |
 
 The changes from `main` and where the old code went are in [REFACTORING.md](REFACTORING.md).

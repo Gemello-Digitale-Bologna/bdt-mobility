@@ -175,6 +175,8 @@ class PathRegistry:
     QUALITY_OF_LIFE_SURVEY = ANALYSIS_OUTPUTS / "quality_of_life_survey.parquet"
     SURVEY_INDICATORS = ANALYSIS_OUTPUTS / "survey_indicators.parquet"
     MAP_AS_ZONEPUMS = ANALYSIS_OUTPUTS / "map_as_zonepums.parquet"
+    # Same crosswalk for the parts of the OD zones outside the ZOI (driver-weighted group shares).
+    MAP_AS_ZONEPUMS_OUTSIDE = ANALYSIS_OUTPUTS / "map_as_zonepums_outside.parquet"
     # Ethics partials (extraction/step_03..step_08), read by modules/ethics/model/utils/data_loader.py.
     FRAGILITY_INDEX_BY_AREA = ETHICS_OUTPUTS / "fragility_index_by_area.parquet"
     POPULATION_BY_AREA = ETHICS_OUTPUTS / "population_by_area.parquet"

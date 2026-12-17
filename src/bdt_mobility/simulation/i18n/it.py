@@ -165,6 +165,57 @@ ethical_citizenship_italiani = "Italiani"
 ethical_citizenship_stranieri = "Stranieri"
 ethical_delta_mpi_header = "\u0394MPI {case} \u2014 {slice} ({year})"
 ethical_delta_mpi_label = "\u0394MPI {case}"
+ethical_map_view = "Mappa:"
+ethical_map_areas = "Aree statistiche"
+ethical_map_zones = "Zone dentro la ZOI"
+ethical_mode_behavior = (
+    "Effetti da ciò che fanno nella simulazione i conducenti di ogni area statistica (area di "
+    "origine)."
+)
+ethical_relative_note = (
+    "Confrontare aree, gruppi e policy: l'ampiezza del \u0394MPI dipende da parametri "
+    "provvisori."
+)
+ethical_attributed = (
+    "Il {share:.0%} dei flussi in ingresso nella ZOI viene da aree statistiche con dati; il "
+    "resto (fuori Bologna o senza dati) non entra nell'MPI."
+)
+ethical_not_exposed = (
+    "In bianco: aree che non mandano conducenti nella ZOI ({n}, non coinvolte) o senza dati. "
+    "Punti: attribuzione meno affidabile."
+)
+ethical_flagged = "Meno affidabile (più viaggi che residenti, o nel 10% più esposto)"
+ethical_area = "Area statistica"
+ethical_area_code = "Codice area"
+
+
+# ===========================================================================
+# Fragility groups
+# ===========================================================================
+
+group_header = "Gruppi di fragilit\u00e0"
+group_select_view = "Vista:"
+group_view_case = "Caso di fragilit\u00e0"
+group_view_group = "Gruppo di fragilit\u00e0"
+group_case_note = (
+    "NOTA: i casi si sovrappongono, un conducente pu\u00f2 appartenere a pi\u00f9 casi."
+)
+group_non_fragile = "Non fragili"
+group_behavior_header = "Come reagiscono gli spostamenti (% degli spostamenti di ogni riga)"
+group_lost = "Persi"
+group_mode_shifted = "Cambio modale"
+group_time_shifted = "Spostamento orario"
+group_paid = "Pagano"
+group_unaffected = "Non coinvolti (esenti o fuori orario)"
+group_welfare_header = "Perdita di benessere per spostamento previsto"
+group_welfare = "\u20ac per spostamento"
+group_welfare_income = "\u20ac per spostamento, rispetto al reddito"
+group_welfare_note = (
+    "Tariffe pagate, pi\u00f9 met\u00e0 della tariffa per ogni spostamento anticipato, "
+    "posticipato, cambiato di modo o perso (regola della met\u00e0). Le righe a reddito fragile"
+    " sono divise per il reddito relativo ({ratio:.2f} della mediana cittadina)."
+)
+group_table = "Indicatori per gruppo"
 
 # ===========================================================================
 # Plot labels (used in view.py)

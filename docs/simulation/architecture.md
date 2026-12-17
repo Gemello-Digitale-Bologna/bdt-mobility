@@ -21,7 +21,7 @@ src/bdt_mobility/simulation/
 │  Streamlit dashboard · MobilityAdapter (LocalAdapter | HttpAdapter)    │
 ├────────────────────────────────────────────────────────────────────────┤
 │  REST API — bdt_mobility.simulation.api    (only used by HttpAdapter)  │
-│  FastAPI · /models/{model_key}/schema|zones|evaluate · /health         │
+│  FastAPI · /models/{model_key}/schema|zones|areas|evaluate · /health   │
 ├────────────────────────────────────────────────────────────────────────┤
 │  Computation backend — bdt_mobility.simulation.backend                 │
 │  MobilityBackend · MobilityEvaluator (CDT ModelEvaluator) · outputs    │
@@ -38,11 +38,11 @@ the backend and its frontends: no `Index` objects, no `EvaluationResult`.
 
 | Module | Contents |
 |---|---|
-| `backend.py` | `MobilityBackend`, `load_zones()` |
+| `backend.py` | `MobilityBackend`, `load_zones()`, `load_areas()` |
 | `evaluator.py` | `MobilityEvaluator` (CDT `ModelEvaluator`), `MobilityModelOutput` (CDT `ModelOutput`) |
 | `parameters.py` | `MobilityParameterMeta`, `build_parameter_schema()`, `parameter_indexes()`, `validate_overrides()` |
 | `errors.py` | `InvalidParameters` (no dependencies) |
-| `output.py` | `MobilityOutput`, `MetricSeries`, `EthicsMap`, `METRICS`, `ethics_group` (numpy only) |
+| `output.py` | `MobilityOutput`, `MetricSeries`, `EthicsMap`, `METRICS`, `GROUP_VIEWS`, `ethics_group` (numpy only) |
 | `presentation.py` | KPI groups and display names |
 
 ### Scenario-runner protocol of CDT
@@ -53,7 +53,7 @@ The evaluation follows the scenario-runner protocol of `civic_digital_twins`
 - `MobilityEvaluator(ModelEvaluator)` provides the model-specific parts:
   `input_schema()` (the parameter schema, keyed by `Index.name`), `eval_functions`
   (`MOBILITY_FUNCTIONS` of the model), `make_scenario()` (validated overrides →
-  `Scenario`, via `build_scenario`) and `post_process()` (series, KPIs, ethics maps).
+  `Scenario`, via `build_scenario`) and `post_process()` (series, KPIs, ethics maps, group outputs).
   The lifecycle comes from the library: `evaluate(scenario, config)`,
   `start()`/`extend()`/`resume()` for incremental and resumable runs, `run_async()`,
   `get_index_diffs()`, `get_model_values()`.
@@ -72,6 +72,7 @@ backend = MobilityBackend()                 # config_params from bdt_mobility.mo
 backend.parameter_schema(lang="it")         # list[MobilityParameterMeta]
 backend.schema(lang="it")                   # {"metadata": {...}, "indexes": [...]}
 backend.zones()                             # GeoDataFrame: index, id_zone, name, geometry
+backend.areas()                             # GeoDataFrame: code, name, geometry (statistical areas)
 backend.evaluate({"start time": 28800})     # MobilityOutput
 backend.evaluator, backend.eval_config      # the CDT evaluator and its EvaluationConfig
 ```
@@ -127,6 +128,15 @@ failure of the model.
   schema), joined by `ethics_group`, e.g. `"female/total"`: a case has the groups of the axes it
   carries (`ethical_cases`), `total` on the others.
 
+With `fragility_groups` on (else `None`):
+
+- `group_kpis`: `{view: {row: {kpi: value}}}` of `compute_group_kpis()`, view `group` (disjoint
+  groups, they sum to `kpis`) or `case` (overlapping cases: never sum them); `income_ratio`;
+- with `enable_ethics` too: `ethics_areas`, as `ethics` but keyed by statistical-area code (NaN
+  where the area sends no drivers into the ZOI), `flagged_areas` (less reliable attribution:
+  more trips than residents, or the top 10 % exposure) and `attributed_share` (share of the ZOI
+  inflow coming from areas with data).
+
 `output.py` imports only numpy, so the HTTP dashboard can build these objects from JSON
 without loading the model.
 
@@ -144,9 +154,10 @@ keyed by `{model_key}`; `bdt_mobility.simulation.api.registry` maps keys to back
 | Endpoint | Description |
 |---|---|
 | `GET /models` | `[{key, title}]` |
-| `GET /models/{model_key}/schema?lang=it\|en` | `{metadata: {kpi_groups, ethics_enabled, ethical_year, ethical_cases, ethical_axes, ensemble_size}, indexes: [parameter, ...]}` |
+| `GET /models/{model_key}/schema?lang=it\|en` | `{metadata: {kpi_groups, ethics_enabled, fragility_groups, ethical_year, ethical_cases, ethical_axes, ensemble_size}, indexes: [parameter, ...]}` |
 | `GET /models/{model_key}/zones` | GeoJSON FeatureCollection (lat/long); properties `index`, `id_zone`, `name` |
-| `POST /models/{model_key}/evaluate` | `{param_overrides: {name: value}}` → `{series, kpis, ethics}` (as `MobilityOutput`, plain JSON lists; non-finite values as `null`) |
+| `GET /models/{model_key}/areas` | GeoJSON FeatureCollection of the statistical areas (lat/long); properties `code`, `name` |
+| `POST /models/{model_key}/evaluate` | `{param_overrides: {name: value}}` → `{series, kpis, ethics, group_kpis, income_ratio, ethics_areas, flagged_areas, attributed_share}` (as `MobilityOutput`, plain JSON lists; non-finite values as `null`) |
 | `GET /health/live` | `200` while the process answers |
 | `GET /health/ready` | `200` once every backend is built (see below) |
 
@@ -180,7 +191,7 @@ the model build with a startup probe (or a generous initial delay) on `/health/l
 
 | Module | Contents |
 |---|---|
-| `adapter.py` | `MobilityAdapter` (abstract: `schema(lang)`, `zones()`, `run(overrides)`), `ParameterSpec`, `DashboardSchema`, `AdapterError` |
+| `adapter.py` | `MobilityAdapter` (abstract: `schema(lang)`, `zones()`, `areas()`, `run(overrides)`), `ParameterSpec`, `DashboardSchema`, `AdapterError` |
 | `local_adapter.py` | `LocalAdapter`: wraps `MobilityBackend` in-process |
 | `http_adapter.py` | `HttpAdapter`: calls the REST API with `httpx` |
 | `dashboard.py` | Streamlit app; picks the adapter from `BDT_MOBILITY_API_URL` |
@@ -199,7 +210,9 @@ new configuration is picked up without restarting the dashboard.
 In HTTP mode the dashboard process imports neither `bdt_mobility.model` nor
 `civic_digital_twins`, and the API does not import Streamlit (both checked by
 `tests/simulation/test_adapters.py`). For the same reason the Δ-MPI maps are computed by
-the backend and drawn by `plot.plot_ethics_map` from plain per-zone values.
+the backend and drawn by `plot.plot_ethics_map` (per zone) or `plot.plot_area_map` (per
+statistical area, with fragility groups) from plain values. With fragility groups the simulation
+page also shows `ui/components/groups.py`: trip outcomes, welfare loss and KPIs per group.
 
 ## Tests
 
