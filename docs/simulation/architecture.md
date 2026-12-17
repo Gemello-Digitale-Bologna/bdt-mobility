@@ -210,7 +210,9 @@ new configuration is picked up without restarting the dashboard.
 In HTTP mode the dashboard process imports neither `bdt_mobility.model` nor
 `civic_digital_twins`, and the API does not import Streamlit (both checked by
 `tests/simulation/test_adapters.py`). For the same reason the Δ-MPI maps are computed by
-the backend and drawn by `plot.plot_ethics_map` from plain per-zone values.
+the backend and drawn by `plot.plot_ethics_map` (per zone) or `plot.plot_area_map` (per
+statistical area, with fragility groups) from plain values. With fragility groups the simulation
+page also shows `ui/components/groups.py`: trip outcomes, welfare loss and KPIs per group.
 
 ## Tests
 
