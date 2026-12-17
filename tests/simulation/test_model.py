@@ -263,14 +263,15 @@ def test_ethics_disabled_by_default():
     )
     m = MobilityModel(config=config, inputs=inputs)
 
-    assert config.ethical_projection is None
-    assert m.ethical == {}
-    assert m.expose.ethical_elderly_none_delta_mpi == {}
+    assert config.ethical_data is None
+    assert m.ethical is None
+    assert m.expose.ethical_delta_mpi == {}
 
 
 def test_ethics_enabled(m):
-    assert set(m.ethical) == {"elderly", "minors", "income"}
-    assert len(m.expose.ethical_elderly_none_delta_mpi) > 0
+    from bdt_mobility.modules.ethics.model import CASES
+
+    assert set(m.ethical.outputs.delta_mpi) == set(m.expose.ethical_delta_mpi) == set(CASES)
 
 
 if __name__ == "__main__":

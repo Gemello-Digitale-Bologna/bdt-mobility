@@ -56,6 +56,8 @@ class SchemaMetadata(BaseModel):
     kpi_groups: list[KpiGroup]
     ethics_enabled: bool
     ethical_year: int
+    ethical_cases: dict[str, list[str]]
+    ethical_axes: dict[str, list[str]]
     ensemble_size: int
 
 
@@ -114,7 +116,8 @@ class EvaluateResponse(BaseModel):
 
     ``series`` is keyed by metric (``inflow``, ``traffic``, ``emissions``);
     zone rows are in the order of ``GET /models/{model_key}/zones``.
-    ``ethics`` is ``{case: {gender: map}}``, or ``null`` when disabled.
+    ``ethics`` is ``{case: {group: map}}`` (group as ``"female/total"``, one group per
+    ``ethical_axes`` of the schema), or ``null`` when disabled.
     """
 
     series: dict[str, MetricSeriesModel]

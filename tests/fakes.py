@@ -65,8 +65,8 @@ def fake_output(scale: float = 1.0, ethics: bool = True) -> MobilityOutput:
     kpis = {"Base inflow [veh/day]": 178696, "Average cost [€/day]": 3.91 * scale}
     maps = None
     if ethics:
-        maps = {"elderly": {"None": EthicsMap("I_delta_MPI_elderly",
-                                              {0: 0.1, 1: float("nan"), 2: -0.2})}}
+        maps = {"elderly": {"total/total": EthicsMap("I_delta_MPI_elderly",
+                                                     {0: 0.1, 1: float("nan"), 2: -0.2})}}
     return MobilityOutput(series=series, kpis=kpis, ethics=maps)
 
 
@@ -90,7 +90,10 @@ class FakeBackend:
     def schema(self, lang="it"):
         return {
             "metadata": {"kpi_groups": kpi_groups(lang), "ethics_enabled": self.ethics_enabled,
-                         "ethical_year": 2023, "ensemble_size": 10},
+                         "ethical_year": 2023, "ensemble_size": 10,
+                         "ethical_cases": {"elderly": []},
+                         "ethical_axes": {"gender": ["total", "male", "female"],
+                                          "citizenship": ["total", "italiani", "stranieri"]}},
             "indexes": self.parameter_schema(lang),
         }
 

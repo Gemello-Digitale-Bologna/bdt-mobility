@@ -1,12 +1,10 @@
-from civic_digital_twins.dt_model import (
-    Index,
-    DistributionIndex
-)
-import pandas as pd
-from scipy import stats
 import numpy as np
+import pandas as pd
+from civic_digital_twins.dt_model import DistributionIndex, Index
+from scipy import stats
 
-from bdt_mobility.model.axis import ECL_AXIS
+from bdt_mobility.model.axis import ECL_AXIS, CareWindowIndex
+from bdt_mobility.modules.ethics.model.cases import ELDERLY, INCOME, MINORS
 
 # ---------------------------------------------------------------
 # Policy parameters  (I_P_*)
@@ -57,6 +55,28 @@ behavioral_params = {
     "i_b_pt_frequency": i_b_pt_frequency,
     "i_b_pt_cost": i_b_pt_cost,
     "i_b_pt_time": i_b_pt_time,
+}
+
+# ---------------------------------------------------------------
+# Ethical parameters  (I_E_*)
+# ---------------------------------------------------------------
+i_e_k_scale = Index("ethical k_scale", 1.0)
+# Minors care windows (hours): school entry, lunch and exit
+i_e_care_start = CareWindowIndex("care window start", np.array([7.0, 12.0, 15.0]))
+i_e_care_end = CareWindowIndex("care window end", np.array([9.0, 13.0, 16.0]))
+
+ethical_params = {
+    "i_e_k_scale": i_e_k_scale,
+    "i_e_care_start": i_e_care_start,
+    "i_e_care_end": i_e_care_end,
+    "i_e_mpi_weights_elderly": ELDERLY.mpi_weights,
+    "i_e_vulnerability_weights_elderly": ELDERLY.vulnerability_weights,
+    "i_e_sensibility_weights_elderly": ELDERLY.sensibility_weights,
+    "i_e_mpi_weights_minors": MINORS.mpi_weights,
+    "i_e_vulnerability_weights_minors": MINORS.vulnerability_weights,
+    "i_e_sensibility_weights_minors": MINORS.sensibility_weights,
+    "i_e_mpi_weights_income": INCOME.mpi_weights,
+    "i_e_sensibility_weights_income": INCOME.sensibility_weights,
 }
 
 # ---------------------------------------------------------------

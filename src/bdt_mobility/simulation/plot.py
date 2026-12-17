@@ -224,11 +224,7 @@ def plot_map_graph(values, label, *, unit=None, time=None, range=None, function=
 
 
 def plot_ethics_map(values_by_zone, *, label, column, year, year_label="anno"):
-    """Choropleth of per-zone ethics values (zone index -> value) over the map zones.
-
-    Same rendering as ``bdt_mobility.modules.ethics.model.viz.plot_mpi_map``,
-    kept here so the dashboard does not import the ethics model package.
-    """
+    """Choropleth of per-zone ethics values (zone index -> value) over the map zones."""
     gdf = AREAS.copy().set_index("index")
     unknown = sorted(int(z) for z in values_by_zone if int(z) not in gdf.index)
     if unknown:

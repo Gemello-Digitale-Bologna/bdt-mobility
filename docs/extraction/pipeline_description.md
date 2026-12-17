@@ -137,24 +137,20 @@ source and writes it at that source's natural grain, with the cross-source work 
 
 | Step | Output | What it does |
 | --- | --- | --- |
-| `step_01_reference_tables` | `quality_of_life_survey`, `MPI_weights`, `vulnerability_weights`, `sensibility_weights`, `income_indicators_directions` | Parameter material only; reads no source data |
+| `step_01_reference_tables` | `quality_of_life_survey`, `survey_indicators` | Survey values; reads no source data. `survey_indicators` holds the perceived indicators, one row per category. Indicator weights are in `modules/ethics/model/cases.py` |
 | `step_02_zone_pums_crosswalk` | `map_as_zonepums` | Statistical area x OD zone, weighted by overlap |
-| `step_03_fragility_index` | `ethics/fragility_index_by_area` | The published fragility index, unit fixes only |
+| `step_03_fragility_index` | `ethics/fragility_index_by_area` | The published fragility index, percentages as ratios |
 | `step_04_population` | `ethics/population_by_area` | Resident population, used as the normalization weight |
-| `step_05_social_services` | `ethics/social_services_by_area` | Service users over their denominator, per category |
-| `step_06_family_structure` | `ethics/family_structure_by_area` | Lone-parent shares and the incidence of families with a minor |
-| `step_07_redditi` | `ethics/redditi_by_area` | Median declared income by citizenship, sex, age band |
-| `step_08_foreign_families` | `ethics/foreign_families_percentages`, `..._city` | Lone-parent families by citizenship |
-| `step_09_legacy_indicator_tables` | `df_{category}_indicators_{gender}`, `df_{category}_MPI_{gender}` | Joins the partials back into the tables the model reads |
+| `step_05_social_services` | `ethics/social_services_by_area` | Service users over their denominator: `perc_elderly_soc_service`, `perc_minors_soc_service` |
+| `step_06_family_structure` | `ethics/family_structure_by_area` | Lone parents under 14 (`single_parents_14y`, `_female`, `_male`; the total is the mean of mothers and fathers) and the incidence of families with a minor (`perc_family_minors_{14y,18y}`) |
+| `step_07_redditi` | `ethics/redditi_by_area`, `ethics/median_income_by_area` | Median declared income by citizenship, sex, age band; the all-ages columns `median_income{_sex}{_citizenship}` |
+| `step_08_foreign_families` | `ethics/foreign_families_percentages`, `..._city` | Lone-parent families by citizenship, the share of families with a minor of each citizenship, and the rates `single_parents_18y{_sex}{_citizenship}` (the total over sex is the mean of mothers and fathers) |
 
-Steps 07 and 08 write the citizenship-bearing partials. No indicator reads them yet.
-
-Step 09 is temporary. The model reads `df_{category}_indicators_{gender}.parquet`, so until it
-assembles the partials itself something has to produce that shape. It is the tail of the old
-step, moved unchanged, and reads only the outputs of the steps above it.
-
-Steps 01-09 reproduce the 24 output files of the old step exactly, values and column order
-included.
+Steps 01 and 03-08 write the **indicators** of the ethical model: one column per group, named
+as the indicator (`name` + `_value` per axis not at the total), not normalized; one row per
+(area, year), or per survey category for step_01, whose values are city-wide. The model reads each indicator from its `source` partial
+(`modules/ethics/model/utils/data_loader.py`, `load_indicators`) and normalizes it itself; the former
+step_09 and the weight tables of step_01 are removed. See `docs/modules/ethics/REFACTORING.md`.
 
 ## 2. Architecture Overview
 The extraction pipeline currently executes sequentially: by running all steps one after the other, all the output datasets are generated and saved successfully. 

@@ -21,8 +21,8 @@ def _output() -> MobilityModelOutput:
         base_zone={m: rng.random((3, 288)) for m in METRICS},
         modified_zone={m: rng.random((3, 288)) for m in METRICS},
         kpis={"Base inflow [veh/day]": 178696, "Average cost [€/day]": 3.91},
-        ethics={"elderly": {"None": {"column": "I_delta_MPI_elderly",
-                                     "values": {"0": 0.1, "1": float("nan")}}}},
+        ethics={"elderly": {"total/total": {"column": "I_delta_MPI_elderly",
+                                            "values": {"0": 0.1, "1": float("nan")}}}},
     )
 
 
@@ -36,7 +36,7 @@ def test_round_trip_through_json():
         for m in METRICS:
             np.testing.assert_array_equal(getattr(back, field)[m], getattr(out, field)[m])
     assert back.kpis == out.kpis
-    assert back.ethics["elderly"]["None"]["column"] == "I_delta_MPI_elderly"
+    assert back.ethics["elderly"]["total/total"]["column"] == "I_delta_MPI_elderly"
 
 
 def test_to_output():
@@ -46,7 +46,7 @@ def test_to_output():
     np.testing.assert_array_equal(plain.series["traffic"].modified_zone,
                                   out.modified_zone["traffic"])
     assert plain.kpis == out.kpis
-    values = plain.ethics["elderly"]["None"].values
+    values = plain.ethics["elderly"]["total/total"].values
     assert values[0] == 0.1 and np.isnan(values[1])  # zone keys back to int
 
 

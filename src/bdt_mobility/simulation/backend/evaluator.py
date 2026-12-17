@@ -21,6 +21,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
+from itertools import product
 from typing import Any
 
 import numpy as np
@@ -33,11 +34,14 @@ from civic_digital_twins.dt_model import (
 )
 
 from bdt_mobility.model import MOBILITY_FUNCTIONS, MobilityModel, compute_kpis, fold_cost_overrides
+from bdt_mobility.model.axis import POPULATION
+from bdt_mobility.modules.ethics.model import CASES, delta_mpi_map
 from bdt_mobility.simulation.backend.output import (
     METRICS,
     EthicsMap,
     MetricSeries,
     MobilityOutput,
+    ethics_group,
 )
 from bdt_mobility.simulation.backend.parameters import (
     MobilityParameterMeta,
@@ -61,7 +65,7 @@ class MobilityModelOutput(ModelOutput):
     Flat fields, so that the library's default ``to_dict`` / ``from_dict``
     apply: ``base``, ``modified`` (totals, ``(T,)``), ``base_zone``,
     ``modified_zone`` (per zone, ``(Z, T)``) are keyed by metric; ``ethics``
-    is ``{case: {gender: {"column": str, "values": {zone: value}}}}`` (zone
+    is ``{case: {group: {"column": str, "values": {zone: value}}}}`` (zone
     keys as strings, NaN = no value) or ``None``.
     """
 
@@ -86,9 +90,9 @@ class MobilityModelOutput(ModelOutput):
             kpis=dict(self.kpis),
             ethics=None if self.ethics is None else {
                 case: {
-                    gender: EthicsMap(column=m["column"],
-                                      values={int(z): float(v) for z, v in m["values"].items()})
-                    for gender, m in maps.items()
+                    group: EthicsMap(column=m["column"],
+                                     values={int(z): float(v) for z, v in m["values"].items()})
+                    for group, m in maps.items()
                 }
                 for case, maps in self.ethics.items()
             },
@@ -175,15 +179,19 @@ class MobilityEvaluator(ModelEvaluator[MobilityModel, MobilityModelOutput]):
         ethics = None
         if self.ethics_enabled:
             ethics = {}
-            for case_id, bundle in m.ethical.items():
-                delta = bundle.extract_output_maps(result)["delta_mpi"]
-                ethics[case_id] = {
-                    gender: {
-                        "column": bundle.models[gender].slice_spec.delta_mpi_name,
+            for name, case in CASES.items():
+                delta_mpi = m.ethical.outputs.delta_mpi[name]
+                covered = m.ethical.outputs.covered[name]
+                # The groups of the axes the case carries, the total on the others.
+                axes = [list(e) if a in case.axes else [e.TOTAL] for a, e in POPULATION.items()]
+                ethics[name] = {}
+                for groups in product(*axes):
+                    values = delta_mpi_map(result, delta_mpi, covered, m.in_zones,
+                                           **{a.name: g for a, g in zip(POPULATION, groups)})
+                    ethics[name][ethics_group(*(g.name.lower() for g in groups))] = {
+                        "column": delta_mpi.name,
                         "values": {str(int(z)): float(v) for z, v in values.items()},
                     }
-                    for gender, values in delta.items()
-                }
 
         return MobilityModelOutput(
             base={k: ev(i[0]) for k, i in indexes.items()},

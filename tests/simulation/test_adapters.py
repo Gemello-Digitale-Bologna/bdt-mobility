@@ -48,6 +48,8 @@ def adapter(request, local_adapter, http_adapter):
 def test_schema(adapter):
     schema = adapter.schema("en")
     assert schema.ethics_enabled and schema.ethical_year == 2023
+    assert schema.ethical_cases == {"elderly": []}
+    assert list(schema.ethical_axes) == ["gender", "citizenship"]
     start = schema.parameters[0]
     assert start.name == "start time" and start.is_time and start.default == 27000.0
     cost = next(p for p in schema.parameters if p.is_distribution)
@@ -74,7 +76,7 @@ def test_run(adapter, backend):
     assert s.base.shape == (N_STEPS,) and s.modified_zone.shape == (N_ZONES, N_STEPS)
     np.testing.assert_allclose(s.modified, 2 * s.base)
     assert out.kpis["Base inflow [veh/day]"] == 178696
-    values = out.ethics["elderly"]["None"].values
+    values = out.ethics["elderly"]["total/total"].values
     assert values[0] == 0.1 and np.isnan(values[1])
 
 
