@@ -551,20 +551,17 @@ if st.session_state['__selected__'] == "Simulazione":
                     list(ETHICAL_CASE_LABELS.keys()),
                     format_func=lambda k: ETHICAL_CASE_LABELS[k],
                 )
-            ethical_selection = {}
+            ethical_groups = {}
             for column, (axis, labels) in zip(ethical_columns[1:], ETHICAL_AXIS_LABELS.items()):
+                # Axes the case does not carry are locked on the total.
+                carried = axis in schema.ethical_cases[ethical_case]
                 with column:
-                    ethical_selection[axis] = st.selectbox(
+                    ethical_groups[axis] = st.selectbox(
                         t(f"ethical_select_{axis}"),
-                        list(labels.keys()),
+                        list(labels.keys()) if carried else ["total"],
                         format_func=lambda k, labels=labels: labels[k],
+                        disabled=not carried,
                     )
-
-            # Axes the case does not carry show the total.
-            ethical_groups = {
-                axis: group if axis in schema.ethical_cases[ethical_case] else "total"
-                for axis, group in ethical_selection.items()
-            }
             delta_map = result.ethics[ethical_case][ethics_group(*ethical_groups.values())]
 
             # plot the delta map
