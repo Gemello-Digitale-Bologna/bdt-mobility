@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import field
+
 import numpy as np
 import pandas as pd
 from civic_digital_twins.dt_model import (
@@ -25,10 +27,11 @@ from bdt_mobility.model.axis import (
 )
 
 from ..cases import TICKET_EXEMPT, TICKET_INCOME
+from ..groups import group_flag
 from ..utils.data_loader import RESIDENTS, group_array, projection_matrix
 from ..utils.indicators import Case
 from ..utils.normalization import Normalization, reference_range, reference_value
-from .effects import TicketBurdenEffectModel
+from .effects import BehaviorEffectModel, TicketBurdenEffectModel
 from .mpi import MpiModel
 from .mpi_levels import MpiLevelsModel
 from .normalization import NormalizationModel
@@ -77,6 +80,9 @@ class TicketBurdenEthicalModel(Model):
         i_e_mpi_weights: Index
         i_e_sensibility_weights: Index
         i_e_k_scale: Index
+        # Inputs of BehaviorEffectModel; set = behavior effects, the effect comes from the
+        # transport model
+        behavior: dict[str, Index] = field(default_factory=dict)
 
     @outputs
     class Outputs:
@@ -92,7 +98,6 @@ class TicketBurdenEthicalModel(Model):
 
         normalized_indicators: Index
         effect: AreaGroupIndex
-        accept_cost: AreaGroupIndex
         burden_per_euro_class: Index
         burden: AreaGroupIndex
         baseline_mpi: AreaGroupIndex
@@ -100,13 +105,15 @@ class TicketBurdenEthicalModel(Model):
         modified_mpi: AreaGroupIndex
         area_delta_mpi: AreaGroupIndex
         fragility_thresholds: Index
-        # MPI per zone, mean over its areas weighted by the crosswalk
+        # MPI per zone, mean over its areas weighted by the crosswalk and residents
         zone_baseline_mpi: ZoneInGroupIndex
         zone_modified_mpi: ZoneInGroupIndex
         # residents per area and group in ``year``
         residents: Index
         # residents per zone and group: Σ share · residents of the area (uniform density)
         zone_residents: Index
+        # Harm per trip of the behavior effects (pay, forced, time, mode, lost); empty otherwise
+        harms: dict[str, Index] = field(default_factory=dict)
 
     @config
     class Config:
@@ -144,11 +151,27 @@ class TicketBurdenEthicalModel(Model):
             ),
             config=TicketBurdenEffectModel.Config(case=case),
         )
+        # Behavior effects (fragility groups): the expected harm per trip of the case's groups.
+        # The parameter effect above stays built for its expose.
+        harms = {}
+        if inputs.behavior:
+            behavior_effect = BehaviorEffectModel(
+                inputs=BehaviorEffectModel.Inputs(**inputs.behavior),
+                config=BehaviorEffectModel.Config(case=case, flag=group_flag(case.name)),
+            )
+            parts = behavior_effect.expose
+            used_effect = behavior_effect.outputs.effect
+            harms = dict(
+                pay=parts.pay_harm, forced=parts.forced_harm, time=parts.time_harm,
+                mode=parts.mode_harm, lost=parts.lost_harm,
+            )
+        else:
+            used_effect = effect.outputs.effect
         no_vulnerability = ConstIndex(f"no vulnerability {case.name}", 1.0)
         mpi = MpiModel(
             inputs=MpiModel.Inputs(
                 normalized_indicators=normalized,
-                effect=effect.outputs.effect,
+                effect=used_effect,
                 vulnerability=AreaGroupIndex(
                     f"vulnerability {case.name}",
                     no_vulnerability.broadcast(AREA_AXIS, *POPULATION_AXES),
@@ -197,8 +220,7 @@ class TicketBurdenEthicalModel(Model):
             ),
             TicketBurdenEthicalModel.Expose(
                 normalized_indicators=normalized,
-                effect=effect.outputs.effect,
-                accept_cost=effect.expose.accept_cost,
+                effect=used_effect,
                 burden_per_euro_class=effect.expose.burden_per_euro_class,
                 burden=effect.expose.burden,
                 baseline_mpi=mpi.expose.baseline_mpi,
@@ -216,5 +238,6 @@ class TicketBurdenEthicalModel(Model):
                     np.tensordot(share, residents, axes=1),
                     axes=(ZONE_IN_AXIS, *POPULATION_AXES),
                 ),
+                harms=harms,
             ),
         )

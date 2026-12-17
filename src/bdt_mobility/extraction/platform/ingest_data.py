@@ -3,7 +3,7 @@
 Registers per-step DigitalHub functions and runs the data-ingestion Hera workflow.
 Run from the platform/ directory (reads local req.txt).
 
-Fingerprint: a8ab13580184b3ab
+Fingerprint: 5a348d9441f6b43e
 """
 import os
 from pathlib import Path

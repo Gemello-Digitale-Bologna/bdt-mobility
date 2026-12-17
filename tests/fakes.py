@@ -19,6 +19,7 @@ from bdt_mobility.simulation.backend.presentation import kpi_groups
 
 N_ZONES = 3
 N_STEPS = 288
+AREA_CODES = [11, 12, 13]
 
 CONFIG = {"time_shift_strategy": "flexible", "modal_shift_option": "lpt"}
 
@@ -54,7 +55,15 @@ def fake_model() -> SimpleNamespace:
     )
 
 
-def fake_output(scale: float = 1.0, ethics: bool = True) -> MobilityOutput:
+def fake_group_kpis() -> dict:
+    row = {"Base inflow [veh/day]": 100, "Paying base inflow [veh/day]": 40,
+           "Time-shifted inflow [veh/day]": 20, "Mode-shifted inflow [veh/day]": 10,
+           "Lost inflow [veh/day]": 10, "Average cost [€/day]": 3.91}
+    rows = {"non_fragile": row, "income": row}
+    return {"group": rows, "case": rows}
+
+
+def fake_output(scale: float = 1.0, ethics: bool = True, groups: bool = False) -> MobilityOutput:
     t = np.linspace(0.0, 2 * np.pi, N_STEPS)
     zone = np.vstack([(z + 1) * (60 + 40 * np.sin(t)) for z in range(N_ZONES)])
     series = {
@@ -67,7 +76,14 @@ def fake_output(scale: float = 1.0, ethics: bool = True) -> MobilityOutput:
     if ethics:
         maps = {"elderly": {"total/total": EthicsMap("I_delta_MPI_elderly",
                                                      {0: 0.1, 1: float("nan"), 2: -0.2})}}
-    return MobilityOutput(series=series, kpis=kpis, ethics=maps)
+    out = MobilityOutput(series=series, kpis=kpis, ethics=maps)
+    if groups:
+        out.group_kpis, out.income_ratio = fake_group_kpis(), 0.375
+    if groups and ethics:
+        out.ethics_areas = {"elderly": {"total/total": EthicsMap(
+            "I_delta_MPI_elderly per area", {11: 0.3, 12: float("nan"), 13: 0.1})}}
+        out.flagged_areas, out.attributed_share = [13], 0.4
+    return out
 
 
 class FakeBackend:
@@ -78,9 +94,10 @@ class FakeBackend:
     see that overrides reach the backend.
     """
 
-    def __init__(self, ethics: bool = True) -> None:
+    def __init__(self, ethics: bool = True, groups: bool = False) -> None:
         self.model = fake_model()
         self.ethics_enabled = ethics
+        self.groups_enabled = groups
         self.calls: list[dict] = []
         self._spec_map = {s.name: s for s in build_parameter_schema(self.model, CONFIG)}
 
@@ -90,6 +107,7 @@ class FakeBackend:
     def schema(self, lang="it"):
         return {
             "metadata": {"kpi_groups": kpi_groups(lang), "ethics_enabled": self.ethics_enabled,
+                         "fragility_groups": self.groups_enabled,
                          "ethical_year": 2023, "ensemble_size": 10,
                          "ethical_cases": {"elderly": []},
                          "ethical_axes": {"gender": ["total", "male", "female"],
@@ -106,9 +124,16 @@ class FakeBackend:
             geometry="geometry", crs="EPSG:4326",
         )
 
+    def areas(self) -> gpd.GeoDataFrame:
+        return gpd.GeoDataFrame(
+            {"code": AREA_CODES, "name": ["A", "B", "C"],
+             "geometry": [box(11.33 + 0.01 * i, 44.48, 11.34 + 0.01 * i, 44.49) for i in range(3)]},
+            geometry="geometry", crs="EPSG:4326",
+        )
+
     def evaluate(self, param_overrides=None):
         param_overrides = dict(param_overrides or {})
         validate_overrides(param_overrides, self._spec_map)
         self.calls.append(param_overrides)
         scale = param_overrides.get("exempted vehicles %", 0.15) / 0.15
-        return fake_output(scale, ethics=self.ethics_enabled)
+        return fake_output(scale, ethics=self.ethics_enabled, groups=self.groups_enabled)

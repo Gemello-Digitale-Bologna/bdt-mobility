@@ -80,6 +80,7 @@ class DashboardSchema:
     parameters: list[ParameterSpec]
     kpi_groups: list[dict[str, Any]] = field(default_factory=list)
     ethics_enabled: bool = False
+    fragility_groups: bool = False
     ethical_year: int | None = None
     # case -> the population axes it carries; axis -> its groups, ``total`` first
     ethical_cases: dict[str, list[str]] = field(default_factory=dict)
@@ -92,6 +93,7 @@ class DashboardSchema:
             parameters=[ParameterSpec.from_json(p) for p in d["indexes"]],
             kpi_groups=metadata.get("kpi_groups", []),
             ethics_enabled=bool(metadata.get("ethics_enabled", False)),
+            fragility_groups=bool(metadata.get("fragility_groups", False)),
             ethical_year=metadata.get("ethical_year"),
             ethical_cases=metadata.get("ethical_cases", {}),
             ethical_axes=metadata.get("ethical_axes", {}),
@@ -111,6 +113,10 @@ class MobilityAdapter(ABC):
 
         Rows sorted by ``index``, the row of each zone in the per-zone series.
         """
+
+    @abstractmethod
+    def areas(self) -> gpd.GeoDataFrame:
+        """Statistical areas: ``code``, ``name``, ``geometry`` (lat/long)."""
 
     @abstractmethod
     def run(self, param_overrides: dict[str, Any]) -> MobilityOutput:
