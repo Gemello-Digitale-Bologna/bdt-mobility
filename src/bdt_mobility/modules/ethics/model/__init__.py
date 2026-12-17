@@ -1,4 +1,5 @@
 from .cases import CASES, ELDERLY, INCOME, MINORS
+from .groups import GROUP_CASES, GROUP_FLAGS, GROUP_LABELS, NON_FRAGILE_WEIGHTS, area_origin_shares, cell_probabilities, driver_group_weights, group_flag, group_shares, zone_group_weights
 from .ethical_model import (
     EthicalModel,
     covered_zones,
@@ -49,4 +50,14 @@ __all__ = [
     "ratio",
     "ampi_range",
     "AMPI_YEARS",
+    "GROUP_CASES",
+    "GROUP_FLAGS",
+    "GROUP_LABELS",
+    "NON_FRAGILE_WEIGHTS",
+    "group_flag",
+    "driver_group_weights",
+    "zone_group_weights",
+    "area_origin_shares",
+    "cell_probabilities",
+    "group_shares",
 ]

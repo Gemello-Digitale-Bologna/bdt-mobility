@@ -157,6 +157,51 @@ def test_ethics_maps_per_case_and_group(backend, default_output):
             assert m.values and set(m.values) <= zone_ids  # covered zones only
 
 
+def test_no_fragility_group_fields_by_default(backend, default_output):
+    assert backend.schema()["metadata"]["fragility_groups"] is False
+    assert default_output.group_kpis is None and default_output.ethics_areas is None
+
+
+@pytest.fixture(scope="module")
+def groups_backend():
+    from bdt_mobility.model import config_params
+    from bdt_mobility.simulation.backend import MobilityBackend
+
+    return MobilityBackend({**config_params, "enable_ethics": True, "fragility_groups": True},
+                           ensemble_size=_ENSEMBLE_SIZE, seed=_SEED)
+
+
+@pytest.fixture(scope="module")
+def groups_output(groups_backend):
+    return groups_backend.evaluate()
+
+
+def test_group_kpis_match_direct_evaluation(groups_backend, groups_output):
+    from bdt_mobility.model import compute_group_kpis, evaluate_model
+
+    m = groups_backend.model
+    direct = evaluate_model(m, None, size=_ENSEMBLE_SIZE, rng=_SEED)
+    expected = {v: compute_group_kpis(m, direct, by=v) for v in ("group", "case")}
+    assert groups_output.group_kpis == expected
+    assert groups_output.income_ratio == pytest.approx(0.375)
+
+
+def test_area_maps_per_case_and_group(groups_backend, groups_output):
+    m = groups_backend.model
+    areas = set(m.ethical_areas.tolist())
+    assert set(groups_backend.areas()["code"]) >= areas
+    assert set(groups_output.ethics_areas) == set(groups_output.ethics)
+    for case, maps in groups_output.ethics_areas.items():
+        assert set(maps) == set(groups_output.ethics[case])
+        for amap in maps.values():
+            assert set(amap.values) == areas
+    values = np.array(list(groups_output.ethics_areas["income"]["total/total"].values.values()))
+    # areas sending no drivers are blank, the others have a value
+    assert np.isnan(values).any() and np.isfinite(values).sum() > len(values) / 2
+    assert set(groups_output.flagged_areas) <= areas
+    assert 0 < groups_output.attributed_share < 1
+
+
 def test_api_end_to_end(backend, default_output, monkeypatch):
     from bdt_mobility.simulation.api import registry
     from bdt_mobility.simulation.api.main import create_app
@@ -170,6 +215,8 @@ def test_api_end_to_end(backend, default_output, monkeypatch):
             assert len(schema["indexes"]) == len(backend.parameter_schema())
             zones = client.get("/models/bologna/zones").json()
             assert len(zones["features"]) == len(backend.zones())
+            areas = client.get("/models/bologna/areas").json()
+            assert len(areas["features"]) == len(backend.areas())
             data = client.post("/models/bologna/evaluate", json={}).json()
     finally:
         registry.reset()
