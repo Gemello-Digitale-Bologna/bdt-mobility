@@ -60,7 +60,7 @@ class TicketBurdenEthicalModel(Model):
     euro_class_split :
         Fleet share per euro class.
     indicators :
-        Indicators of the case in ``year`` (from :func:`indicators_index`).
+        Indicators of the case in ``year`` (from :func:`yearly_indicators_index`).
     i_e_mpi_weights, i_e_sensibility_weights :
         ``case.mpi_weights``, ``case.sensibility_weights``.
     i_e_k_scale :
@@ -83,7 +83,7 @@ class TicketBurdenEthicalModel(Model):
         """Outputs of :class:`TicketBurdenEthicalModel`."""
 
         delta_mpi: ZoneInGroupIndex
-        # 1 on the zones with at least one statistical area
+        # 1, per group, on the zones with residents of the group
         covered: Index
 
     @expose

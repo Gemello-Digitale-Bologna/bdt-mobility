@@ -147,10 +147,10 @@ source and writes it at that source's natural grain, with the cross-source work 
 | `step_08_foreign_families` | `ethics/foreign_families_percentages`, `..._city` | Lone-parent families by citizenship, the share of families with a minor of each citizenship, and the rates `single_parents_18y{_sex}{_citizenship}` (the total over sex is the mean of mothers and fathers) |
 
 Steps 01 and 03-08 write the **indicators** of the ethical model: one column per group, named
-as the indicator (`name` + `_value` per axis not at the total), not normalized; one row per
+as the indicator (`name` + `_member` per axis not at the total), not normalized; one row per
 (area, year), or per survey category for step_01, whose values are city-wide. The model reads each indicator from its `source` partial
-(`modules/ethics/model/utils/data_loader.py`, `load_indicators`) and normalizes it itself; the former
-step_09 and the weight tables of step_01 are removed. See `docs/modules/ethics/REFACTORING.md`.
+(`modules/ethics/model/utils/data_loader.py`, `load_indicators`) and normalizes it itself. See
+[EthicalModel.md](../modules/ethics/EthicalModel.md).
 
 ## 2. Architecture Overview
 The extraction pipeline currently executes sequentially: by running all steps one after the other, all the output datasets are generated and saved successfully. 

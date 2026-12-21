@@ -105,7 +105,7 @@ class EthicalModel(Model):
 
         # case -> delta MPI
         delta_mpi: dict[str, ZoneInGroupIndex]
-        # case -> 1 on the zones with at least one statistical area
+        # case -> 1, per group, on the zones with residents of the group
         covered: dict[str, Index]
 
     @expose

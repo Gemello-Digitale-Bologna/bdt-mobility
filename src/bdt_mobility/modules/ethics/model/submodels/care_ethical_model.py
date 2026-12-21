@@ -54,7 +54,7 @@ class CareEthicalModel(Model):
     i_e_care_start, i_e_care_end :
         Daily care windows, in hours (not used with ``fixed_overlap``).
     indicators :
-        Indicators of the case in ``year`` (from :func:`indicators_index`).
+        Indicators of the case in ``year`` (from :func:`yearly_indicators_index`).
     i_e_mpi_weights, i_e_vulnerability_weights, i_e_sensibility_weights :
         ``case.mpi_weights``, ``case.vulnerability_weights``, ``case.sensibility_weights``.
     i_e_k_scale :
@@ -84,7 +84,7 @@ class CareEthicalModel(Model):
         """Outputs of :class:`CareEthicalModel`."""
 
         delta_mpi: ZoneInGroupIndex
-        # 1 on the zones with at least one statistical area
+        # 1, per group, on the zones with residents of the group
         covered: Index
 
     @expose
