@@ -91,7 +91,6 @@ def test_falls_back_to_a_more_general_category():
 
 
 def test_missing_everywhere_is_marked_not_available():
-    nothing = source([], "COD_AREAST", [], [], [])
     df = process_incomes(
         source([1], "COD_AREAST", [1000.0], [1100.0], [200]),
         source([], "CODZONA", [], [], []),

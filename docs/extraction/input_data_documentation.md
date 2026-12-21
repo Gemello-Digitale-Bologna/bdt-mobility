@@ -77,7 +77,7 @@ read by a single ethics extraction step (see `pipeline_description.md`).
 
 | Dataset name | Description | Read by |
 |---|---|---|
-| `indici_di_fragilita_dal_2021` | Social vulnerability indices, time series from 2021 onward | `step_03` |
+| `indici_di_fragilita_dal_2021` | Social vulnerability indices, time series from 2021 onward, the [parquet export](https://opendata.comune.bologna.it/api/explore/v2.1/catalog/datasets/indici-di-fragilita-dal-2021/exports/parquet) of the open data portal (an older upload has `pop_res` and `rmpe_fam` cut at the thousands separator in 2022-2023); `bil`, `minori1gen` and `peraffit` change definition in 2022, so the extraction starts from 2022 (`MIN_YEAR`) | `step_03` |
 | `sportelli_sociali_utenti_annuali` | Annual number of users of social service desks in Bologna | `step_05` |
 | `aree_statistiche` | Statistical areas of Bologna | `step_02`, `step_05`, `step_06`, `step_08` |
 | `popolazione_residente` | Resident population data. | `step_04`, `step_05` |
@@ -89,7 +89,9 @@ read by a single ethics extraction step (see `pipeline_description.md`).
 
 ### 7.1 Citizenship-aware sources
 
-The last two datasets carry a citizenship dimension. No indicator reads them yet.
+The last two datasets carry a citizenship dimension. They feed the ethical indicators
+`single_parents_18y` (written by `step_08`) and `median_income` (written by `step_07` to
+`median_income_by_area`).
 
 - `famiglie-residenti-con-stranieri-...` distinguishes the citizenship of the head of
   household and of the minors. It only covers households with at least one foreign member;
@@ -120,7 +122,8 @@ and `livello_fallback_categoria`, and carries `contribuenti` so a consumer can w
 exclude substituted values.
 
 Median income is an individual quantity; `rmpe_fam` in `indici_di_fragilita_dal_2021` is a
-family-equivalent income. The economic MPI uses `rmpe_fam`.
+family-equivalent income. The income MPI uses `median_income` from this dataset, by gender ×
+citizenship; `rmpe_fam` is no longer used.
 
 ## 8. OTP routing results — `OTP_DATA_PATH`
 

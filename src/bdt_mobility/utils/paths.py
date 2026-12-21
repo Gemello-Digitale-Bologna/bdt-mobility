@@ -173,20 +173,15 @@ class PathRegistry:
     FRAGILITIES_REDDITI = FRAGILITIES_DATA / "redditi_mediani_aree.parquet"
     # Fragilities outputs (ethics/extraction/step_01):
     QUALITY_OF_LIFE_SURVEY = ANALYSIS_OUTPUTS / "quality_of_life_survey.parquet"
-    MPI_WEIGHTS = ANALYSIS_OUTPUTS / "MPI_weights.parquet"
-    INCOME_INDICATORS_DIRECTIONS = ANALYSIS_OUTPUTS / "income_indicators_directions.parquet"
-    VULNERABILITY_WEIGHTS = ANALYSIS_OUTPUTS / "vulnerability_weights.parquet"
-    SENSIBILITY_WEIGHTS = ANALYSIS_OUTPUTS / "sensibility_weights.parquet"
+    SURVEY_INDICATORS = ANALYSIS_OUTPUTS / "survey_indicators.parquet"
     MAP_AS_ZONEPUMS = ANALYSIS_OUTPUTS / "map_as_zonepums.parquet"
-    FRAGILITY_INDICATORS = PathTemplate(ANALYSIS_OUTPUTS, "df_{category}_indicators_{gender}.parquet")
-    FRAGILITY_MPI = PathTemplate(ANALYSIS_OUTPUTS, "df_{category}_MPI_{gender}.parquet")
-    # Ethics raw partials (extraction/step_03..step_08); step_09 joins them into the two above.
+    # Ethics partials (extraction/step_03..step_08), read by modules/ethics/model/utils/data_loader.py.
     FRAGILITY_INDEX_BY_AREA = ETHICS_OUTPUTS / "fragility_index_by_area.parquet"
     POPULATION_BY_AREA = ETHICS_OUTPUTS / "population_by_area.parquet"
     SOCIAL_SERVICES_BY_AREA = ETHICS_OUTPUTS / "social_services_by_area.parquet"
     FAMILY_STRUCTURE_BY_AREA = ETHICS_OUTPUTS / "family_structure_by_area.parquet"
-    # Written by step_07/step_08, not read by any indicator yet.
     REDDITI_BY_AREA = ETHICS_OUTPUTS / "redditi_by_area.parquet"
+    MEDIAN_INCOME_BY_AREA = ETHICS_OUTPUTS / "median_income_by_area.parquet"
     FOREIGN_FAMILIES_PERCENTAGES = ETHICS_OUTPUTS / "foreign_families_percentages.parquet"
     FOREIGN_FAMILIES_PERCENTAGES_CITY = ETHICS_OUTPUTS / "foreign_families_percentages_city.parquet"
 

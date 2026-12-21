@@ -1,17 +1,19 @@
 """Lone-parent shares and the incidence of families with a minor, per statistical area.
 
 `process_family_data` is moved from step_01_fragilities_preprocess; only its signature
-changed, to take the two frames directly.
+changed, to take the two frames directly. Columns are named as the ethical indicators; lone
+parents by citizenship of the minors come from step_08. The lone-parent total is the mean of
+mothers and fathers, on the same scale as each of them.
 """
 import pandas as pd
 
-from bdt_mobility.utils import data_reader
-from bdt_mobility.utils.paths import PathRegistry
-from bdt_mobility.utils.config import logging, logging_level
-from bdt_mobility.utils.timing import timed
-from bdt_mobility.modules.ethics.extraction.parameters import fragilities
-from bdt_mobility.modules.ethics.extraction.common import map_to_as
 from bdt_mobility.extraction.platform.outputs import PlatformOutput
+from bdt_mobility.modules.ethics.extraction.common import map_to_as
+from bdt_mobility.modules.ethics.extraction.parameters import MAX_YEAR, MIN_YEAR
+from bdt_mobility.utils import data_reader
+from bdt_mobility.utils.config import logging, logging_level
+from bdt_mobility.utils.paths import PathRegistry
+from bdt_mobility.utils.timing import timed
 
 MAIN_OUTPUTS = [
     PlatformOutput("family_structure_by_area", PathRegistry.FAMILY_STRUCTURE_BY_AREA, "table"),
@@ -19,14 +21,16 @@ MAIN_OUTPUTS = [
 
 AGE_SUFFIXES = ("14y", "18y")
 
-
-def target_columns(age_suffix: str) -> list[str]:
-    return [
-        f"perc_family_minors_{age_suffix}",
-        f"perc_single_female_family_{age_suffix}",
-        f"perc_single_male_family_{age_suffix}",
-        f"perc_single_parents_{age_suffix}",
-    ]
+# process_family_data column -> ethical indicator column.
+OUTPUT_COLUMNS = {
+    "14y": {
+        "perc_family_minors_14y": "perc_family_minors_14y",
+        "perc_single_parents_14y": "single_parents_14y",
+        "perc_single_female_family_14y": "single_parents_14y_female",
+        "perc_single_male_family_14y": "single_parents_14y_male",
+    },
+    "18y": {"perc_family_minors_18y": "perc_family_minors_18y"},
+}
 
 
 ##MINORS
@@ -62,7 +66,7 @@ def process_family_data(df, df_families_total, age_suffix):
     # Calcolo percentuali interne al dataset (es. madri single su tot famiglie con minori)
     df_res[f"perc_single_female_family_{age_suffix}"] = round(df_res[f"numero_famiglie_female_{age_suffix}"] / df_res["numero_famiglie_total"], 4)
     df_res[f"perc_single_male_family_{age_suffix}"] = round(df_res[f"numero_family_male_{age_suffix}"] / df_res["numero_famiglie_total"], 4)
-    df_res[f"perc_single_parents_{age_suffix}"] = round((df_res[f"perc_single_female_family_{age_suffix}"] + df_res[f"perc_single_male_family_{age_suffix}"]), 4)
+    df_res[f"perc_single_parents_{age_suffix}"] = round((df_res[f"perc_single_female_family_{age_suffix}"] + df_res[f"perc_single_male_family_{age_suffix}"]) / 2, 5)
 
     # Calcolo famiglie per zone
     df_families_total = df_families_total.groupby(['zona', 'anno'])['numero_famiglie'].sum().reset_index()
@@ -79,8 +83,8 @@ def process_family_data(df, df_families_total, age_suffix):
 def main():
     logging.basicConfig(level=logging_level)
     with timed():
-        min_year = fragilities["temporal"]["min_year"]
-        max_year = fragilities["temporal"]["max_year"]
+        min_year = MIN_YEAR
+        max_year = MAX_YEAR
 
         logging.info("Loading family data")
         sources = {
@@ -96,9 +100,9 @@ def main():
             df_age = process_family_data(sources[age_suffix], df_families_total, age_suffix)
             df_age = map_to_as(
                 df_age, df_areas,
-                target_columns=target_columns(age_suffix),
+                target_columns=list(OUTPUT_COLUMNS[age_suffix]),
                 geo_column="zona",
-            )
+            ).rename(columns=OUTPUT_COLUMNS[age_suffix])
             df_out = df_age if df_out is None else df_out.merge(df_age, on=["anno", "codice_area_statistica"])
 
         df_out.to_parquet(PathRegistry.FAMILY_STRUCTURE_BY_AREA)

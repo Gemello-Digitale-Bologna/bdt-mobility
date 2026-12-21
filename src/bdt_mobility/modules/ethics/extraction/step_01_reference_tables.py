@@ -1,22 +1,30 @@
-"""Survey values and weight tables for the ethics module.
+"""Quality-of-life survey values for the ethics module.
 
-Parameter material only: no source data is read here.
+Parameter material only: no source data is read here. Indicator weights live in
+``modules/ethics/model/cases.py``. Also writes the perceived indicators of the ethical
+model: one row per category, one column per group, 0-100.
 """
 import pandas as pd
 
-from bdt_mobility.utils.paths import PathRegistry
-from bdt_mobility.utils.config import logging, logging_level
-from bdt_mobility.utils.timing import timed
-from bdt_mobility.modules.ethics.extraction.parameters import fragilities
 from bdt_mobility.extraction.platform.outputs import PlatformOutput
+from bdt_mobility.utils.config import logging, logging_level
+from bdt_mobility.utils.paths import PathRegistry
+from bdt_mobility.utils.timing import timed
 
 MAIN_OUTPUTS = [
     PlatformOutput("quality_of_life_survey", PathRegistry.QUALITY_OF_LIFE_SURVEY, "table"),
-    PlatformOutput("MPI_weights", PathRegistry.MPI_WEIGHTS, "table"),
-    PlatformOutput("income_indicators_directions", PathRegistry.INCOME_INDICATORS_DIRECTIONS, "table"),
-    PlatformOutput("vulnerability_weights", PathRegistry.VULNERABILITY_WEIGHTS, "table"),
-    PlatformOutput("sensibility_weights", PathRegistry.SENSIBILITY_WEIGHTS, "table"),
+    PlatformOutput("survey_indicators", PathRegistry.SURVEY_INDICATORS, "table"),
 ]
+
+# Survey blocks of each category, summed (minors age bands), and the answer the others are
+# given among (share of carers), which multiplies them to a share of everyone.
+CATEGORIES = {
+    "elderly": (("elderly",), "care_load"),
+    "minors": (("minors_under6", "minors_6_17"), "care_load"),
+    "economic": (("economic",), None),
+}
+GENDERS = ("male", "female")
+SCALE = 100.0
 
 # TODO: Import of quality of life survey directly from the source and insert it in the get_dataframe
 dict_quality_of_life_survey = {
@@ -117,22 +125,27 @@ def get_quality_of_life_survey_df(
     df_quality_of_life['anno'] = '2023'
     return df_quality_of_life
 
-def get_mpi_weights_df(
-    data_dict: dict
-):
-    df_MPI_weights = get_df_from_dict(
-        data_dict,
-        column_names=["category", "indicator"])
-    return df_MPI_weights
-
-def get_economic_direction_df(
-    data_dict: dict
-):
-    df_economic_direction = get_df_from_dict(
-        data_dict,
-        column_names=["indicator"])
-    df_economic_direction.columns = ["indicator", "direction"]
-    return df_economic_direction
+def survey_indicator_columns(data_dict: dict) -> pd.DataFrame:
+    """One row per category; ``indicator_{gender}`` columns and the total ``indicator``, the mean of
+    the genders."""
+    rows = []
+    for category, (blocks, among) in CATEGORIES.items():
+        row = {"category": category}
+        for indicator in data_dict[blocks[0]]:
+            per_gender = [
+                sum(
+                    data_dict[b][indicator][g]
+                    if among is None or indicator == among
+                    else data_dict[b][indicator][g] * data_dict[b][among][g]
+                    for b in blocks
+                )
+                for g in GENDERS
+            ]
+            for g, value in zip(GENDERS, per_gender):
+                row[f"{indicator}_{g}"] = SCALE * value
+            row[indicator] = SCALE * sum(per_gender) / len(per_gender)
+        rows.append(row)
+    return pd.DataFrame(rows)
 
 
 def main():
@@ -141,14 +154,7 @@ def main():
         logging.info("Load and saving the data from dicts")
         df_quality_of_life_survey = get_quality_of_life_survey_df(data_dict=dict_quality_of_life_survey)
         df_quality_of_life_survey.to_parquet(PathRegistry.QUALITY_OF_LIFE_SURVEY)
-        df_MPI_weights = get_mpi_weights_df(fragilities["indicators"]["mpi_weights"])
-        df_MPI_weights.to_parquet(PathRegistry.MPI_WEIGHTS)
-        df_economic_direction = get_economic_direction_df(fragilities["economics"]["directions"])
-        df_economic_direction.to_parquet(PathRegistry.INCOME_INDICATORS_DIRECTIONS)
-        df_vulnerability_weights = fragilities["indicators"]["vulnerability_df"]
-        df_vulnerability_weights.to_parquet(PathRegistry.VULNERABILITY_WEIGHTS)
-        df_sensibility_weights = fragilities["indicators"]["sensibility_df"]
-        df_sensibility_weights.to_parquet(PathRegistry.SENSIBILITY_WEIGHTS)
+        survey_indicator_columns(dict_quality_of_life_survey).to_parquet(PathRegistry.SURVEY_INDICATORS)
         logging.info("Reference tables written")
 
 
