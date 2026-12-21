@@ -201,8 +201,9 @@ def test_fragility_page_levels_table_delta_and_groups(backend):
     _goto(at, "ethics")
     assert not at.exception
     # the case carries no population axis: both group filters off, on the total
-    assert at.button_group(key="view_ethics_gender").disabled
-    assert at.button_group(key="view_ethics_citizenship").disabled
+    for axis in ("gender", "citizenship"):
+        locked = at.button_group(key=f"ethics_{axis}_locked")
+        assert locked.disabled and locked.options == ["Aggregato"]  # the total only
     assert any("**1** aree salgono di livello (50 residenti)" in md.value for md in at.markdown)
     assert any("alto o molto alto: 0 → 1" in md.value for md in at.markdown)
     table = at.dataframe[0].value

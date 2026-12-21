@@ -241,13 +241,17 @@ def filters(schema):
                                     key=view_key("ethics", "case", next(iter(cases))))
     groups = []
     for column, (axis, members) in zip(columns[1:], labels.items()):
-        carried = axis in schema.ethical_cases[case]
         with column:
-            value = st.segmented_control(
-                t(f"ethics_axis_{axis}"), list(members), format_func=members.get,
-                required=True, disabled=not carried, key=view_key("ethics", axis, "total"),
-                help=None if carried else t(f"ethics_not_carried_{axis}"))
-        groups.append(value if carried else "total")
+            if axis in schema.ethical_cases[case]:
+                value = st.segmented_control(
+                    t(f"ethics_axis_{axis}"), list(members), format_func=members.get,
+                    required=True, key=view_key("ethics", axis, "total"))
+            else:  # locked on the total; the choice is kept for the cases that carry the axis
+                value = st.segmented_control(
+                    t(f"ethics_axis_{axis}"), ["total"], format_func=members.get,
+                    required=True, default="total", disabled=True, key=f"ethics_{axis}_locked",
+                    help=t(f"ethics_not_carried_{axis}"))
+        groups.append(value)
     return case, ethics_group(*groups)
 
 
