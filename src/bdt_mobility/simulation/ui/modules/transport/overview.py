@@ -32,7 +32,8 @@ def _transport_row(result):
              delta=f"{fmt(k['Traffic difference [max veh]'], sign=True)} "
                    f"{t('overview_unit_vehicles')}",
              delta_color="inverse", help=t("overview_traffic_help")),
-        dict(key="mode_shift", label=t("overview_mode_shift"), value=fmt(shifted),
+        dict(key="mode_shift", label=t("overview_mode_shift"),
+             value=f"{fmt(shifted)} {t('overview_unit_people')}",
              delta=t("overview_share_of_inflow").format(
                  share=fmt(percent(shifted, k["Base inflow [veh/day]"]), 1)),
              delta_color="off", delta_arrow="off", help=t("overview_mode_shift_help")),
@@ -81,8 +82,8 @@ def comparison_rows(ctx, a, b):
             ("overview_transport", "overview_inflow", "Modified inflow [veh/day]", day, 1, 0, -1),
             ("overview_transport", "overview_traffic", "Modified traffic [max veh]",
              t("overview_unit_vehicles"), 1, 0, -1),
-            ("overview_transport", "overview_mode_shift", "Mode-shifted inflow [veh/day]", day,
-             1, 0, 1),
+            ("overview_transport", "overview_mode_shift", "Mode-shifted inflow [veh/day]",
+             f"{t('overview_unit_people')} {day}", 1, 0, 1),
             ("overview_emissions", "overview_nox_day", "Emissions [NOx gr/day]", kg, 1000, 1,
              -1)):
         va, vb = a.kpis[kpi] / scale, b.kpis[kpi] / scale

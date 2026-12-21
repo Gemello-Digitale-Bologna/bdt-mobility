@@ -26,6 +26,7 @@ overview_mode_shift = "To public transport"
 overview_share_of_inflow = "{share}% of the daily inflow"
 overview_unit_vehicles_day = "per day"
 overview_unit_vehicles = "vehicles"
+overview_unit_people = "people"
 overview_emissions = "Emissions"
 overview_nox_day = "NO\u2093 per day"
 overview_nox_day_help = (

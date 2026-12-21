@@ -150,7 +150,8 @@ def test_overview_three_rows_of_the_active_scenario(backend):
     at.run()
     tiles = _tiles(at)
     assert tiles["Ingressi"] == ("-21,7%", "-38.803 al giorno")
-    assert tiles["Verso il trasporto pubblico"] == ("11.515", "6,4% degli ingressi al giorno")
+    assert tiles["Verso il trasporto pubblico"] == ("11.515 persone",
+                                                    "6,4% degli ingressi al giorno")
     assert tiles["NOₓ al giorno"] == ("-7,3%", "-78,8 kg al giorno")
     assert tiles["Zone in calo"] == ("0 su 3", "nessuna zona in calo")  # fake: same zone series
     assert tiles["Picco di NOₓ"][1].startswith("alle ")
