@@ -1,5 +1,5 @@
 """Overview: the indicators of the active scenario against the scenario without the policy, in
-rows of tiles declared by the modules (``overview_rows``, see
+bordered blocks of tiles, one per row declared by the modules (``overview_rows``, see
 :mod:`~bdt_mobility.simulation.ui.modules`); each tile explains its indicator (its help) and
 links to the page that details it, opened with the state of the tile (e.g. its case)."""
 
@@ -30,7 +30,8 @@ def render(ctx, pages):
     result = scenarios.active_result()
     for module in MODULES:
         for row in module.overview_rows(ctx, result):
-            st.subheader(row["title"])
-            st.caption(row["caption"])
-            for column, tile in zip(st.columns(len(row["tiles"])), row["tiles"]):
-                _tile(column, pages[row["page"]], **tile)
+            with st.container(border=True):  # a block per dimension
+                st.subheader(row["title"])
+                st.caption(row["caption"])
+                for column, tile in zip(st.columns(len(row["tiles"])), row["tiles"]):
+                    _tile(column, pages[row["page"]], **tile)
