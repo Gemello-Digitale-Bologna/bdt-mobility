@@ -1,6 +1,6 @@
 """The pages of the transport module, Transport and Emissions: what the page shows and the
-changes of the active scenario in words, the KPIs of the dimension beside its charts, on the
-zones and time of the visualization settings of the page."""
+changes of the active scenario in words, the table of its KPIs, then its charts, each on the
+zones and time of its own visualization settings."""
 
 import streamlit as st
 
@@ -10,7 +10,7 @@ from bdt_mobility.simulation.ui.modules.transport import charts, series
 from bdt_mobility.simulation.ui.modules.transport.indicators import zone_drops
 from bdt_mobility.simulation.ui.state import scenarios
 from bdt_mobility.simulation.ui.utils.format import fmt, percent_change
-from bdt_mobility.simulation.ui.widgets import kpi_list
+from bdt_mobility.simulation.ui.widgets import dimension_title, kpi_table
 
 #: The ids of the pages (their ``url_path``).
 TRANSPORT, EMISSIONS = "transport", "emissions"
@@ -36,21 +36,17 @@ def _emissions_now(result):
         down=drops.down, zones=drops.zones)
 
 
-def _transport_dimension(ctx, title, dimension, charts, now):
-    """What the page shows and the changes of the active scenario (``now``), then the KPIs of
-    the dimension beside its charts, on the zones and time of the settings."""
-    zone, time = series.header_with_settings(ctx, t(title), dimension)
+def _transport_dimension(ctx, title, page, charts, now):
+    """What the page shows and the changes of the active scenario (``now``), the table of its
+    KPIs, then its charts."""
+    dimension_title(t(title))
     result = scenarios.active_result()
-    st.markdown(t(f"focus_{dimension}_intro"))
+    st.markdown(t(f"focus_{page}_intro"))
     st.markdown(now(result))
-    params = {"zone": zone, "time": time}
-    c_kpis, c_plot = st.columns([1, 3], gap="medium")
-    with c_kpis:
-        st.subheader(t("header_indicators"))
-        kpi_list(ctx.schema, result, lambda group: series.kpi_dimension(group) == dimension)
-    with c_plot:
-        for chart in charts:
-            chart_section(ctx, result, chart, params)
+    st.subheader(t("header_indicators"))
+    kpi_table(ctx.schema, result, lambda group: series.kpi_dimension(group) == page)
+    for chart in charts:
+        chart_section(ctx, result, chart, {})
 
 
 def transport_page(ctx):

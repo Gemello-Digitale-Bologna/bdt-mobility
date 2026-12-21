@@ -14,6 +14,7 @@ from bdt_mobility.simulation.ui import controls
 from bdt_mobility.simulation.ui.i18n import t
 from bdt_mobility.simulation.ui.modules import CHARTS, MODULES
 from bdt_mobility.simulation.ui.state import pins
+from bdt_mobility.simulation.ui.utils.style import in_dimension
 from bdt_mobility.simulation.ui.widgets import title_with_actions
 
 
@@ -37,7 +38,8 @@ def pinned_charts(ctx, results):
             st.button(t("btn_unpin"), key=f"unpin_{pin['id']}", type="secondary",
                       icon=":material/keep_off:",
                       on_click=pins.unpin, args=(pin["id"],))
-        side_by_side(ctx, results, pin["chart"], params, key=f"pinned_{pin['id']}")
+        with in_dimension(pin["page"]):  # in the colors of the page it was pinned from
+            side_by_side(ctx, results, pin["chart"], params, key=f"pinned_{pin['id']}")
 
 
 #: Colour of a change for the better (1) and for the worse (-1).

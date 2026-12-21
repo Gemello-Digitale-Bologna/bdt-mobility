@@ -218,7 +218,7 @@ ui/
   utils/              generic helpers, reusable by every module
     timesteps.py      the 5-minute steps of the series: times, seconds, labels
     format.py         numbers in the language's format; changes in words, with a tone
-    style.py          light/dark theme, colors, map style
+    style.py          light/dark theme, the palettes of the dimensions, map style
     before_after.py   BeforeAfter: a value without and with the policy (delta, percent)
   pages/              the common pages, gathering what the modules declare
     overview.py       rows of tiles of the modules
@@ -229,7 +229,7 @@ ui/
       indicators.py   numbers from the output (numpy only, each a small dataclass):
                       emissions peak, zones in drop
       plots.py        the figures of the series, as in the first dashboard (plot.py)
-      series.py       shared by its charts: visualization settings, KPIs, CSV, series_chart
+      series.py       shared by its pages and charts: settings, KPIs, CSV, series_chart
       charts.py       FLOW, TRAFFIC, EMISSIONS
       overview.py     its overview tiles and comparison rows
       pages.py        the Transport and Emissions pages
@@ -248,6 +248,15 @@ charts, its pages (`pages(ctx)`), its rows in the overview and in the comparison
 the contract explicit: a missing field fails when the dashboard starts, not when a page opens.
 To add a chart: a `Chart` in the `charts.py` of its module and a `chart_section` in one of its
 pages. To add a module: its package, as these, with its `MODULE`, and a line in `MODULES`.
+
+**Colors.** Each page of a dimension has a `Palette` in `utils.style.PALETTES`, under its
+`url_path`: its color on the light and the dark theme (no green nor red: they mark the better
+and the worse). The scales of the maps and the levels of fragility go from its light tint to
+it. The dashboard runs the page in `widgets.dimension`:
+`frame.style` gives the color to its title (`widgets.dimension_title`), buttons and selectors
+through a CSS variable, and the figures read it as they read the theme
+(`style.dimension_color()`, `color_scale()`). The overview row of the page is on its light
+color; a pinned chart keeps the colors of the page it was pinned from.
 
 The levels are layered: `utils`, `state` and the `indicators` of the modules draw nothing; the
 charts, controls and widgets draw; the pages compose them.

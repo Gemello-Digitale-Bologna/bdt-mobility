@@ -3,7 +3,8 @@ traffic and the emissions of the circulating vehicles.
 
 - :mod:`.indicators`: numbers from the output (the peak of the emissions, the zones in drop);
 - :mod:`.plots`: the figures of the series, as in the first dashboard;
-- :mod:`.series`: what the series share: visualization settings, KPIs, CSV;
+- :mod:`.series`: what the series share: the visualization settings of a chart, the KPIs of
+  a page, CSV;
 - :mod:`.charts`: the charts of the module (``CHARTS``);
 - :mod:`.overview`: its rows in the overview and in the comparison;
 - :mod:`.pages`: the Transport and Emissions pages.

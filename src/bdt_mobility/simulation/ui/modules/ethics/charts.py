@@ -29,30 +29,29 @@ from bdt_mobility.simulation.ui.state.views import view, view_key
 from bdt_mobility.simulation.ui.utils.format import fmt
 from bdt_mobility.simulation.ui.utils.style import (
     TOP_LEGEND,
+    color_scale,
+    dimension_color,
     highlight_color,
     map_style,
-    policy_color,
     theme,
+    tint,
 )
 from bdt_mobility.simulation.ui.widgets import download_dialog
-
-# Row of the area clicked on the map, in the table.
-SELECTED = "background-color: rgba(255, 75, 75, 0.25)"
 
 # ---------------------------------------------------------------------------
 # Figures
 # ---------------------------------------------------------------------------
 
-# Very low to very high: grey, then from yellow to red.
-_LEVEL_STEPS = ("#ffd92f", "#fd9b2c", "#f4592a", "#e0101a")
-LEVEL_COLORS = {"light": ("#d9d9d4", *_LEVEL_STEPS), "dark": ("#55554f", *_LEVEL_STEPS)}
+# The lowest fragility level, grey: the higher ones take the color of the page.
+VERY_LOW_COLORS = {"light": "#d9d9d4", "dark": "#55554f"}
 # Statistical areas keeping their level, behind the ones changing it.
 UNCHANGED_COLORS = {"light": "#efefea", "dark": "#3c3c37"}
 
 
 def level_colors():
-    """Color of each fragility level, very low to very high."""
-    return LEVEL_COLORS[theme()]
+    """Color of each fragility level, very low to very high: grey, then the color of the page
+    ever less transparent."""
+    return (VERY_LOW_COLORS[theme()], *(tint(alpha) for alpha in (0.35, 0.6, 0.8, 1.0)))
 
 
 def unchanged_color():
@@ -60,14 +59,14 @@ def unchanged_color():
 
 
 def plot_area_map(gdf, *, color, hover, labels, discrete=None, height=520, name="name",
-                  zoom=10.6, scale="Reds"):
+                  zoom=10.6):
     """Areas colored by the ``color`` column: the categories of ``discrete`` (name -> color),
-    else ``scale`` from 0 to the maximum. ``name`` is the title of the hover; the ``key`` column
-    locates the areas and comes back as customdata, for the selection."""
+    else the scale of the page from 0 to the maximum. ``name`` is the title of the hover; the
+    ``key`` column locates the areas and comes back as customdata, for the selection."""
     west, south, east, north = gdf.total_bounds
     colors = (dict(color_discrete_map=discrete, category_orders={color: list(discrete)})
               if discrete else
-              dict(color_continuous_scale=scale, range_color=(0, gdf[color].max() or 1)))
+              dict(color_continuous_scale=color_scale(), range_color=(0, gdf[color].max() or 1)))
     fig = px.choropleth_map(
         gdf, geojson=gdf.set_index("key").geometry, locations="key", color=color,
         hover_name=name, hover_data={"key": False} | hover, custom_data=["key"],
@@ -96,7 +95,7 @@ def highlight_area(fig, gdf, key):
 def plot_delta_histogram(values, *, label, count_label, height=600):
     """Distribution of delta MPI values, e.g. those of a map."""
     fig = px.histogram(x=list(values), labels={"x": label},
-                       color_discrete_sequence=[policy_color()], opacity=0.8)
+                       color_discrete_sequence=[dimension_color()], opacity=0.8)
     fig.update_layout(height=height, margin=dict(l=20, r=20, t=40, b=20),
                       yaxis_title_text=count_label, bargap=0.05)
     return fig
@@ -106,7 +105,7 @@ def plot_group_bars(values, *, names):
     """Mean delta MPI per group, one horizontal bar each."""
     fig = go.Figure(go.Bar(
         x=values, y=names, orientation="h", texttemplate="%{x:.3f}", textposition="outside",
-        cliponaxis=False, marker_color=policy_color(),
+        cliponaxis=False, marker_color=dimension_color(),
         hovertemplate="%{y}: %{x:.3f}<extra></extra>",
     ))
     high = max(values, default=0)
@@ -138,7 +137,7 @@ def plot_ethics_map(values_by_zone, zones, *, label, column, year, year_label):
         map_style=map_style(),
         zoom=11.3,
         opacity=0.55,
-        color_continuous_scale="Reds",
+        color_continuous_scale=color_scale(),
     )
     fig.update_layout(
         height=600,
@@ -381,9 +380,10 @@ def where(ctx, result, params):
             t("ethics_col_delta"): rows["delta"],
             t("ethics_col_residents"): rows["residents"].round().astype(int),
         }, index=rows.index)
+        selected_row = f"background-color: {tint(0.2)}"  # the area picked
         styled = table.style.format({t("ethics_col_delta"): "{:.3f}",
                                      t("ethics_col_residents"): fmt}).apply(
-            lambda r: [SELECTED if r.name == selected else ""] * len(r), axis=1)
+            lambda r: [selected_row if r.name == selected else ""] * len(r), axis=1)
         st.dataframe(styled, hide_index=True, height=min(470, 38 + 35 * len(table)),
                      key=table_key, selection_mode="single-cell",
                      on_select=partial(_pick_in_table, table_key, list(rows.index)))

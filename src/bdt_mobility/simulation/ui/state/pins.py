@@ -17,7 +17,8 @@ _KEY = "__pinned__"
 
 
 def pins() -> list[dict]:
-    """``[{"id", "chart", "params"}]``, in pinning order."""
+    """``[{"id", "chart", "params", "page"}]``, in pinning order; ``page``: the dimension it
+    was pinned from, for its colors."""
     return st.session_state.setdefault(_KEY, [])
 
 
@@ -31,13 +32,14 @@ def is_pinned(chart_id: str, params: dict) -> bool:
     return any(p["id"] == pin_id(chart_id, params) for p in pins())
 
 
-def toggle(chart_id: str, params: dict) -> None:
-    """Pin the chart with these parameters, or unpin it if pinned."""
+def toggle(chart_id: str, params: dict, page: str) -> None:
+    """Pin the chart with these parameters, from the dimension of ``page``, or unpin it if
+    pinned."""
     pid = pin_id(chart_id, params)
     if is_pinned(chart_id, params):
         unpin(pid)
     else:
-        pins().append({"id": pid, "chart": chart_id, "params": dict(params)})
+        pins().append({"id": pid, "chart": chart_id, "params": dict(params), "page": page})
 
 
 def unpin(pid: str) -> None:

@@ -1,6 +1,6 @@
 """What the series of the transport model (inflow, traffic, emissions) share in the dashboard:
-the visualization settings of the pages, the KPIs, the CSV, and :func:`series_chart`, which
-makes the chart of a series from its figure (:mod:`.plots`)."""
+the visualization settings of their charts, the CSV, and :func:`series_chart`, which makes the
+chart of a series from its figure (:mod:`.plots`)."""
 
 from datetime import timedelta
 from functools import partial
@@ -32,7 +32,7 @@ def prepare_dataframe(ctx, result, metric, include_ref, include_mod, include_zon
 
 
 def kpi_dimension(group):
-    """``"emissions"`` or ``"transport"``: the focus page of a KPI group."""
+    """``"emissions"`` or ``"transport"``: the page of a KPI group."""
     return "emissions" if any("emissions" in name for name in group["kpis"]) else "transport"
 
 
@@ -40,47 +40,36 @@ def kpi_dimension(group):
 VIEW_TYPES = {"area": "viz_full_area", "zones": "viz_zone_selection", "map": "viz_map"}
 
 
-def viz_settings(ctx, page):
-    """Settings popover of ``page`` (kept while visiting the other pages); returns the zone
-    argument of the plots (0 whole area, -1 map, else zone ids) and the time window."""
+def viz_settings(ctx, chart_id, below):
+    """Settings of the chart ``chart_id`` (kept while visiting the other pages), with the time of
+    a map in ``below``, under the chart; returns the parameters of its view:
+    ``zone``, the zone argument of the plots (0 whole area, -1 map, else zone ids), and
+    ``time``, the time window."""
     day = (to_time(0), to_time(3600 * 24))
     names = sorted(ctx.names_in_to_zones)
-    time_slider = dict(min_value=day[0], max_value=day[1], step=timedelta(seconds=900),
-                       format="HH:mm")
-    with st.container(horizontal_alignment="right"):
-        with st.popover(t("viz_settings"), icon=":material/tune:"):
-            labels = {v: t(label) for v, label in VIEW_TYPES.items()}
-            view = st.selectbox(t("viz_type"), list(labels), format_func=labels.get,
-                                key=view_key(page, "type", "area"))
-            if view == "zones":
-                if st.checkbox(t("viz_multi_zone"), key=view_key(page, "multi_zone", False)):
-                    zones = st.multiselect(t("viz_zones"), names,
-                                           placeholder=t("viz_zones_placeholder"),
-                                           key=view_key(page, "zones", []))
-                else:
-                    zones = [st.selectbox(t("viz_zone"), names,
-                                          key=view_key(page, "zone", names[0]))]
-                ids = [ctx.names_in_to_zones[z] for z in zones] if zones else ctx.in_zones
-                return [int(z) for z in ids], day  # none picked: every zone
-            if view == "map":
-                if st.checkbox(t("viz_time_interval"), key=view_key(page, "interval", False)):
-                    time = st.slider(t("viz_time"), key=view_key(page, "window", day),
-                                     **time_slider)
-                else:
-                    time = st.slider(t("viz_time"), key=view_key(page, "time", to_time(6 * 3600)),
-                                     **time_slider)
-                return -1, time
-    return 0, day
-
-
-def header_with_settings(ctx, title, page):
-    """Page header with the visualization settings of ``page`` on its right; returns them (see
-    :func:`viz_settings`)."""
-    c_title, c_settings = st.columns([3, 1], vertical_alignment="center")
-    with c_title:
-        st.header(title)
-    with c_settings:
-        return viz_settings(ctx, page)
+    labels = {v: t(label) for v, label in VIEW_TYPES.items()}
+    view = st.selectbox(t("viz_type"), list(labels), format_func=labels.get,
+                        key=view_key(chart_id, "type", "area"))
+    if view == "zones":
+        if st.checkbox(t("viz_multi_zone"), key=view_key(chart_id, "multi_zone", False)):
+            zones = st.multiselect(t("viz_zones"), names,
+                                   placeholder=t("viz_zones_placeholder"),
+                                   key=view_key(chart_id, "zones", []))
+        else:
+            zones = [st.selectbox(t("viz_zone"), names,
+                                  key=view_key(chart_id, "zone", names[0]))]
+        ids = [ctx.names_in_to_zones[z] for z in zones] if zones else ctx.in_zones
+        return {"zone": [int(z) for z in ids], "time": day}  # none picked: every zone
+    interval = view == "map" and st.checkbox(t("viz_time_interval"),
+                                             key=view_key(chart_id, "interval", False))
+    if view != "map":
+        return {"zone": 0, "time": day}
+    with below:
+        time = st.slider(t("viz_time"), min_value=day[0], max_value=day[1],
+                         step=timedelta(seconds=900), format="HH:mm",
+                         key=(view_key(chart_id, "window", day) if interval else
+                              view_key(chart_id, "time", to_time(6 * 3600))))
+    return {"zone": -1, "time": time}
 
 
 def describe_view(ctx, zone, time):
@@ -98,7 +87,7 @@ def describe_view(ctx, zone, time):
 def series_chart(chart_id, metric, title, *, label, unit, map_label, map_unit, per_hour=False,
                  map_function=sum):
     """The chart ``chart_id`` of the series ``metric`` of the output, drawn by
-    :func:`series_figure` on the view of ``params`` (``zone`` and ``time`` of
+    :func:`series_figure` on the view of ``params`` (``zone`` and ``time``, from its own
     :func:`viz_settings`). ``title``, ``label``, ``unit``, ``map_label``, ``map_unit``: keys of
     the texts. Its CSV has the series without and with the policy, by zone."""
 
@@ -123,4 +112,4 @@ def series_chart(chart_id, metric, title, *, label, unit, map_label, map_unit, p
                                  (t("dialog_download_include_zones"), False)])
 
     return Chart(id=chart_id, title=chart_title, draw=draw, description=description,
-                 download=download)
+                 download=download, settings=lambda ctx, below: viz_settings(ctx, chart_id, below))

@@ -9,6 +9,7 @@ import pytest
 
 from bdt_mobility.simulation.ui.modules.ethics.charts import plot_ethics_map
 from bdt_mobility.simulation.ui.modules.transport.plots import series_figure
+from bdt_mobility.simulation.ui.utils.style import in_dimension
 from tests.fakes import FakeBackend, fake_output
 
 pytestmark = pytest.mark.unit
@@ -55,6 +56,18 @@ def test_map_view(result, zones, time):
     fig = series_figure(result.series["emissions"], -1, time, zones, **LABELS)
     assert fig.data[0].type == "choroplethmap"
     assert len(fig.data[0].z) == 3
+
+
+def test_a_figure_takes_the_colors_of_its_dimension(result, zones):
+    def scale():
+        fig = series_figure(result.series["emissions"], -1, None, zones, **LABELS)
+        return fig.layout.coloraxis.colorscale
+
+    with in_dimension("emissions"):
+        greys = scale()
+        band = series_figure(result.series["emissions"], 0, None, zones, **LABELS).data[0]
+    assert greys != scale()  # outside: the default dimension, transport
+    assert band.colorscale[2][1] == "rgba(37, 37, 37, 1.0)"  # the color of emissions, opaque
 
 
 def test_ethics_map(result, zones):

@@ -114,17 +114,31 @@ def test_every_page_renders(backend, url_path):
     _goto(at, url_path)
     assert not at.exception
     assert at.sidebar.subheader[0].value.startswith("Digital Twin Studio")  # on every page
-    assert at.header[0].value == texts("it")[f"nav_{url_path}"]  # the name in the menu
+    assert texts("it")[f"nav_{url_path}"] in at.header[0].value  # the name in the menu
     assert len(backend.calls) == 1
 
 
 def test_focus_pages_split_the_kpis(backend):
     at = _app()
     at.run()
-    transport = " ".join(md.value for md in _goto(at, "transport").markdown)
-    emissions = " ".join(md.value for md in _goto(at, "emissions").markdown)
-    assert "Flusso (" in transport and "Flusso (" not in emissions
-    assert "Emissioni (" in emissions and "Emissioni (" not in transport
+    groups = {}
+    for page in ("transport", "emissions"):
+        table = _goto(at, page).main.table[0].value  # the KPIs, above the charts
+        groups[page] = " ".join(table["Gruppo"])
+    assert "Flusso (" in groups["transport"] and "Flusso (" not in groups["emissions"]
+    assert "Emissioni (" in groups["emissions"] and "Emissioni (" not in groups["transport"]
+
+
+def test_each_chart_has_its_own_view(backend):
+    at = _app()
+    at.run()
+    _goto(at, "transport")
+    at.selectbox(key="view_flow_type").set_value("map").run()
+    titles = [h.value for h in at.main.subheader]
+    assert any(h.startswith("Veicoli in ingresso — Mappa") for h in titles)
+    assert at.selectbox(key="view_traffic_type").value == "area"  # the other chart: its own
+    assert at.slider(key="view_flow_time")  # the time of the map, under it
+    assert not at.exception
 
 
 def _tiles(at: AppTest) -> dict[str, tuple[str, str]]:
@@ -187,11 +201,11 @@ def test_a_tile_opens_its_focus_page_a_fragility_one_on_its_case(backend):
     at = _app()
     at.run()
     at.button(key="open_nox_day").click().run()
-    assert at.header[0].value == "Emissioni" and not at.exception
+    assert "Emissioni" in at.header[0].value and not at.exception
     _goto(at, "overview")
     at.session_state["view_ethics_case"] = "other"  # as if another case had been looked at
     at.button(key="open_case_elderly").click().run()
-    assert at.header[0].value == "Fragilità" and not at.exception
+    assert "Fragilità" in at.header[0].value and not at.exception
     assert at.session_state["view_ethics_case"] == "elderly"
     assert at.button_group(key="view_ethics_case").value == "elderly"
 
@@ -378,7 +392,7 @@ def test_pin_the_same_chart_with_two_views_and_unpin_them(backend):
     assert at.button(key="pin_flow").label == "Fissa"
     at.button(key="pin_flow").click().run()  # the whole area
     assert at.button(key="pin_flow").label == "Togli"  # pinned, with this view
-    at.selectbox(key="view_transport_type").set_value("map").run()
+    at.selectbox(key="view_flow_type").set_value("map").run()
     assert at.button(key="pin_flow").label == "Fissa"  # another view: not pinned yet
     at.button(key="pin_flow").click().run()
     titles = _pinned_titles(at)
@@ -391,7 +405,7 @@ def test_pin_the_same_chart_with_two_views_and_unpin_them(backend):
     assert _pinned_titles(at) == titles[1:]  # the other pin stays
     _goto(at, "transport")  # the focus page agrees: its view (the map, kept) is pinned ...
     assert at.button(key="pin_flow").label == "Togli"
-    at.selectbox(key="view_transport_type").set_value("area").run()
+    at.selectbox(key="view_flow_type").set_value("area").run()
     assert at.button(key="pin_flow").label == "Fissa"  # ... the whole area no more
     _goto(at, "comparison")
     at.button(key="unpin_all").click().run()
@@ -403,8 +417,8 @@ def test_multiple_zones_without_any_picked_show_every_zone(backend):
     at = _app()
     at.run()
     _goto(at, "transport")
-    at.selectbox(key="view_transport_type").set_value("zones").run()
-    at.checkbox(key="view_transport_multi_zone").check().run()
+    at.selectbox(key="view_flow_type").set_value("zones").run()
+    at.checkbox(key="view_flow_multi_zone").check().run()
     assert not at.exception
     assert "Veicoli in ingresso — Centro, Nord, Sud" in [h.value for h in at.main.subheader]
     at.button(key="pin_flow").click().run()  # pinned with every zone
@@ -416,7 +430,7 @@ def test_every_view_keeps_its_settings_across_pages_and_languages(backend):
     at = _app()
     at.run()
     _goto(at, "transport")
-    at.selectbox(key="view_transport_type").set_value("map").run()
+    at.selectbox(key="view_flow_type").set_value("map").run()
     _goto(at, "ethics")
     at.toggle(key="view_ethics_raised_only").set_value(False).run()
     _goto(at, "comparison")
@@ -425,7 +439,7 @@ def test_every_view_keeps_its_settings_across_pages_and_languages(backend):
     assert at.selectbox(key="view_emissions_type").value == "area"
     _goto(at, "transport")  # the language changes here: the browser sends the label "Mappa"
     at.radio(key="language").set_value("EN").run()
-    assert at.selectbox(key="view_transport_type").value == "map"
+    assert at.selectbox(key="view_flow_type").value == "map"
     for url_path in ("ethics", "comparison", "transport"):
         _goto(at, url_path)
         assert not at.exception

@@ -24,7 +24,8 @@ class Module:
     ``charts``: its :class:`~bdt_mobility.simulation.ui.charts.Chart`, ids unique among the
     modules; ``pages(ctx)``: its ``st.Page``, the ``url_path`` as id;
     ``overview_rows(ctx, result)``: its rows of the overview, each
-    ``dict(title, caption, page, tiles)``, ``page`` the ``url_path`` the tiles link to, a tile the
+    ``dict(title, caption, page, tiles)``, ``page`` the ``url_path`` the tiles link to (its
+    color, if a dimension, in ``utils.style.PALETTES``), a tile the
     keyword arguments of ``st.metric`` with a ``key`` and, optionally, the session ``state`` its
     page opens with; ``comparison_rows(ctx, a, b)``: its
     :class:`~bdt_mobility.simulation.ui.utils.format.ComparisonRow` of the scenario ``b`` against

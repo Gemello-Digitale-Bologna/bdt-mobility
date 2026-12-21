@@ -13,6 +13,8 @@ if __name__ == "__main__":
 # the model at all. See docs/simulation/architecture.md.
 # (A comment, not a string: Streamlit "magic" would render a bare string literal.)
 
+from contextlib import nullcontext
+
 import streamlit as st
 
 from bdt_mobility.simulation.ui import frame
@@ -22,6 +24,8 @@ from bdt_mobility.simulation.ui.modules import MODULES
 from bdt_mobility.simulation.ui.pages import comparison, edit, overview
 from bdt_mobility.simulation.ui.state import pins, scenarios
 from bdt_mobility.simulation.ui.state.views import keep_view_state
+from bdt_mobility.simulation.ui.utils.style import PALETTES
+from bdt_mobility.simulation.ui.widgets import dimension
 
 frame.setup()
 
@@ -33,8 +37,8 @@ scenarios.restore_widget_state(all_params)
 keep_view_state()
 scenarios.init_session(all_params)
 
-frame.style()
 frame.watch_theme()
+frame.style()
 
 # Function pages: the url_path is the page id (AppTest selects a page by it).
 n_pinned = len(pins.pins())
@@ -53,4 +57,6 @@ pages = [page for _, section in sections for page in section]
 pages_by_path = {p.url_path: p for p in pages}  # read by the overview, when it runs
 navigation = st.navigation(pages, position="hidden")
 frame.sidebar(sections, all_params)
-navigation.run()
+# the page of a dimension in its color, the common pages as they are
+with dimension(page) if (page := navigation.url_path) in PALETTES else nullcontext():
+    navigation.run()

@@ -8,6 +8,7 @@ from bdt_mobility.simulation.ui.charts import chart_section
 from bdt_mobility.simulation.ui.i18n import t
 from bdt_mobility.simulation.ui.modules.ethics import charts
 from bdt_mobility.simulation.ui.state import scenarios
+from bdt_mobility.simulation.ui.widgets import dimension_title
 
 #: The id of the page (its ``url_path``).
 ETHICS = "ethics"
@@ -17,9 +18,10 @@ def ethics_page(ctx):
     """Fragility of the population, by case and group: where it changes (statistical areas), for
     which groups (the city, or the area picked), then the delta MPI by zone. Only the levels have
     an interactive version (the map and the table of :func:`~.charts.where`)."""
-    st.header(t("nav_ethics"))
+    dimension_title(t("nav_ethics"))
     st.markdown(t("focus_ethics_intro"))
-    st.caption(t("ethics_reference").format(areas=len(ctx.areas), year=ctx.schema.ethical_year))
+    st.caption(t("ethics_reference").format(areas=len(ctx.areas),
+                                            year=ctx.schema.ethical_year))
     result = scenarios.active_result()
     case, group = charts.filters(ctx.schema)
     st.markdown(t(f"ethics_case_description_{case}"))

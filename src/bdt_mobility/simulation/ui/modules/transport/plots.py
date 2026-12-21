@@ -14,7 +14,13 @@ from plotly import graph_objects as go
 from scipy import stats
 
 from bdt_mobility.simulation.ui.i18n import t
-from bdt_mobility.simulation.ui.utils.style import ink, map_style
+from bdt_mobility.simulation.ui.utils.style import (
+    color_scale,
+    dimension_color,
+    ink,
+    map_style,
+    tint,
+)
 from bdt_mobility.simulation.ui.utils.timesteps import SECONDS as TS
 from bdt_mobility.simulation.ui.utils.timesteps import STEP_MINUTES, to_number
 
@@ -37,11 +43,9 @@ def distribution(field, size=10000, num=100):
     zz = stats.poisson(mu=np.expand_dims(field, axis=2)).cdf(np.expand_dims(xx, axis=0))
     return zz.mean(axis=0)
 
-field_color = ['rgba(255,255,255,0.0)',
-               'rgba(195,95,100,0.8)',
-               'rgba(165,15,21,1.0)',
-               'rgba(195,95,100,0.8)',
-               'rgba(255,255,255,0.0)']
+def field_color():
+    """The band of the distribution in the color of its dimension, clear at the edges."""
+    return [tint(alpha) for alpha in (0.0, 0.6, 1.0, 0.6, 0.0)]
 
 def plot_field_graph(field,
                      horizontal_label,
@@ -75,7 +79,7 @@ def plot_field_graph(field,
         x=pd.date_range(start='00:00:00', periods=12 * 24 +1, freq='5min'),
         y=np.linspace(0, vertical_transformer(vertical_size), 100 + 1),
         hoverinfo='skip',
-        colorscale=field_color,
+        colorscale=field_color(),
         autocolorscale=False,
         colorbar=dict(
             tickmode='array',
@@ -93,7 +97,7 @@ def plot_field_graph(field,
     fig.add_trace(go.Scatter(x=pd.date_range(start='00:00:00', periods=12 * 24, freq='5min'),
                              y=vertical_transformer(field.mean(axis=0)),
                              mode='lines',
-                             line=dict(color=ink(), width=2),
+                             line=dict(color=dimension_color(), width=2),
                              name=t("plot_modified"),
                              hovertemplate='<br>%{y:.0f} '+vertical_unit))
     fig.update_layout(
@@ -193,7 +197,7 @@ def plot_map_graph(values, zones, label, *, unit=None, time=None, range=None, fu
         map_style=map_style(),
         zoom=11.5,
         opacity=0.5,
-        color_continuous_scale='Reds',
+        color_continuous_scale=color_scale(),
     )
     fig.update_layout(
         height=500,
