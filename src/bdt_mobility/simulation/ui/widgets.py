@@ -43,10 +43,15 @@ def kpi_list(schema, result, groups=None):
 
 
 def kpi_table(schema, result, groups=None):
-    """The KPIs of :func:`_kpis` as a table, a row each, as tall as its rows (no scroll)."""
-    columns = [t("kpi_table_group"), t("kpi_table_name"), t("kpi_table_value")]
-    st.table(pd.DataFrame(list(_kpis(schema, result, groups)), columns=columns),
-             hide_index=True, border="horizontal")
+    """The KPIs of :func:`_kpis` as a :func:`table`, a row each."""
+    table(_kpis(schema, result, groups),
+          [t("kpi_table_group"), t("kpi_table_name"), t("kpi_table_value")])
+
+
+def table(rows, columns):
+    """A table of ``rows`` under ``columns``, as tall as its rows (no scroll): the indicators
+    at the top of a page."""
+    st.table(pd.DataFrame(list(rows), columns=columns), hide_index=True, border="horizontal")
 
 
 @contextmanager

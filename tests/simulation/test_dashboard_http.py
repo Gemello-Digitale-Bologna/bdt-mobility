@@ -242,6 +242,9 @@ def test_fragility_page_levels_table_delta_and_groups(backend):
     for axis in ("gender", "citizenship"):
         locked = at.button_group(key=f"ethics_{axis}_locked")
         assert locked.disabled and locked.options == ["Aggregato"]  # the total only
+    cases = at.main.table[0].value.set_index("Caso")  # the indicators of every case, on top
+    assert cases.loc["Anziani", "Aree che peggiorano"] == "1 su 2"
+    assert cases.loc["Anziani", "Aree in livello alto, prima → dopo"] == "0 → 1"
     assert any("**1** aree salgono di livello (50 residenti)" in md.value for md in at.markdown)
     assert any("alto o molto alto: 0 → 1" in md.value for md in at.markdown)
     table = at.dataframe[0].value
