@@ -1,39 +1,29 @@
+"""The figures of the series of the transport model (inflow, traffic, emissions), as in the
+first dashboard (``plot.py``, ``view.py``): over the day, as the distribution of the simulations
+with the reference line, summed over zones, or on the map of the zones; :func:`series_figure`
+picks one for a view of the settings. Plotly only, nothing drawn."""
+
 import itertools
 import math
+
+import geopandas as gpd
 import numpy as np
 import pandas as pd
-from scipy import stats
-
 import plotly.express as px
 from plotly import graph_objects as go
-import geopandas as gpd
-import streamlit as st
+from scipy import stats
 
-from bdt_mobility.simulation.utils import to_number
-from bdt_mobility.simulation.session_lang import t
+from bdt_mobility.simulation.ui.i18n import t
+from bdt_mobility.simulation.ui.utils.style import (
+    color_scale,
+    dimension_color,
+    ink,
+    map_style,
+    tint,
+)
+from bdt_mobility.simulation.ui.utils.timesteps import SECONDS as TS
+from bdt_mobility.simulation.ui.utils.timesteps import STEP_MINUTES, to_number
 
-TS = np.array([(t - pd.Timestamp('00:00:00')).total_seconds()
-               for t in pd.date_range(start='00:00:00', periods=12 * 24, freq='5min')])
-
-AREAS = None
-
-def set_map(areas):
-    global AREAS
-    AREAS = areas
-
-
-def _dark():
-    """Whether the app is on the dark theme (kept by ``ui.page.watch_theme``)."""
-    return st.session_state.get("__theme_type__") == "dark"
-
-
-def _map_style():
-    return "carto-darkmatter" if _dark() else "carto-positron"
-
-
-def _ink():
-    """Line color of the time series: black on the light theme, white on the dark one."""
-    return 'white' if _dark() else 'black'
 
 def roundup(val):
     v = val * 1.4
@@ -53,11 +43,9 @@ def distribution(field, size=10000, num=100):
     zz = stats.poisson(mu=np.expand_dims(field, axis=2)).cdf(np.expand_dims(xx, axis=0))
     return zz.mean(axis=0)
 
-field_color = ['rgba(255,255,255,0.0)',
-               'rgba(195,95,100,0.8)',
-               'rgba(165,15,21,1.0)',
-               'rgba(195,95,100,0.8)',
-               'rgba(255,255,255,0.0)']
+def field_color():
+    """The band of the distribution in the color of its dimension, clear at the edges."""
+    return [tint(alpha) for alpha in (0.0, 0.6, 1.0, 0.6, 0.0)]
 
 def plot_field_graph(field,
                      horizontal_label,
@@ -80,7 +68,8 @@ def plot_field_graph(field,
     if vertical_unit is None:
         vertical_unit = ""
     if vertical_transformer is None:
-        vertical_transformer = lambda x: x
+        def vertical_transformer(x):
+            return x
 
     dist = distribution(field, vertical_size, 100)
 
@@ -90,7 +79,7 @@ def plot_field_graph(field,
         x=pd.date_range(start='00:00:00', periods=12 * 24 +1, freq='5min'),
         y=np.linspace(0, vertical_transformer(vertical_size), 100 + 1),
         hoverinfo='skip',
-        colorscale=field_color,
+        colorscale=field_color(),
         autocolorscale=False,
         colorbar=dict(
             tickmode='array',
@@ -102,13 +91,13 @@ def plot_field_graph(field,
         fig.add_trace(go.Scatter(x=pd.date_range(start='00:00:00', periods=12 * 24, freq='5min'),
                                  y=vertical_transformer(reference_line),
                                  mode='lines',
-                                 line=dict(color=_ink(), width=1, dash='dash'),
+                                 line=dict(color=ink(), width=1, dash='dash'),
                                  name=t("plot_reference"),
                                  hovertemplate='<br>%{y:.0f} '+vertical_unit))
     fig.add_trace(go.Scatter(x=pd.date_range(start='00:00:00', periods=12 * 24, freq='5min'),
                              y=vertical_transformer(field.mean(axis=0)),
                              mode='lines',
-                             line=dict(color=_ink(), width=2),
+                             line=dict(color=dimension_color(), width=2),
                              name=t("plot_modified"),
                              hovertemplate='<br>%{y:.0f} '+vertical_unit))
     fig.update_layout(
@@ -136,7 +125,8 @@ def plot_field_graph(field,
         ),
         yaxis=dict(
             title=dict(
-                text=vertical_label + " [" + vertical_unit + "]" if vertical_unit else vertical_label,
+                text=(f"{vertical_label} [{vertical_unit}]" if vertical_unit
+                      else vertical_label),
             ),
             ticks='outside',
             tickson='labels',
@@ -167,9 +157,10 @@ def plot_multifield_graph(values, zones,
                             vertical_transformer=vertical_transformer,
                             reference_line=reference_line)
 
-def plot_map_graph(values, label, *, unit=None, time=None, range=None, function=sum):
-    """Choropleth of the per-zone series *values* (shape (Z, T), rows as in the map zones)."""
-    zone_ids = AREAS["index"].to_numpy()
+def plot_map_graph(values, zones, label, *, unit=None, time=None, range=None, function=sum):
+    """Choropleth of the per-zone series *values* (shape (Z, T), rows as in ``zones``, the zone
+    shapes of the context)."""
+    zone_ids = zones["index"].to_numpy()
     values = dict(zip(zone_ids, np.asarray(values)))
     if time is None:
         df_zones = pd.DataFrame.from_dict(
@@ -188,7 +179,7 @@ def plot_map_graph(values, label, *, unit=None, time=None, range=None, function=
 
     df_zones.index.name = 'index'
     df_zones.rename(columns={0: 'value'}, inplace=True)
-    df_zones = df_zones.merge(AREAS, on='index', how='left')
+    df_zones = df_zones.merge(zones, on='index', how='left')
     df_zones.set_index("index", inplace=True)
     gdf_zones = gpd.GeoDataFrame(df_zones, geometry='geometry')
     gdf_zones.set_crs(epsg=4326, inplace=True, allow_override=True)
@@ -200,12 +191,13 @@ def plot_map_graph(values, label, *, unit=None, time=None, range=None, function=
         color="value",
         hover_name="name",
         hover_data={"value": ":d"},
-        labels={'id_zone': t("plot_zone_code"), 'value': f'{label} ({unit})' if unit is not None else label},
+        labels={'id_zone': t("plot_zone_code"),
+                'value': f'{label} ({unit})' if unit is not None else label},
         center={"lat": 44.492, "lon": 11.341},
-        map_style=_map_style(),
+        map_style=map_style(),
         zoom=11.5,
         opacity=0.5,
-        color_continuous_scale='Reds',
+        color_continuous_scale=color_scale(),
     )
     fig.update_layout(
         height=500,
@@ -216,32 +208,25 @@ def plot_map_graph(values, label, *, unit=None, time=None, range=None, function=
     return fig
 
 
-def plot_ethics_map(values_by_zone, *, label, column, year, year_label="anno"):
-    """Choropleth of per-zone ethics values (zone index -> value) over the map zones."""
-    gdf = AREAS.copy().set_index("index")
-    unknown = sorted(int(z) for z in values_by_zone if int(z) not in gdf.index)
-    if unknown:
-        raise ValueError(f"Unexpected zone keys: {unknown[:10]}")
-    gdf[column] = gdf.index.map(values_by_zone)
-    gdf[year_label] = year
-    fig = px.choropleth_map(
-        gdf,
-        geojson=gdf.geometry,
-        locations=gdf.index,
-        color=column,
-        hover_name="name",
-        hover_data={"id_zone": True, year_label: True, column: True},
-        labels={column: label},
-        center={"lat": 44.4949, "lon": 11.3426},
-        map_style=_map_style(),
-        zoom=11.3,
-        opacity=0.55,
-        color_continuous_scale="Reds",
-    )
-    fig.update_layout(
-        height=600,
-        margin=dict(l=20, r=20, t=40, b=20),
-        hoverlabel=dict(bordercolor="gray"),
-        coloraxis_colorbar_title_text=None,
-    )
-    return fig
+#: Steps of a series in an hour: its values per step become values per hour.
+_PER_HOUR = 60 // STEP_MINUTES
+
+
+def series_figure(series, zone, time, zones, *, label, unit, map_label, map_unit,
+                  per_hour=False, map_function=sum):
+    """The figure of a series of the output (a ``MetricSeries``) on a view of the settings:
+    ``zone`` ``0`` the total over the area, ``-1`` the map of ``zones`` (``time`` an instant or a
+    ``(start, end)`` interval), otherwise a list of zone rows whose series are summed;
+    ``per_hour`` turns the values of a 5-minute step into values per hour."""
+    transformer = (lambda x: x * _PER_HOUR) if per_hour else None
+    if isinstance(zone, int) and zone == 0:
+        return plot_field_graph(series.modified, horizontal_label=t("plot_time"),
+                                vertical_label=label, vertical_unit=unit,
+                                vertical_transformer=transformer, reference_line=series.base)
+    if isinstance(zone, int) and zone == -1:
+        return plot_map_graph(series.modified_zone, zones, time=time, label=map_label,
+                              unit=map_unit, function=map_function)
+    return plot_multifield_graph(series.modified_zone, zone, horizontal_label=t("plot_time"),
+                                 vertical_label=label, vertical_unit=unit,
+                                 vertical_transformer=transformer,
+                                 reference_values=series.base_zone)

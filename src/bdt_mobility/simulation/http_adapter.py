@@ -15,9 +15,19 @@ import geopandas as gpd
 import httpx
 import numpy as np
 
-from bdt_mobility.simulation.adapter import AdapterError, DashboardSchema, MobilityAdapter
+from bdt_mobility.simulation.adapter import (
+    AREA_COLUMNS,
+    AdapterError,
+    DashboardSchema,
+    MobilityAdapter,
+)
 from bdt_mobility.simulation.backend.errors import InvalidParameters
-from bdt_mobility.simulation.backend.output import EthicsMap, MetricSeries, MobilityOutput
+from bdt_mobility.simulation.backend.output import (
+    EthicsData,
+    EthicsMap,
+    MetricSeries,
+    MobilityOutput,
+)
 
 __all__ = ["HttpAdapter", "output_from_json"]
 
@@ -27,9 +37,19 @@ def _array(values: Any) -> np.ndarray:
     return np.array(values, dtype=float)
 
 
+def _ethics_map(e: dict[str, Any]) -> EthicsMap:
+    return EthicsMap(column=e["column"],
+                     values={int(k): (np.nan if v is None else float(v))
+                             for k, v in e["values"].items()})
+
+
+def _ethics_maps(maps: dict[str, Any]) -> dict[str, Any]:
+    return {key: _ethics_map(e) for key, e in maps.items()}
+
+
 def output_from_json(data: dict[str, Any]) -> MobilityOutput:
     """Build a :class:`MobilityOutput` from a ``/evaluate`` JSON response."""
-    ethics = data.get("ethics")
+    ethics, ethics_data = data.get("ethics"), data.get("ethics_data")
     return MobilityOutput(
         series={
             metric: MetricSeries(
@@ -42,15 +62,15 @@ def output_from_json(data: dict[str, Any]) -> MobilityOutput:
         },
         kpis=data["kpis"],
         ethics=None if ethics is None else {
-            case: {
-                gender: EthicsMap(
-                    column=e["column"],
-                    values={int(z): (np.nan if v is None else float(v))
-                            for z, v in e["values"].items()},
-                )
-                for gender, e in maps.items()
-            }
-            for case, maps in ethics.items()
+            case: _ethics_maps(maps) for case, maps in ethics.items()
+        },
+        ethics_data=None if ethics_data is None else {
+            case: EthicsData(
+                thresholds=list(d["thresholds"]),
+                areas={g: _ethics_maps(m) for g, m in d["areas"].items()},
+                zones={g: _ethics_maps(m) for g, m in d["zones"].items()},
+            )
+            for case, d in ethics_data.items()
         },
     )
 
@@ -112,6 +132,19 @@ class HttpAdapter(MobilityAdapter):
 
     def zones(self) -> gpd.GeoDataFrame:
         return self._zones
+
+    @functools.cached_property
+    def _areas(self) -> gpd.GeoDataFrame:
+        fc = self._request("GET", "areas")
+        if not fc["features"]:
+            return gpd.GeoDataFrame(columns=list(AREA_COLUMNS), geometry="geometry",
+                                    crs="EPSG:4326")
+        gdf = gpd.GeoDataFrame.from_features(fc["features"], crs="EPSG:4326")
+        gdf["index"] = gdf["index"].astype(int)
+        return gdf.sort_values("index").reset_index(drop=True)[list(AREA_COLUMNS)]
+
+    def areas(self) -> gpd.GeoDataFrame:
+        return self._areas
 
     def run(self, param_overrides: dict[str, Any]) -> MobilityOutput:
         data = self._request("POST", "evaluate", json={"param_overrides": param_overrides})

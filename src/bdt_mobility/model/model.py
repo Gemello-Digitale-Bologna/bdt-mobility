@@ -49,7 +49,7 @@ Hierarchy
 
 from __future__ import annotations
 
-from dataclasses import field
+from dataclasses import field, fields
 from typing import Any
 
 import numpy as np
@@ -242,6 +242,9 @@ class MobilityModel(Model):
         ts_traffic_zone: ZoneInTimeseriesIndex
         # case -> delta MPI; empty without `enable_ethics`
         ethical_delta_mpi: dict[str, ZoneInGroupIndex] = field(default_factory=dict)
+        # every output of the ethical model, so the engine evaluates them; empty without
+        # `enable_ethics`
+        ethical_outputs: list[Index] = field(default_factory=list)
 
     @config
     class Config:
@@ -836,6 +839,11 @@ class MobilityModel(Model):
                 ts_inflow_zone=base_zonal_flows.outputs.ts_inflow_zone,
                 ts_traffic_zone=base_zonal_flows.outputs.ts_traffic_zone,
                 ethical_delta_mpi=ethical.outputs.delta_mpi if ethical else {},
+                ethical_outputs=[
+                    index
+                    for f in fields(EthicalModel.Outputs)
+                    for index in getattr(ethical.outputs, f.name).values()
+                ] if ethical else [],
             ),
         )
 

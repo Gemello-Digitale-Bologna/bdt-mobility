@@ -16,11 +16,13 @@ from bdt_mobility.model.axis import (
     GENDER_AXIS,
     POPULATION_AXES,
     POPULATION_SHAPE,
+    ZONE_IN_AXIS,
     AreaGroupIndex,
     CareWindowIndex,
     Citizenship,
     EclIndex,
     Gender,
+    ZoneInGroupIndex,
 )
 from bdt_mobility.modules.ethics.model import (
     ELDERLY,
@@ -28,7 +30,6 @@ from bdt_mobility.modules.ethics.model import (
     CareEthicalModel,
     TicketBurdenEthicalModel,
     delta_mpi_map,
-    fragility_levels,
     ratio,
     yearly_indicators_index,
 )
@@ -62,6 +63,27 @@ def _area(name, values):
     """Same values for every group."""
     cells = ConstIndex(name, np.asarray(values, dtype=float), axes=(AREA_AXIS,))
     return AreaGroupIndex(f"{name} by group", cells.broadcast(*POPULATION_AXES))
+
+
+def _every_group(index_type, axis, name, values):
+    """Same values for every group, stored for each group (not broadcast lazily, as in the model:
+    an index derived only from it keeps every group)."""
+    values = np.asarray(values, dtype=float)
+    cells = np.broadcast_to(values[:, None, None], (len(values), *POPULATION_SHAPE)).copy()
+    return index_type(name, ConstIndex(f"{name} cells", cells, axes=(axis, *POPULATION_AXES)))
+
+
+def _levels_inputs(weights, baseline, modified=None, zones=(100.0,)):
+    """Inputs of :class:`MpiLevelsModel`: the modified MPI the baseline unless given, the zones
+    ``zones`` without and with the policy."""
+    return MpiLevelsModel.Inputs(
+        mpi_weights=weights,
+        baseline_mpi=_every_group(AreaGroupIndex, AREA_AXIS, "baseline", baseline),
+        modified_mpi=_every_group(AreaGroupIndex, AREA_AXIS, "modified",
+                                  baseline if modified is None else modified),
+        zone_baseline_mpi=_every_group(ZoneInGroupIndex, ZONE_IN_AXIS, "zone baseline", zones),
+        zone_modified_mpi=_every_group(ZoneInGroupIndex, ZONE_IN_AXIS, "zone modified", zones),
+    )
 
 
 def _normalized(case, name, **by_name):
@@ -311,17 +333,35 @@ def test_fragility_thresholds_around_the_reference_mpi():
     # Three areas, baseline MPI 50, 60, 70: σ 10 (ddof 1).
     weights = _weights(case, "weights", **{n: 1.0 / len(case.labels) for n in case.labels})
     model = MpiLevelsModel(
-        inputs=MpiLevelsModel.Inputs(
-            mpi_weights=weights, baseline_mpi=_area("baseline", [50.0, 60.0, 70.0])
-        ),
+        inputs=_levels_inputs(weights, [50.0, 60.0, 70.0]),
         config=MpiLevelsModel.Config(case=case, data=data, year="2023", technique=ratio),
     )
     thresholds = _result(model).expected_value(model.outputs.thresholds)
     # Center 100: structural at their base 100, perceived as in the data (100 in the first area).
     np.testing.assert_allclose(thresholds, 100.0 + np.array([-10.0, -5.0, 5.0, 10.0]))
-    np.testing.assert_array_equal(
-        fragility_levels([80.0, 92.0, 100.0, 107.0, 115.0], thresholds), [0, 1, 2, 3, 4]
+
+
+def test_fragility_levels_count_the_thresholds_below_the_mpi():
+    """Thresholds 90, 95, 105, 110 (as above): a value on a threshold stays below it."""
+    case = ELDERLY
+    weights = _weights(case, "weights", **{n: 1.0 / len(case.labels) for n in case.labels})
+    model = MpiLevelsModel(
+        inputs=_levels_inputs(weights, [50.0, 60.0, 70.0], modified=[50.0, 95.0, 111.0],
+                              zones=[80.0, 90.0, 92.0, 100.0, 105.0, 107.0, 115.0]),
+        config=MpiLevelsModel.Config(case=case, data=_data(case, {}), year="2023",
+                                     technique=ratio),
     )
+    out = model.outputs
+    baseline, modified, zone_baseline, zone_modified = _evaluate(
+        model, out.baseline_levels, out.modified_levels, out.zone_baseline_levels,
+        out.zone_modified_levels)
+    np.testing.assert_array_equal(baseline, [0, 0, 0])
+    np.testing.assert_array_equal(modified, [0, 1, 4])
+    np.testing.assert_array_equal(zone_baseline, [0, 0, 1, 2, 2, 3, 4])
+    np.testing.assert_array_equal(zone_modified, zone_baseline)
+    # every group alike, the values being the same
+    female, = _evaluate(model, out.modified_levels, gender=Gender.FEMALE)
+    np.testing.assert_array_equal(female, [0, 1, 4])
 
 
 def test_fragility_sigma_over_the_history_years():
@@ -331,9 +371,7 @@ def test_fragility_sigma_over_the_history_years():
     data.loc[data["anno"] == "2022", columns] = 200.0
     weights = _weights(case, "weights", **{n: 1.0 / len(case.labels) for n in case.labels})
     model = MpiLevelsModel(
-        inputs=MpiLevelsModel.Inputs(
-            mpi_weights=weights, baseline_mpi=_area("baseline", [0.0, 0.0, 0.0])
-        ),
+        inputs=_levels_inputs(weights, [0.0, 0.0, 0.0]),
         config=MpiLevelsModel.Config(
             case=case, data=data, year="2023", technique=ratio, history_years=("2022", "2023")
         ),
@@ -425,7 +463,7 @@ def test_care_model_projects_every_group_on_zones():
     assert extra.labeled(vulnerability).sel(**TOTAL).values.mean() == pytest.approx(1.0)
 
     # Residents per zone: Σ share · residents, 1 per area; zone 8 has none.
-    zone_residents = model.expose.zone_residents
+    zone_residents = model.outputs.zone_residents
     np.testing.assert_allclose(
         _result(model, extra=[zone_residents]).labeled(zone_residents).sel(**TOTAL).values,
         [1.0, 0.0, 1.0],

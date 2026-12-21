@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-__all__ = ["METRICS", "EthicsMap", "MetricSeries", "MobilityOutput", "ethics_group"]
+__all__ = ["METRICS", "EthicsData", "EthicsMap", "MetricSeries", "MobilityOutput", "ethics_group"]
 
 #: Metrics with a time series, in display order.
 METRICS: tuple[str, ...] = ("inflow", "traffic", "emissions")
@@ -46,15 +46,30 @@ class EthicsMap:
 
 
 @dataclass(eq=False)
+class EthicsData:
+    """Fragility data of one case: the ``thresholds`` between the levels (a value above ``k``
+    thresholds is at level ``k``, as the model computes them) and, per group (see
+    :func:`ethics_group`), ``{measure: EthicsMap}`` by statistical area (keys: the rows of the
+    backend's areas) and by zone (covered zones only). Measures: ``baseline``, ``modified``
+    (MPI without and with the policy), ``baseline_level``, ``modified_level`` (fragility level
+    0–4 without and with the policy), ``residents``."""
+
+    thresholds: list[float]
+    areas: dict[str, dict[str, EthicsMap]]
+    zones: dict[str, dict[str, EthicsMap]]
+
+
+@dataclass(eq=False)
 class MobilityOutput:
     """Result of one evaluation of the mobility model.
 
     ``ethics`` is ``{case: {group: EthicsMap}}`` with the Δ-MPI maps (see
     :func:`ethics_group`), or ``None`` when the ethics module is disabled. A case has the
     groups of the axes it carries, ``total`` on the others; zones it does not cover have no
-    value.
+    value. ``ethics_data`` is ``{case: EthicsData}``, ``None`` with ``ethics``.
     """
 
     series: dict[str, MetricSeries]
     kpis: dict[str, float]
     ethics: dict[str, dict[str, EthicsMap]] | None = None
+    ethics_data: dict[str, EthicsData] | None = None

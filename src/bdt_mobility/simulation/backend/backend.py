@@ -38,7 +38,7 @@ from bdt_mobility.simulation.backend.parameters import (
 from bdt_mobility.simulation.backend.presentation import kpi_groups
 from bdt_mobility.utils import constants, data_reader, paths
 
-__all__ = ["DEFAULT_SEED", "MobilityBackend", "load_zones"]
+__all__ = ["DEFAULT_SEED", "MobilityBackend", "load_areas", "load_zones"]
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +70,28 @@ def load_zones() -> gpd.GeoDataFrame:
     ).reset_index(drop=True)
 
 
+def load_areas(ethical_data: Mapping[str, pd.DataFrame] | None) -> gpd.GeoDataFrame:
+    """Return the statistical areas of the ethical model, in lat/long.
+
+    Columns ``index`` (position on the model's area axis), ``code``, ``name`` and
+    ``geometry``; rows sorted by ``index``. ``ethical_data`` is the model config's (the areas
+    are its rows of ``ETHICAL_YEAR``); without it (ethics disabled) there are no rows.
+    """
+    columns = ["index", "code", "name"]
+    if not ethical_data:
+        return gpd.GeoDataFrame(columns=[*columns, "geometry"], geometry="geometry",
+                                crs=constants.CRS_LATLONG)
+    data = next(iter(ethical_data.values()))
+    codes = data.loc[data["anno"] == str(ETHICAL_YEAR), "codice_area_statistica"].to_numpy()
+    areas = data_reader.statistical_areas(paths.PathRegistry.FRAGILITIES_STATISTICAL_AREAS)
+    areas = areas.set_index("codice_area_statistica").loc[codes]
+    return gpd.GeoDataFrame(
+        {"index": range(len(codes)), "code": codes, "name": areas["area_statistica"].to_numpy()},
+        geometry=gpd.GeoSeries.from_wkb(areas["geo_shape"].to_numpy()),
+        crs=constants.CRS_LATLONG,
+    )
+
+
 class MobilityBackend:
     """Computation backend of the mobility model.
 
@@ -96,6 +118,7 @@ class MobilityBackend:
         )
         self._model = MobilityModel(config=config, inputs=inputs)
         self._zones = load_zones()
+        self._areas = load_areas(config.ethical_data)
 
         self._evaluator = MobilityEvaluator(self._model, self._config_params)
 
@@ -140,6 +163,10 @@ class MobilityBackend:
     def zones(self) -> gpd.GeoDataFrame:
         """Zones inside the zone of interest (see :func:`load_zones`)."""
         return self._zones.copy()
+
+    def areas(self) -> gpd.GeoDataFrame:
+        """Statistical areas of the ethical model (see :func:`load_areas`)."""
+        return self._areas.copy()
 
     def evaluate(self, param_overrides: Mapping[str, Any] | None = None) -> MobilityOutput:
         """Evaluate the model under ``{index name: value}`` overrides.

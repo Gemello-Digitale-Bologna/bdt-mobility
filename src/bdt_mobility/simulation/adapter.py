@@ -98,6 +98,10 @@ class DashboardSchema:
         )
 
 
+#: Columns of :meth:`MobilityAdapter.areas`.
+AREA_COLUMNS = ("index", "code", "name", "geometry")
+
+
 class MobilityAdapter(ABC):
     """What the dashboard needs from the model."""
 
@@ -110,6 +114,14 @@ class MobilityAdapter(ABC):
         """Zones inside the zone of interest: ``index``, ``id_zone``, ``name``, ``geometry``.
 
         Rows sorted by ``index``, the row of each zone in the per-zone series.
+        """
+
+    @abstractmethod
+    def areas(self) -> gpd.GeoDataFrame:
+        """Statistical areas of the ethical model: ``index``, ``code``, ``name``, ``geometry``.
+
+        Rows sorted by ``index``, the key of each area in ``MobilityOutput.ethics_data``; empty
+        without ethics.
         """
 
     @abstractmethod

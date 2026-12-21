@@ -9,6 +9,7 @@ from bdt_mobility.simulation.backend.parameters import (
     build_parameter_schema,
     parameter_indexes,
     validate_overrides,
+    vector_slots,
 )
 from tests.fakes import CONFIG, fake_model
 
@@ -124,3 +125,23 @@ def test_validate_accepts_good_input(spec_map):
 def test_validate_rejects_bad_input(spec_map, overrides, message):
     with pytest.raises(InvalidParameters, match=message):
         validate_overrides(overrides, spec_map)
+
+
+def test_ethics_parameters_only_with_ethics(model):
+    names = [s.name for s in build_parameter_schema(model, {**CONFIG, "enable_ethics": True})]
+    assert names[:len(PINNED_NAMES)] == PINNED_NAMES
+    assert names[len(PINNED_NAMES)] == "ethical k_scale"
+    assert "sensibility minors care_load" in names
+    assert not any(n.startswith("sensibility") for n in PINNED_NAMES)
+
+
+def test_sensibility_slots_point_into_the_case_weights(model):
+    from bdt_mobility.modules.ethics.model import MINORS
+
+    config = {**CONFIG, "enable_ethics": True}
+    spec_map = {s.name: s for s in build_parameter_schema(model, config)}
+    vector, position = vector_slots(model, config)["sensibility minors care_load"]
+    assert vector is model.inputs.i_e_sensibility_weights_minors
+    assert MINORS.labels[position] == "care_load"
+    assert spec_map["sensibility minors care_load"].default == vector.concrete_default[position]
+    assert "sensibility minors care_load" not in vector_slots(model, CONFIG)

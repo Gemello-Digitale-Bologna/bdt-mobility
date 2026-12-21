@@ -27,17 +27,19 @@ from typing import Any
 import numpy as np
 from civic_digital_twins.dt_model import (
     EvaluationResult,
+    Index,
     ModelEvaluator,
     ModelOutput,
     Scenario,
     build_scenario,
 )
 
-from bdt_mobility.model import MOBILITY_FUNCTIONS, MobilityModel, compute_kpis, fold_cost_overrides
+from bdt_mobility.model import MOBILITY_FUNCTIONS, MobilityModel, compute_kpis
 from bdt_mobility.model.axis import POPULATION
-from bdt_mobility.modules.ethics.model import CASES, delta_mpi_map
+from bdt_mobility.modules.ethics.model import CASES, delta_mpi_map, group_values
 from bdt_mobility.simulation.backend.output import (
     METRICS,
+    EthicsData,
     EthicsMap,
     MetricSeries,
     MobilityOutput,
@@ -48,6 +50,7 @@ from bdt_mobility.simulation.backend.parameters import (
     build_parameter_schema,
     parameter_indexes,
     validate_overrides,
+    vector_slots,
 )
 
 __all__ = ["MobilityEvaluator", "MobilityModelOutput"]
@@ -58,6 +61,27 @@ def _plain(value: Any) -> Any:
     return value.item() if isinstance(value, np.generic) else value
 
 
+#: Measures of :class:`~.output.EthicsData` -> the ethical model output, by area and by zone.
+AREA_MEASURES = {"baseline": "baseline_mpi", "modified": "modified_mpi",
+                 "baseline_level": "baseline_levels", "modified_level": "modified_levels",
+                 "residents": "residents"}
+ZONE_MEASURES = {"baseline": "zone_baseline_mpi", "modified": "zone_modified_mpi",
+                 "baseline_level": "zone_baseline_levels",
+                 "modified_level": "zone_modified_levels", "residents": "zone_residents"}
+
+
+def _ethics_map(index, values: Mapping) -> dict[str, Any]:
+    return {"column": index.name, "values": {str(int(k)): float(v) for k, v in values.items()}}
+
+
+def _ethics_maps(maps: Mapping[str, Mapping[str, Any]]) -> dict[str, EthicsMap]:
+    return {
+        key: EthicsMap(column=m["column"],
+                       values={int(k): float(v) for k, v in m["values"].items()})
+        for key, m in maps.items()
+    }
+
+
 @dataclass(eq=False)
 class MobilityModelOutput(ModelOutput):
     """Output of one evaluation, as a CDT :class:`ModelOutput`.
@@ -66,7 +90,9 @@ class MobilityModelOutput(ModelOutput):
     apply: ``base``, ``modified`` (totals, ``(T,)``), ``base_zone``,
     ``modified_zone`` (per zone, ``(Z, T)``) are keyed by metric; ``ethics``
     is ``{case: {group: {"column": str, "values": {zone: value}}}}`` (zone
-    keys as strings, NaN = no value) or ``None``.
+    keys as strings, NaN = no value) or ``None``; ``ethics_data`` is
+    ``{case: {"thresholds": [...], "areas"|"zones": {group: {measure: map}}}}``
+    with maps as in ``ethics`` (see :class:`~.output.EthicsData`) or ``None``.
     """
 
     base: dict[str, np.ndarray]
@@ -75,6 +101,7 @@ class MobilityModelOutput(ModelOutput):
     modified_zone: dict[str, np.ndarray]
     kpis: dict[str, Any]
     ethics: dict[str, dict[str, dict[str, Any]]] | None = None
+    ethics_data: dict[str, dict[str, Any]] | None = None
 
     def __post_init__(self) -> None:
         ModelOutput.__init__(self)
@@ -89,12 +116,15 @@ class MobilityModelOutput(ModelOutput):
             },
             kpis=dict(self.kpis),
             ethics=None if self.ethics is None else {
-                case: {
-                    group: EthicsMap(column=m["column"],
-                                     values={int(z): float(v) for z, v in m["values"].items()})
-                    for group, m in maps.items()
-                }
-                for case, maps in self.ethics.items()
+                case: _ethics_maps(maps) for case, maps in self.ethics.items()
+            },
+            ethics_data=None if self.ethics_data is None else {
+                case: EthicsData(
+                    thresholds=list(d["thresholds"]),
+                    areas={g: _ethics_maps(maps) for g, maps in d["areas"].items()},
+                    zones={g: _ethics_maps(maps) for g, maps in d["zones"].items()},
+                )
+                for case, d in self.ethics_data.items()
             },
         )
 
@@ -122,7 +152,7 @@ class MobilityEvaluator(ModelEvaluator[MobilityModel, MobilityModelOutput]):
         self._config_params = dict(config_params)
         self._spec_map = {s.name: s for s in build_parameter_schema(model, self._config_params)}
         self._index_map = parameter_indexes(model, self._config_params)
-        self._cost_names = {index.name for index in model.I_P_cost}
+        self._slots = vector_slots(model, self._config_params)
 
     @property
     def ethics_enabled(self) -> bool:
@@ -140,9 +170,10 @@ class MobilityEvaluator(ModelEvaluator[MobilityModel, MobilityModelOutput]):
         """Build the :class:`Scenario` of name-keyed overrides (see :meth:`input_schema`).
 
         Overrides are validated first (``build_scenario`` would silently drop
-        unknown names). The per-euro-class ticket costs are not indexes of the
-        model, only views of its cost vector: they are folded into one
-        override of the vector instead of going through ``build_scenario``.
+        unknown names). The parameters of :func:`vector_slots` (the ticket cost
+        per euro class, the ethical sensibilities) are not indexes of the model,
+        only views of one element of a vector input: they are folded into one
+        override of each vector instead of going through ``build_scenario``.
 
         Raises
         ------
@@ -151,13 +182,15 @@ class MobilityEvaluator(ModelEvaluator[MobilityModel, MobilityModelOutput]):
         """
         param_overrides = dict(param_overrides or {})
         validate_overrides(param_overrides, self._spec_map)
-        costs = {self._index_map[name]: float(param_overrides.pop(name))
-                 for name in list(param_overrides) if name in self._cost_names}
+        vectors: dict[Index, np.ndarray] = {}
+        for name in [n for n in param_overrides if n in self._slots]:
+            vector, position = self._slots[name]
+            values = vectors.setdefault(vector, np.array(vector.concrete_default, dtype=float))
+            values[position] = float(param_overrides.pop(name))
         scenario = build_scenario(self._model, param_overrides, self._index_map, self._spec_map)
-        if not costs:
+        if not vectors:
             return scenario
-        overrides = {**scenario.overrides, **fold_cost_overrides(self._model, costs)}
-        return Scenario(self._model, overrides=overrides)
+        return Scenario(self._model, overrides={**scenario.overrides, **vectors})
 
     def post_process(self, scenario: Scenario, result: EvaluationResult) -> MobilityModelOutput:
         """Expected values of the series, the KPIs and (if enabled) the ethics maps."""
@@ -176,22 +209,36 @@ class MobilityEvaluator(ModelEvaluator[MobilityModel, MobilityModelOutput]):
         }
         assert tuple(indexes) == METRICS
 
-        ethics = None
+        ethics = ethics_data = None
         if self.ethics_enabled:
-            ethics = {}
+            ethics, ethics_data = {}, {}
+            out = m.ethical.outputs
             for name, case in CASES.items():
-                delta_mpi = m.ethical.outputs.delta_mpi[name]
-                covered = m.ethical.outputs.covered[name]
+                covered = out.covered[name]
+
+                def zone_map(index, group):
+                    return _ethics_map(index, delta_mpi_map(result, index, covered, m.in_zones,
+                                                            **group))
+
+                def area_map(index, group):
+                    return _ethics_map(index, dict(enumerate(group_values(result, index, **group))))
+
                 # The groups of the axes the case carries, the total on the others.
                 axes = [list(e) if a in case.axes else [e.TOTAL] for a, e in POPULATION.items()]
-                ethics[name] = {}
+                ethics[name], areas, zones = {}, {}, {}
                 for groups in product(*axes):
-                    values = delta_mpi_map(result, delta_mpi, covered, m.in_zones,
-                                           **{a.name: g for a, g in zip(POPULATION, groups)})
-                    ethics[name][ethics_group(*(g.name.lower() for g in groups))] = {
-                        "column": delta_mpi.name,
-                        "values": {str(int(z)): float(v) for z, v in values.items()},
-                    }
+                    group = {a.name: g for a, g in zip(POPULATION, groups)}
+                    key = ethics_group(*(g.name.lower() for g in groups))
+                    ethics[name][key] = zone_map(out.delta_mpi[name], group)
+                    areas[key] = {measure: area_map(getattr(out, field)[name], group)
+                                  for measure, field in AREA_MEASURES.items()}
+                    zones[key] = {measure: zone_map(getattr(out, field)[name], group)
+                                  for measure, field in ZONE_MEASURES.items()}
+                ethics_data[name] = {
+                    "thresholds": ev(out.fragility_thresholds[name]).tolist(),
+                    "areas": areas,
+                    "zones": zones,
+                }
 
         return MobilityModelOutput(
             base={k: ev(i[0]) for k, i in indexes.items()},
@@ -200,4 +247,5 @@ class MobilityEvaluator(ModelEvaluator[MobilityModel, MobilityModelOutput]):
             modified_zone={k: ev(i[3]) for k, i in indexes.items()},
             kpis={k: _plain(v) for k, v in compute_kpis(m, result).items()},
             ethics=ethics,
+            ethics_data=ethics_data,
         )

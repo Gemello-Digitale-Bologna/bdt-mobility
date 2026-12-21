@@ -1,65 +1,98 @@
-"""Widgets shared by the pages: a row of buttons, the CSV download dialog."""
+"""Widgets shared by the pages: the KPIs (a list or a table), titles with a row of buttons,
+the containers and titles of a dimension, the CSV download dialog.
 
-from contextlib import contextmanager
+The buttons of the dashboard follow one style, with an icon saying what they do:
 
-import streamlit as st
-
-from bdt_mobility.simulation.session_lang import t
-
-HORIZONTAL_STYLE = """
-<style class="hide-element">
-    /* Hides the style container and removes the extra spacing */
-    .element-container:has(.hide-element) {
-        display: none;
-    }
-    /*
-        The selector for >.element-container is necessary to avoid selecting the whole
-        body of the streamlit app, which is also a stVerticalBlock.
-    */
-    div[data-testid="stVerticalBlock"]:has(> .element-container .horizontal-marker) {
-        display: flex;
-        flex-direction: row !important;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-        align-items: baseline;
-    }
-    /* Buttons and their parent container all have a width of 704px, which we need to override */
-    div[data-testid="stVerticalBlock"]:has(> .element-container .horizontal-marker) div {
-        width: max-content !important;
-    }
-    /* Just an example of how you would style buttons, if desired */
-    /*
-    div[data-testid="stVerticalBlock"]:has(> .element-container .horizontal-marker) button {
-        border-color: red;
-    }
-    */
-</style>
+- ``type="primary"`` (red): an action that does something: simulate, save, load, download, pin,
+  confirm;
+- ``type="secondary"`` (outlined): an action that takes something away: unpin, clear;
+- ``type="tertiary"`` (text) or ``st.page_link``: a move to another page, with an arrow.
 """
 
+import json
+from contextlib import contextmanager
+
+import pandas as pd
+import streamlit as st
+
+from bdt_mobility.simulation.ui.i18n import t
+from bdt_mobility.simulation.ui.utils.format import fmt
+from bdt_mobility.simulation.ui.utils.style import current_dimension, in_dimension
+
+
+def _kpis(schema, result, groups=None):
+    """``(group label, KPI label, value as text)`` of the KPIs of the result, as the model names
+    and groups them (``schema.kpi_groups``); only the groups for which ``groups(group)`` is
+    true, when given."""
+    for group in schema.kpi_groups:
+        if groups is None or groups(group):
+            for name, label in group["kpis"].items():
+                if name in result.kpis:
+                    value = result.kpis[name]
+                    yield group["label"], label, fmt(value, 0 if float(value).is_integer() else 2)
+
+
+def kpi_list(schema, result, groups=None):
+    """The KPIs of :func:`_kpis` as a list under the name of each group."""
+    shown = None
+    for group, label, value in _kpis(schema, result, groups):
+        if group != shown:
+            st.markdown(f"**{group}**")
+            shown = group
+        st.markdown(f"- {label}: {value}")
+
+
+def kpi_table(schema, result, groups=None):
+    """The KPIs of :func:`_kpis` as a :func:`table`, a row each."""
+    table(_kpis(schema, result, groups),
+          [t("kpi_table_group"), t("kpi_table_name"), t("kpi_table_value")])
+
+
+def table(rows, columns):
+    """A table of ``rows`` under ``columns``, as tall as its rows (no scroll): the indicators
+    at the top of a page."""
+    st.table(pd.DataFrame(list(rows), columns=columns), hide_index=True, border="horizontal")
+
+
 @contextmanager
-def st_horizontal():
-    st.markdown(HORIZONTAL_STYLE, unsafe_allow_html=True)
-    with st.container():
-        st.markdown('<span class="hide-element horizontal-marker"></span>', unsafe_allow_html=True)
+def dimension(page, key=None, *, tinted=False):
+    """A container in the dimension of ``page`` (a key of ``utils.style.PALETTES``): its titles,
+    buttons and selectors (``frame.style``) and its figures in its color; ``key`` tells apart
+    more containers of the dimension in a run; ``tinted``, on its light color, as a row of the
+    overview."""
+    name = f"dim_{page}" + (f"-{key}" if key else "") + ("-tinted" if tinted else "")
+    with in_dimension(page), st.container(key=name):
         yield
 
 
-def title_with_download(title, key=None):
-    """Subheader; with ``key`` a download button beside it. Whether the button was clicked."""
-    if key is None:
-        st.subheader(title)
-        return False
-    # Title on the left, button in the right corner, centered on the title; columns, so a long
-    # title wraps instead of pushing the button to a new line.
-    c1, c2 = st.columns([3, 1], vertical_alignment="center")
-    with c1:
-        st.subheader(title)
-    with c2:
-        with st.container(horizontal_alignment="right"):
-            return st.button(t("btn_download"), type="primary", key=key)
+def dimension_title(title, heading=st.header):
+    """The title of the current dimension in its color, underlined (:func:`dimension`)."""
+    with st.container(key=f"heading_{current_dimension()}"):
+        heading(title, divider="gray")  # the line, in the color of the dimension
 
 
-def _download_js(file_name, df):
+def title_row(key):
+    """A row for a subheader and, in its right corner, a row of buttons (a container keyed
+    ``actions_<key>``); returns both, to fill in any order."""
+    # Columns, so a long title wraps instead of pushing the buttons to a new line.
+    c1, c2 = st.columns([3, 2], vertical_alignment="center")
+    return c1, c2.container(horizontal=True, horizontal_alignment="right", key=f"actions_{key}")
+
+
+def title_with_actions(title, key, *, help=None):
+    """Subheader (with its ``help``) beside a row of buttons in the right corner; returns the
+    row (:func:`title_row`)."""
+    c_title, actions = title_row(key)
+    c_title.subheader(title, help=help)
+    return actions
+
+
+def _js_string(text):
+    """``text`` as a JavaScript string inside a ``<script>``: JSON, without ``</``."""
+    return json.dumps(text).replace("</", "<\\/")
+
+
+def _download_js(label, file_name, df):
     return """
             <style>
                 body { margin: 0; }
@@ -79,10 +112,10 @@ def _download_js(file_name, df):
                 #picker:hover { filter: brightness(0.92); }
                 #picker:focus-visible { outline: 2px solid rgba(255, 75, 75, 0.5); outline-offset: 2px; }
             </style>
-            <button type="button" id="picker">Download</button>
+            <button type="button" id="picker">&darr;&nbsp; %s</button>
             <script>
-                const name = '%s';
-                const blob = new Blob([`%s`], {type: 'text/csv'});
+                const name = %s;
+                const blob = new Blob([%s], {type: 'text/csv'});
                 const close = () => parent.document.querySelector('[aria-label="Close"]').click();
                 async function run() {
                     if (window.showSaveFilePicker) {
@@ -120,14 +153,14 @@ def _download_js(file_name, df):
                     })
                 } catch (e) {}
             </script>
-            """ % (file_name, df.to_csv())
+            """ % (label, _js_string(file_name), _js_string(df.to_csv()))
 
 
 def _download_body(name, file_name, make_df, options):
     st.write(t("dialog_download_progress").format(name))
     flags = [st.checkbox(label, value=default) for label, default in options]
     df = make_df(*flags)
-    st.iframe(_download_js(file_name, df), height=44)
+    st.iframe(_download_js(t("btn_download"), file_name, df), height=44)
 
 
 def download_dialog(name, file_name, make_df, options=()):
