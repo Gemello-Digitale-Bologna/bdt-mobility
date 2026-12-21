@@ -3,6 +3,7 @@
 comparison_high = "{n} at a high level"
 comparison_levels = "{net} at a high level; {up} areas up, {down} down"
 nav_ethics = "Fragility"
+nav_group_ethics = "Fragility"
 overview_case_worse = "{case}: areas worse off"
 overview_of = "{n} of {total}"
 overview_ethics_caption = (

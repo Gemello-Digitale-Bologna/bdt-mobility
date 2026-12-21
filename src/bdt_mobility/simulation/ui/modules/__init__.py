@@ -13,7 +13,7 @@ How to, inside one module (``<m>`` below), with its texts in ``<m>/i18n/it.py`` 
   ``chart_section`` in a page of ``<m>/pages.py``. Keep it plain: a function per chart, no
   helper until the same lines repeat;
 - **a page**: a function in ``<m>/pages.py`` and its ``st.Page`` in ``pages(ctx)``, its id a
-  constant of that file;
+  constant of that file; the menu lists it under the module's ``title``;
 - **a tile of the overview**: a dict in ``<m>/overview.py`` (``overview_rows``) and, to compare
   it, a ``ComparisonRow`` in ``comparison_rows``; a number from the output in
   ``<m>/indicators.py`` (numpy, with a test), returning a small frozen dataclass, with a

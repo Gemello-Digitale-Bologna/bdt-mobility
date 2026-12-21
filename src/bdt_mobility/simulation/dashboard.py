@@ -37,18 +37,20 @@ frame.style()
 frame.watch_theme()
 
 # Function pages: the url_path is the page id (AppTest selects a page by it).
-pages = [
+n_pinned = len(pins.pins())
+common = [
     st.Page(lambda: overview.render(ctx, pages_by_path), title=t("nav_overview"),
             icon=":material/dashboard:", url_path="overview", default=True),
     st.Page(lambda: edit.render(ctx, params, all_params), title=t("nav_edit"),
             icon=":material/tune:", url_path=edit.EDIT),
-    *[page for module in MODULES for page in module.pages(ctx)],
+    st.Page(lambda: comparison.render(ctx),
+            title=t("nav_comparison") + (f" ({n_pinned})" if n_pinned else ""),
+            icon=":material/compare:", url_path="comparison"),
 ]
-n_pinned = len(pins.pins())
-pages.append(st.Page(lambda: comparison.render(ctx),
-                     title=t("nav_comparison") + (f" ({n_pinned})" if n_pinned else ""),
-                     icon=":material/compare:", url_path="comparison"))
+# the menu: the common pages, then those of each module under its name (none: no heading)
+sections = [(None, common), *((m.title, p) for m in MODULES if (p := m.pages(ctx)))]
+pages = [page for _, section in sections for page in section]
 pages_by_path = {p.url_path: p for p in pages}  # read by the overview, when it runs
 navigation = st.navigation(pages, position="hidden")
-frame.sidebar(pages, all_params)
+frame.sidebar(sections, all_params)
 navigation.run()

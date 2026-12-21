@@ -242,7 +242,8 @@ ui/
 ```
 
 A module declares what it offers as `MODULE`, a `Module` dataclass, in its `__init__.py`: its
-texts, its charts, its pages (`pages(ctx)`), its rows in the overview and in the comparison
+name (`title`, the heading of its pages in the menu, under the common ones), its texts, its
+charts, its pages (`pages(ctx)`), its rows in the overview and in the comparison
 (see `ui/module.py` and `ui/modules/__init__.py`). As `Chart` for a chart, the dataclass makes
 the contract explicit: a missing field fails when the dashboard starts, not when a page opens.
 To add a chart: a `Chart` in the `charts.py` of its module and a `chart_section` in one of its

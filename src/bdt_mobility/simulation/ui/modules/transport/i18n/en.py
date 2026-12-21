@@ -2,6 +2,7 @@
 settings, charts, tiles."""
 
 comparison_at = "at {time}"
+nav_group_transport = "Transport"
 nav_transport = "Transport"
 nav_emissions = "Emissions"
 overview_inflow_help = (

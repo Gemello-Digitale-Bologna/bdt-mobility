@@ -87,6 +87,26 @@ def test_dashboard_runs_over_http(backend):
     assert not any("BDT_MOBILITY_API_URL" in md.value for md in at.markdown)  # no dev notes
 
 
+def _menu(at: AppTest) -> list[str]:
+    """The sidebar menu, in order: the page links and the headings, up to the divider."""
+    items = []
+    for el in at.sidebar:
+        if el.type == "divider":
+            break
+        if el.type == "caption":
+            items.append(el.value)
+        elif el.type == "page_link":
+            items.append(el.proto.label)
+    return items
+
+
+def test_menu_groups_the_pages_by_module(backend):
+    at = _app()
+    at.run()
+    assert _menu(at) == ["Panoramica", "Modifica scenari", "Confronto",
+                         "TRASPORTI", "Trasporti", "Emissioni", "FRAGILITÀ", "Fragilità"]
+
+
 @pytest.mark.parametrize("url_path", PAGES)
 def test_every_page_renders(backend, url_path):
     at = _app()
@@ -191,6 +211,7 @@ def test_overview_without_ethics_has_two_rows(monkeypatch):
             at.run()
             assert not at.exception and at.metric
             assert not any(m.label.startswith("Anziani") for m in at.metric)
+            assert "FRAGILITÀ" not in _menu(at)  # a module without pages: no heading
         finally:
             _clear_caches()
             registry.reset()

@@ -2,6 +2,7 @@
 charts, tiles."""
 
 comparison_at = "alle {time}"
+nav_group_transport = "Trasporti"
 nav_transport = "Trasporti"
 nav_emissions = "Emissioni"
 overview_inflow_help = (

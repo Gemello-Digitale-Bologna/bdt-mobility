@@ -17,5 +17,5 @@ from bdt_mobility.simulation.ui.modules.transport.pages import pages
 
 __all__ = ["MODULE"]
 
-MODULE = Module(texts={"it": it, "en": en}, charts=CHARTS, pages=pages,
-                overview_rows=overview_rows, comparison_rows=comparison_rows)
+MODULE = Module(title="nav_group_transport", texts={"it": it, "en": en}, charts=CHARTS,
+                pages=pages, overview_rows=overview_rows, comparison_rows=comparison_rows)

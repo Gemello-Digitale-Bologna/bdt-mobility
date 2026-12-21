@@ -19,6 +19,7 @@ def _no_rows(*args) -> list:
 class Module:
     """A module of the dashboard, declared as ``MODULE`` in the ``__init__.py`` of its package.
 
+    ``title``: the key of its name, the heading of its pages in the menu;
     ``texts``: its tables of texts by language (``{"it": it, "en": en}``, modules of ``i18n/``);
     ``charts``: its :class:`~bdt_mobility.simulation.ui.charts.Chart`, ids unique among the
     modules; ``pages(ctx)``: its ``st.Page``, the ``url_path`` as id;
@@ -30,6 +31,7 @@ class Module:
     the reference ``a``. A module without rows leaves them out.
     """
 
+    title: str
     texts: dict[str, ModuleType]
     charts: tuple
     pages: Callable[[Any], list]

@@ -76,15 +76,19 @@ def _set_language():
     st.session_state["__lang__"] = _LANGUAGES[st.session_state["language"]]
 
 
-def sidebar(pages, all_params):
+def sidebar(sections, all_params):
     """The whole frame, in the sidebar: title, the menu of the pages, the active scenario and
-    the language. The menu is drawn here (``st.navigation`` hidden) so that the title tops it."""
+    the language. The menu is drawn here (``st.navigation`` hidden) so that the title tops it:
+    ``sections`` as ``(title, pages)``, a title the key of a heading or ``None``."""
     with st.sidebar:
         st.subheader(t("dashboard_title"))
-        for p in pages:
-            st.page_link(p)
+        for title, pages in sections:
+            if title:
+                st.caption(t(title).upper())
+            for p in pages:
+                st.page_link(p)
         st.divider()
-        edit_page = next(p for p in pages if p.url_path == edit.EDIT)
+        edit_page = next(p for _, pages in sections for p in pages if p.url_path == edit.EDIT)
         controls.scenario_selector(all_params, edit_page)
         # a callback, not st.rerun(): it runs before the script, so the whole run is translated
         st.radio("Language", list(_LANGUAGES), index=list(_LANGUAGES.values()).index(get_lang()),

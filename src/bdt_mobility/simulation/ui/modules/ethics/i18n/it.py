@@ -3,6 +3,7 @@
 comparison_high = "{n} in livello alto"
 comparison_levels = "{net} in livello alto; {up} aree salgono, {down} scendono"
 nav_ethics = "Fragilità"
+nav_group_ethics = "Fragilità"
 overview_case_worse = "{case}: aree che peggiorano"
 overview_of = "{n} su {total}"
 overview_ethics_caption = (
