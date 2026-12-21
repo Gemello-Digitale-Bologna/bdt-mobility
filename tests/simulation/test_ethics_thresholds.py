@@ -76,6 +76,7 @@ def test_case_indicators():
     kpis = case_indicators(BY_GENDER)
     assert kpis.mean == pytest.approx((0.1 * 100 + 1.0 * 200 + 1.0 * 100) / 400)
     assert kpis.max == pytest.approx(1.0)
+    assert kpis.areas == 3
     assert kpis.raised == 2 and kpis.raised_residents == 300
     assert kpis.high == BeforeAfter(1, 2)  # levels 3 and 4: one area before, two after
     female = (0.4 * 50 + 0.5 * 100 + 0.5 * 50) / 200

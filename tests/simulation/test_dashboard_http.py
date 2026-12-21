@@ -121,11 +121,12 @@ def test_overview_three_rows_of_the_active_scenario(backend):
     assert tiles["Zone in calo"] == ("0 su 3", "nessuna zona in calo")  # fake: same zone series
     assert tiles["Picco di NOₓ"][1].startswith("alle ")
     # the fake case: one area raised from level 2 to 3 (high), with its 50 residents
-    raised = next(m for m in at.metric if m.label == "Anziani")
-    assert (raised.value, raised.delta) == ("1 area", "+1 in livello alto (0 → 1)")
-    assert "Residenti nelle aree che salgono: 50" in raised.help
+    raised = next(m for m in at.metric if m.label == "Anziani: aree che peggiorano")
+    assert (raised.value, raised.delta) == ("1 su 2", "+1 in livello alto (0 → 1)")
+    assert "su 2" in raised.help and "Residenti nelle aree che salgono: 50" in raised.help
     assert all(m.help for m in at.metric)  # every tile explains its indicator
-    assert {"Ingressi", "NOₓ al giorno", "Anziani"} <= {m.label for m in at.metric}  # 3 rows
+    labels = {m.label for m in at.metric}
+    assert {"Ingressi", "NOₓ al giorno", "Anziani: aree che peggiorano"} <= labels  # 3 rows
 
     _goto(at, "edit")  # a new scenario: the overview follows the active one
     at.slider(key="exempted vehicles %").set_value(0.30).run()
@@ -152,7 +153,8 @@ def test_comparison_of_a_scenario_against_a_reference(backend):
     assert list(table.columns) == ["Dimensione", "Politica di esempio", "Nuovo scenario",
                                    "Variazione"]
     _goto(at, "overview")
-    assert set(table.index) == {m.label for m in at.metric}  # the indicators of the overview
+    # the indicators of the overview; a case by its name ("Anziani: aree che peggiorano")
+    assert set(table.index) == {m.label.split(":")[0] for m in at.metric}
     _goto(at, "comparison")
     assert table.loc["Ingressi", "Politica di esempio"] == "139.893 al giorno"
     assert table.loc["Ingressi", "Variazione"] == "+100,0% (+139.893 al giorno)"  # fake: x2
@@ -188,7 +190,7 @@ def test_overview_without_ethics_has_two_rows(monkeypatch):
             at = _app()
             at.run()
             assert not at.exception and at.metric
-            assert "Anziani" not in {m.label for m in at.metric}
+            assert not any(m.label.startswith("Anziani") for m in at.metric)
         finally:
             _clear_caches()
             registry.reset()

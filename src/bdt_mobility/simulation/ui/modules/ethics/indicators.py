@@ -73,13 +73,14 @@ class GroupDelta:
 @dataclass(frozen=True)
 class CaseIndicators:
     """A case over the statistical areas, for a population group (the whole population by
-    default): the ``mean`` delta MPI weighted by the residents and its ``max``; the areas
-    ``raised`` a level and their ``raised_residents``; the areas in the two highest levels
-    (``high``) without and with the policy; the member groups with the highest and the lowest
-    mean delta MPI, ``top`` and ``bottom`` as ``(group, value)``."""
+    default): the ``mean`` delta MPI weighted by the residents and its ``max``; the number of
+    ``areas``, the areas ``raised`` a level and their ``raised_residents``; the areas in the two
+    highest levels (``high``) without and with the policy; the member groups with the highest
+    and the lowest mean delta MPI, ``top`` and ``bottom`` as ``(group, value)``."""
 
     mean: float
     max: float
+    areas: int
     raised: int
     raised_residents: int
     high: BeforeAfter
@@ -154,6 +155,7 @@ def case_indicators(data, group: str = TOTAL) -> CaseIndicators:
     return CaseIndicators(
         mean=_mean(areas.delta_mpi, areas.residents),
         max=float(areas.delta_mpi.max()),
+        areas=len(areas.area),
         raised=int(raised.sum()),
         raised_residents=int(areas.residents[raised].sum()),
         high=BeforeAfter(int((areas.level.before >= high).sum()),

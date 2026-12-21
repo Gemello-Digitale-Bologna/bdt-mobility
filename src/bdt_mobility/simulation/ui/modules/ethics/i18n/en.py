@@ -3,15 +3,17 @@
 comparison_high = "{n} at a high level"
 comparison_levels = "{net} at a high level; {up} areas up, {down} down"
 nav_ethics = "Fragility"
-overview_area = "area"
-overview_areas = "areas"
-overview_ethics_caption = "Statistical areas raised a fragility level by the policy."
+overview_case_worse = "{case}: areas worse off"
+overview_of = "{n} of {total}"
+overview_ethics_caption = (
+    "Statistical areas raised a fragility level by the policy, that is worse off."
+)
 overview_ethics = "Fragility"
 overview_high = "{net} at a high level ({before} \u2192 {after})"
 overview_case_help = (
-    "Statistical areas where the fragility of the population of the case (MPI) rises by at least "
-    "one level with the policy; below, the areas at a high or very high level before \u2192 "
-    "after. Residents of the areas raised: {residents}."
+    "Statistical areas, out of {total}, where the fragility of the population of the case "
+    "(MPI) rises by at least one level with the policy, that is worsens; below, the areas at a "
+    "high or very high level before \u2192 after. Residents of the areas raised: {residents}."
 )
 ethical_gender_total = "Aggregated"
 ethical_gender_female = "Female"

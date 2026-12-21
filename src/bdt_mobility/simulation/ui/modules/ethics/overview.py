@@ -9,9 +9,9 @@ from bdt_mobility.simulation.ui.utils.format import ComparisonRow, fmt
 
 
 def overview_rows(ctx, result):
-    """One tile per case: the statistical areas raised a fragility level, the change of the areas
-    in the two highest levels, the residents of the raised areas; a tile opens the page on its
-    case."""
+    """One tile per case: the statistical areas raised a fragility level, out of all; the change
+    of the areas in the two highest levels, the residents of the raised areas; a tile opens the
+    page on its case."""
     if not (ctx.schema.ethics_enabled and result.ethics_data):
         return []
     tiles = []
@@ -21,12 +21,13 @@ def overview_rows(ctx, result):
         raised = k.raised
         tiles.append(dict(
             key=f"case_{case}", state={view("ethics", "case"): case},
-            label=t(f"ethical_case_{case}"),
-            value=f"{raised} {t('overview_area' if raised == 1 else 'overview_areas')}",
+            label=t("overview_case_worse").format(case=t(f"ethical_case_{case}")),
+            value=t("overview_of").format(n=raised, total=k.areas),
             delta=t("overview_high").format(net=f"{net:+d}" if net else "0", before=k.high.before,
                                             after=k.high.after),
             delta_color="inverse" if net else "off", delta_arrow="auto" if net else "off",
-            help=t("overview_case_help").format(residents=fmt(k.raised_residents))))
+            help=t("overview_case_help").format(total=k.areas,
+                                                residents=fmt(k.raised_residents))))
     return [dict(title=t("overview_ethics"), caption=t("overview_ethics_caption"),
                  page=ETHICS, tiles=tiles)]
 
