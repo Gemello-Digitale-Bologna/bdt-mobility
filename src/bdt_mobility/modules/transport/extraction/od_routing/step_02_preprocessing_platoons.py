@@ -65,6 +65,73 @@ def _create_zone_to_nodes_dict(
     return zone_dict
 
 
+def _interior_nodes(nodes: gpd.GeoDataFrame, edges: pd.DataFrame) -> pd.Series:
+    """Whether each node is in the ZOI with every road into it in the ZOI too.
+
+    A node on the ZOI border can be reached from a road outside the ZOI: a
+    trip ending there may never drive on a road of the ZOI.
+    """
+    road_in_zoi = edges["id_zone"] != 0
+    all_roads_in = road_in_zoi.groupby(edges["v"]).all()
+    node_ids = nodes["id"]
+    interior = (
+        nodes["is_in_zoi"].astype(bool).to_numpy()
+        & node_ids.map(all_roads_in).fillna(False).to_numpy(dtype=bool)
+    )
+    return pd.Series(interior, index=node_ids.to_numpy())
+
+
+def _restrict_zone_nodes_to_their_side(
+    zone_dict: dict[int, list[int]],
+    areas_od_zoi: gpd.GeoDataFrame,
+    nodes: gpd.GeoDataFrame,
+    edges: pd.DataFrame,
+) -> dict[int, list[int]]:
+    """Keep for each zone only its nodes on its side of the ZOI border.
+
+    A zone mostly within the ZOI keeps its interior nodes (see
+    _interior_nodes), any other zone its nodes outside the ZOI: a trip from
+    or to a zone then starts or ends on the same side of the border as the
+    zone, and a trip into a zone of the ZOI drives on its roads. A zone
+    with no node on its side gets the closest node on that side.
+    """
+    interior = _interior_nodes(nodes, edges)
+    outside = pd.Series(~nodes["is_in_zoi"].astype(bool).to_numpy(), index=nodes["id"].to_numpy())
+    zone_in_zoi = areas_od_zoi.set_index("id")["mostly_within_zoi"].astype(bool)
+    zone_in_zoi.index = zone_in_zoi.index.astype(int)
+
+    restricted = {}
+    missing = []
+    for zone, zone_nodes in zone_dict.items():
+        inside = bool(zone_in_zoi.get(zone, False))
+        side = interior if inside else outside
+        kept = [node for node in zone_nodes if bool(side.get(node, False))]
+        if kept:
+            restricted[zone] = kept
+        else:
+            missing.append(zone)
+
+    for inside in (True, False):
+        zones = [zone for zone in missing if bool(zone_in_zoi.get(zone, False)) == inside]
+        if zones:
+            restricted.update(spatial_assignment.get_n_closest_nodes_per_zone(
+                gdf_nodes=nodes.loc[(interior if inside else outside).to_numpy()].copy(),
+                id_node_col="id",
+                gdf_zones=areas_od_zoi.loc[areas_od_zoi["id"].astype(int).isin(zones)],
+                id_zone_col="id",
+                n_closest=1,
+            ))
+
+    kept = sum(len(v) for z, v in restricted.items() if z not in missing)
+    dropped = sum(len(v) for v in zone_dict.values()) - kept
+    logging.info(
+        f"Zone nodes outside their side of the ZOI border, or on it: {dropped} dropped; "
+        f"{len(missing)} zones use the closest node"
+    )
+    assert set(restricted) == set(zone_dict), "Some zones lost their nodes"
+    return restricted
+
+
 def _preprocess_od(
     matrice_OD: pd.DataFrame,
     areas_od_zoi: gpd.GeoDataFrame,
@@ -96,10 +163,23 @@ def _preprocess_od(
     matrice_OD = matrice_OD.loc[matrice_OD["flow"]>0]
 
     ## New unit: from passengers to cars; remove cars if needed
+    ## (fractional: rounded per seed by _round_flows_at_random)
     matrice_OD["flow"] = matrice_OD["flow"] * p2v * (1 - reduction_factor)
-    matrice_OD["flow"] = matrice_OD["flow"].astype(int) # round it for memory efficency
 
     return matrice_OD
+
+
+def _round_flows_at_random(od: pd.DataFrame, rng: np.random.Generator) -> pd.DataFrame:
+    """Round each OD flow down or up, up with probability its fractional part.
+
+    Truncating instead would lose the fractional vehicles of every OD pair,
+    which adds up over the many small flows.
+    """
+    od = od.copy()
+    flow = od["flow"].to_numpy()
+    whole = np.floor(flow)
+    od["flow"] = (whole + (rng.random(len(flow)) < flow - whole)).astype(int)
+    return od.loc[od["flow"] > 0].reset_index(drop=True)
 
 
 def _get_vehicles(
@@ -143,48 +223,57 @@ def _get_vehicles(
     return vehicles
 
 
-def _assign_start_hour(
+def _steps_following_profile(n: int, profile: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+    """Return *n* time steps, in random order, whose counts per step follow *profile*.
+
+    The counts are the profile scaled to *n* and rounded cumulatively (the
+    fractions carry over to the next steps), so they sum to *n*.
+    """
+    profile = np.asarray(profile, dtype=float)
+    cumulative = np.round(np.cumsum(profile) / profile.sum() * n).astype(np.int64)
+    counts = np.diff(cumulative, prepend=0)
+    return rng.permutation(np.repeat(np.arange(len(profile)), counts))
+
+
+def _assign_start_second(
     df: pd.DataFrame,
-    weights_inflow: list,
-    weights_traffic: list,
+    inflow_profile: np.ndarray,
+    starting_profile: np.ndarray,
+    node_in_zoi: pd.Series,
     rng: np.random.Generator,
 ) -> pd.DataFrame:
     """
-    Assign start hours to platoons based on different weight distributions.
+    Assign start seconds to platoons following the estimated 5-minute flows.
 
-    Platoons entering the ZOI use inflow weights,
-    while others use traffic weights.
+    Platoons whose origin node is in the ZOI start inside it and follow the
+    starting profile; all the others come from outside and follow the
+    inflow profile. Within its time step, each platoon starts at a uniform
+    random second.
 
     Args:
-        df: DataFrame containing platoon data
-        weights_inflow: Probability weights for inflow hours (length 24)
-        weights_traffic: Probability weights for traffic hours (length 24)
+        df: DataFrame containing platoon data, with from_node_id
+        inflow_profile: Estimated inflow per time step (one day)
+        starting_profile: Estimated starting vehicles per time step (one day)
+        node_in_zoi: Whether each node (index) is in the ZOI
         rng: Random number generator
 
     Returns:
-        DataFrame with assigned start hours
+        DataFrame with assigned start seconds and hours
     """
-    # Normalize weights to ensure they sum to 1
-    weights_inflow_norm = np.asarray(weights_inflow) / np.sum(weights_inflow)
-    weights_traffic_norm = np.asarray(weights_traffic) / np.sum(weights_traffic)
+    assert len(inflow_profile) == len(starting_profile), (
+        "Inflow and starting profiles differ in length"
+    )
+    step_seconds = 24 * 3600 // len(inflow_profile)
 
-    # Generate random hours for both distributions
-    n_rows = df.shape[0]
-    hours_inflow = rng.choice(24, size=n_rows, p=weights_inflow_norm)
-    hours_traffic = rng.choice(24, size=n_rows, p=weights_traffic_norm)
-
-    # Add both hour selections to the dataframe
     df = df.copy()
-    df["hour_inflow"] = hours_inflow.astype(np.uint8)
-    df["hour_traffic"] = hours_traffic.astype(np.uint8)
+    starting = node_in_zoi.reindex(df["from_node_id"]).to_numpy(dtype=bool)
+    step = np.empty(len(df), dtype=np.int64)
+    step[~starting] = _steps_following_profile(int((~starting).sum()), inflow_profile, rng)
+    step[starting] = _steps_following_profile(int(starting.sum()), starting_profile, rng)
+    df["second"] = step * step_seconds + rng.integers(0, step_seconds, size=len(df))
+    df["hour"] = (df["second"] // 3600).astype(np.uint8)
 
-    # Select the appropriate hour based on origin/destination
-    mask = (~df["from_zoi"]) & (df["to_zoi"])
-    df["hour"] = np.where(mask, df["hour_inflow"], df["hour_traffic"])
-    df = df.drop(columns=["hour_inflow", "hour_traffic"])
-
-    # Assert no NaN values in the hour column
-    assert df["hour"].notna().all(), "Generated 'hour' column contains NaN values"
+    assert df["second"].notna().all(), "Missing values in 'second' column after assignment"
 
     return df
 
@@ -192,33 +281,29 @@ def _assign_start_hour(
 def _distribute_platoons_in_time_and_space(
     platoons: pd.DataFrame,
     zone_dict: dict[int, list[int]],
-    list_inflow_weights: list[float],
-    list_traffic_weights: list[float],
+    inflow_profile: np.ndarray,
+    starting_profile: np.ndarray,
+    node_in_zoi: pd.Series,
     rng: np.random.Generator,
 ) -> pd.DataFrame:
-    ### First step: assign a starting time to the flows depending on the traffic/inflow list
+    ### First step: assign a starting and ending node to the flows
     platoons = platoons.sort_values(by=["platoon_id"])
-    platoons = _assign_start_hour(
-        df=platoons,
-        weights_inflow=list_inflow_weights, weights_traffic=list_traffic_weights,
-        rng=rng
-    )
-    # From "hour" to "second"
-    platoons["second"] = (
-        (platoons["hour"].astype(np.uint32) * 3600) + rng.integers(0, 3600, size=platoons.shape[0])
-    ).astype("Int32")
-
-    # Check that there are no missing values in the second assignment
-    assert platoons["second"].notna().all(), "Missing values in 'second' column after assignment"
-
-    ### Second step: assign a starting and ending node to the flows
-    platoons = platoons.sort_values(by=["platoon_id", "second"])
     platoons["from_node_id"] = platoons["from"].map(lambda x: rng.choice(zone_dict[int(x)]))
     platoons["to_node_id"] = platoons["to"].map(lambda x: rng.choice(zone_dict[int(x)]))
 
     # Check that there are no missing values in the node assignment
     assert platoons["from_node_id"].notna().all(), "Missing values in 'from_node_id' column after assignment"
     assert platoons["to_node_id"].notna().all(), "Missing values in 'to_node_id' column after assignment"
+
+    ### Second step: assign a starting time, following the starting profile for the platoons
+    ### whose origin node is in the ZOI, and the inflow profile for the others
+    platoons = _assign_start_second(
+        df=platoons,
+        inflow_profile=inflow_profile, starting_profile=starting_profile,
+        node_in_zoi=node_in_zoi,
+        rng=rng,
+    )
+    platoons = platoons.sort_values(by=["platoon_id", "second"])
 
     return platoons
 
@@ -254,8 +339,9 @@ def _distribute_vehicles_in_car_fuel( #TODO rewrite this function
 
 def prepare_platoons_and_vehicles(
     zonal_flows: pd.DataFrame,
-    list_inflow_weights: list[float],
-    list_traffic_weights: list[float],
+    inflow_profile: np.ndarray,
+    starting_profile: np.ndarray,
+    node_in_zoi: pd.Series,
     zone_dict: dict[int, list[int]],
     areas_to_com,
     cars_joint,
@@ -264,6 +350,9 @@ def prepare_platoons_and_vehicles(
 ):
 
     ### Build the vehicles and platoons between od
+    ## Round the flows to whole vehicles
+    zonal_flows = _round_flows_at_random(zonal_flows, np.random.default_rng(seed * 13 + 5))
+
     ## Build the vehicle dataframe and divide them in platoons
     vehicles = _get_vehicles(od=zonal_flows, deltan=platoon_size)
 
@@ -277,8 +366,9 @@ def prepare_platoons_and_vehicles(
     platoons = _distribute_platoons_in_time_and_space(
         platoons,
         zone_dict,
-        list_inflow_weights,
-        list_traffic_weights,
+        inflow_profile,
+        starting_profile,
+        node_in_zoi,
         rng,
     )
 
@@ -390,18 +480,6 @@ def prepare_node_proportions(
     return nodes_p
 
 
-def get_weights_from_hour_flows(
-    flow: list[float]
-) -> list[float]:
-    flow_mean = []
-    for h in range(24):
-        start = (np.array(range(25)) * 12)[h]
-        end = (np.array(range(25)) * 12)[h+1]
-        flow_mean.append(flow[start:end].mean())
-    flow_mean = flow_mean / sum(flow_mean)
-    return flow_mean
-
-
 def main(ctx: dict = context):
     logging.basicConfig(level=logging_level)
     with timed():
@@ -425,6 +503,7 @@ def main(ctx: dict = context):
         ## Load the road network from step 01
         nodes = pd.read_csv(PathRegistry.SIM_NODES)
         nodes = gpd.GeoDataFrame(nodes, geometry=gpd.points_from_xy(nodes["coord_x"], nodes["coord_y"]), crs=CRS_PROJECTED)
+        edges = pd.read_csv(PathRegistry.SIM_EDGES)
 
         # Load the vehicle type data per comune, filter and check
         comune_gdf = data_reader.comune_shapes(PathRegistry.COMUNE_SHAPES)
@@ -438,13 +517,10 @@ def main(ctx: dict = context):
             comune=bo_comune
         )
 
-        logging.info(f"Preparing hourly weights for the demand")
+        logging.info(f"Reading the estimated inflow and starting profiles for the demand")
         inflow = data_reader.flow_array(PathRegistry.INFLOW_ESTIMATED, column="Weekday")
-        w_inflow = get_weights_from_hour_flows(inflow)
-
-        # reference traffic
-        traffic = data_reader.flow_array(PathRegistry.TRAFFIC_ESTIMATED, column="Weekday")
-        w_traffic = get_weights_from_hour_flows(traffic)
+        starting = data_reader.flow_array(PathRegistry.STARTING_ESTIMATED, column="Weekday")
+        node_in_zoi = nodes.set_index("id")["is_in_zoi"].astype(bool)
 
         names = []
         logging.info(f"Preparing platoons for all seeds")
@@ -456,6 +532,7 @@ def main(ctx: dict = context):
                 areas=areas_od, id_area_col="id",
                 random_seed=int(i_seed * 4 + 2)
             )
+            zone_dict = _restrict_zone_nodes_to_their_side(zone_dict, areas_od_zoi, nodes, edges)
 
             logging.info(f"Preparing platoons for seed {i_seed}")
             vhs, pls = prepare_platoons_and_vehicles(
@@ -463,8 +540,9 @@ def main(ctx: dict = context):
                 zone_dict=zone_dict,
                 areas_to_com=areas_to_com,
                 cars_joint=cars_joint,
-                list_inflow_weights=w_inflow,
-                list_traffic_weights=w_traffic,
+                inflow_profile=inflow,
+                starting_profile=starting,
+                node_in_zoi=node_in_zoi,
                 platoon_size=ctx["platoon_size"],
                 seed=i_seed,
             )
