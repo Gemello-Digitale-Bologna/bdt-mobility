@@ -59,8 +59,11 @@ def _prepare_input_vehicles(
     scale: float,
     i_seed: int,
     time_step: int,
+    first_hour: int,
 ):
     input_platoon_df = pd.read_parquet(PathRegistry.PLATOONS_SEED.substitute(seed=i_seed))
+    # The simulation starts at first_hour: departures in seconds from that hour
+    input_platoon_df["second"] = (input_platoon_df["second"] - first_hour * 60 * 60) % 86400
 
     input_platoon = input_platoon_df.groupby("second")["platoon_id"].count()
     input_platoon = input_platoon.reindex(range(int(24*60*60/time_step)), fill_value=0).values # Ensure indices in 0:total_seconds
@@ -156,7 +159,9 @@ def main(
             with open(config_file, "w") as f:
                 json.dump(config, f)
             # Generate the input vehicles for this simulation, by aggregating from the distribution of platoons in the original data
-            input_vehicles = _prepare_input_vehicles(i_seed=i_seed, scale=params["scale"], time_step=params["time_step"])
+            input_vehicles = _prepare_input_vehicles(
+                i_seed=i_seed, scale=params["scale"], time_step=params["time_step"], first_hour=ctx["first_hour"]
+            )
 
             logging.info(f"Simulating for seed {i_seed}")
             # Prepare the simulator
