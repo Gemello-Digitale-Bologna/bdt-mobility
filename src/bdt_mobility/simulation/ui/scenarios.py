@@ -15,9 +15,21 @@ from bdt_mobility.simulation.utils import to_number, to_time
 # Parameters
 # ---------------------------------------------------------------------------
 
+#: Widget key of the fragility-groups switch: a choice of the evaluation, not a model parameter.
+GROUPS_PARAM = "fragility_groups"
+
+
 def build_params(schema):
-    """Group the schema parameters (labels in the current language) into slider specs."""
+    """Group the schema parameters (labels in the current language) into slider specs.
+
+    When the model has fragility groups, a first group without a name holds their switch.
+    """
     groups = []
+    if schema.fragility_groups:
+        groups.append({"name": None, "params": [
+            {'name': GROUPS_PARAM, 'label': t("params_fragility_groups"),
+             'help': t("params_fragility_groups_help"), 'toggle': True,
+             'time': False, 'distribution': False, 'value': True}]})
     for spec in schema.parameters:
         if spec.is_time:
             p = {'name': spec.name, 'label': spec.label, 'time': True, 'distribution': False,
@@ -61,6 +73,8 @@ def build_overrides(all_params, ui_values):
     """Slider values -> API overrides: seconds for times, [lo, hi] for distributions."""
     overrides = {}
     for p in all_params:
+        if p.get('toggle'):
+            continue
         value = ui_values[p['name']]
         if p['distribution']:
             lo, hi = value
@@ -80,7 +94,8 @@ def build_overrides(all_params, ui_values):
 def evaluate(all_params, ui_values):
     # No st.spinner: inside the layout it would push the content down and shift the
     # position of the charts after it, so that Streamlit redraws them from scratch.
-    return guarded(get_adapter().run, build_overrides(all_params, ui_values))
+    return guarded(get_adapter().run, build_overrides(all_params, ui_values),
+                   ui_values.get(GROUPS_PARAM))
 
 
 def init_session(all_params):
@@ -143,6 +158,10 @@ def scenario_header():
 def params_panel(params):
     st.header(t("header_parameters"))
     for g in params:
+        if g["name"] is None:  # switches: always visible, above the sliders
+            for p in g["params"]:
+                st.toggle(p['label'], key=p['name'], help=p['help'])
+            continue
         with st.expander(f'**{g["name"]}**', False):
             for p in g["params"]:
                 time_format = 'HH:mm' if p['time'] else None

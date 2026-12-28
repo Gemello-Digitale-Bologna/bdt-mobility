@@ -115,6 +115,11 @@ names and does not check values: unknown names and malformed or out-of-range val
 raise `InvalidParameters` (a `ValueError`). Any other exception from `evaluate()` is a
 failure of the model.
 
+With `fragility_groups` in the configuration the backend holds two models, with and without
+the groups, and `evaluate(overrides, fragility_groups=True|False)` picks one (`None`: with the
+groups). Without it there is one model, and `fragility_groups=True` raises
+`InvalidParameters`. The schema's `fragility_groups` says whether the choice is offered.
+
 ### Output
 
 `MobilityOutput` holds the expected values over the ensemble:
@@ -128,7 +133,7 @@ failure of the model.
   schema), joined by `ethics_group`, e.g. `"female/total"`: a case has the groups of the axes it
   carries (`ethical_cases`), `total` on the others.
 
-With `fragility_groups` on (else `None`):
+When evaluated with the fragility groups (else `None`):
 
 - `group_kpis`: `{view: {row: {kpi: value}}}` of `compute_group_kpis()`, view `group` (disjoint
   groups, they sum to `kpis`) or `case` (overlapping cases: never sum them); `income_ratio`;
@@ -157,7 +162,7 @@ keyed by `{model_key}`; `bdt_mobility.simulation.api.registry` maps keys to back
 | `GET /models/{model_key}/schema?lang=it\|en` | `{metadata: {kpi_groups, ethics_enabled, fragility_groups, ethical_year, ethical_cases, ethical_axes, ensemble_size}, indexes: [parameter, ...]}` |
 | `GET /models/{model_key}/zones` | GeoJSON FeatureCollection (lat/long); properties `index`, `id_zone`, `name` |
 | `GET /models/{model_key}/areas` | GeoJSON FeatureCollection of the statistical areas (lat/long); properties `code`, `name` |
-| `POST /models/{model_key}/evaluate` | `{param_overrides: {name: value}}` → `{series, kpis, ethics, group_kpis, income_ratio, ethics_areas, flagged_areas, attributed_share}` (as `MobilityOutput`, plain JSON lists; non-finite values as `null`) |
+| `POST /models/{model_key}/evaluate` | `{param_overrides: {name: value}, fragility_groups?: bool}` → `{series, kpis, ethics, group_kpis, income_ratio, ethics_areas, flagged_areas, attributed_share}` (as `MobilityOutput`, plain JSON lists; non-finite values as `null`) |
 | `GET /health/live` | `200` while the process answers |
 | `GET /health/ready` | `200` once every backend is built (see below) |
 

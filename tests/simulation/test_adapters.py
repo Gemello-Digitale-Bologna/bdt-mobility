@@ -88,6 +88,18 @@ def test_run(adapter, backend):
     assert values[0] == 0.1 and np.isnan(values[1])
 
 
+def test_run_fragility_groups_choice(adapter, backend):
+    adapter.run({})
+    assert backend.group_calls == [None]  # not sent: as the backend is configured
+    out = adapter.run({}, fragility_groups=False)
+    assert backend.group_calls == [None, False] and out.group_kpis is None
+    if backend.groups_enabled:
+        assert adapter.run({}, fragility_groups=True).group_kpis is not None
+    else:
+        with pytest.raises(InvalidParameters, match="fragility_groups"):
+            adapter.run({}, fragility_groups=True)
+
+
 def test_http_run_matches_local(local_adapter, http_adapter):
     a, b = local_adapter.run({}), http_adapter.run({})
     for metric in a.series:

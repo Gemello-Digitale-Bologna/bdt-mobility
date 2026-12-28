@@ -131,6 +131,10 @@ class HttpAdapter(MobilityAdapter):
     def areas(self) -> gpd.GeoDataFrame:
         return self._areas
 
-    def run(self, param_overrides: dict[str, Any]) -> MobilityOutput:
-        data = self._request("POST", "evaluate", json={"param_overrides": param_overrides})
+    def run(self, param_overrides: dict[str, Any],
+            fragility_groups: bool | None = None) -> MobilityOutput:
+        body: dict[str, Any] = {"param_overrides": param_overrides}
+        if fragility_groups is not None:
+            body["fragility_groups"] = fragility_groups
+        data = self._request("POST", "evaluate", json=body)
         return output_from_json(data)

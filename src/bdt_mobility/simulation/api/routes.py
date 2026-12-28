@@ -65,12 +65,12 @@ def get_areas(model_key: str) -> dict[str, Any]:
 def evaluate(model_key: str, body: EvaluateRequest) -> EvaluateResponse:
     """Evaluate the model under the given parameter overrides.
 
-    Invalid overrides give ``422``; a failure inside the model gives ``500``
+    Invalid overrides, or ``fragility_groups`` on a model without them, give ``422``; a failure inside the model gives ``500``
     (logged by the server, details not returned).
     """
     backend = _get_backend_or_404(model_key)
     try:
-        output = backend.evaluate(body.param_overrides)
+        output = backend.evaluate(body.param_overrides, fragility_groups=body.fragility_groups)
     except InvalidParameters as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
     return EvaluateResponse.from_output(output)

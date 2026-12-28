@@ -80,6 +80,7 @@ class DashboardSchema:
     parameters: list[ParameterSpec]
     kpi_groups: list[dict[str, Any]] = field(default_factory=list)
     ethics_enabled: bool = False
+    # the model has fragility groups: each evaluation can run with or without them
     fragility_groups: bool = False
     ethical_year: int | None = None
     # case -> the population axes it carries; axis -> its groups, ``total`` first
@@ -119,8 +120,12 @@ class MobilityAdapter(ABC):
         """Statistical areas: ``code``, ``name``, ``geometry`` (lat/long)."""
 
     @abstractmethod
-    def run(self, param_overrides: dict[str, Any]) -> MobilityOutput:
+    def run(self, param_overrides: dict[str, Any],
+            fragility_groups: bool | None = None) -> MobilityOutput:
         """Evaluate ``{name: value}``: numbers for scalars, ``[lo, hi]`` for distributions.
+
+        ``fragility_groups`` evaluates with or without the fragility groups (``None``: as the
+        schema's ``fragility_groups``, which says whether the choice is offered).
 
         Raises
         ------

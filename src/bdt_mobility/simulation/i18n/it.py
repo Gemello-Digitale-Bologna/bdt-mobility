@@ -38,6 +38,12 @@ params_ticket = "Costo ticket"
 params_behavior = "Parametri comportamentali"
 params_tpm = "Interventi su TPM"
 params_tpm_behavior = "Parametri comportamentali / TPM"
+params_fragility_groups = "Gruppi di fragilit\u00e0"
+params_fragility_groups_help = (
+    "Attivo: i conducenti sono divisi in gruppi di fragilit\u00e0, ciascuno con il proprio "
+    "comportamento. Disattivo: tutti i conducenti si comportano allo stesso modo. Salva uno "
+    "scenario per ciascun caso e confrontali per vedere l'effetto sui trasporti."
+)
 
 # ===========================================================================
 # Parameter labels
@@ -89,6 +95,8 @@ viz_time = "Orario"
 # ===========================================================================
 scenario_a = "Scenario A"
 scenario_b = "Scenario B"
+scenario_groups_on = "Valutato con i gruppi di fragilit\u00e0"
+scenario_groups_off = "Valutato senza i gruppi di fragilit\u00e0"
 
 # ===========================================================================
 # Download dialog

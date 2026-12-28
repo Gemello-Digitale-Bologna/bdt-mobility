@@ -73,10 +73,13 @@ class EvaluateRequest(BaseModel):
     ``param_overrides`` is a partial ``{name: value}`` mapping (names from
     ``/schema``): numbers for scalars, ``[lo, hi]`` with ``lo <= hi`` for
     distributions, all within ``[min_value, max_value]``. Absent parameters
-    keep their default.
+    keep their default. ``fragility_groups`` evaluates with or without the fragility
+    groups (absent: with them when the schema's ``fragility_groups`` is set); ``true`` is
+    rejected when the schema does not offer them.
     """
 
     param_overrides: dict[str, Any] = Field(default_factory=dict)
+    fragility_groups: bool | None = None
 
 
 def _json_list(array: np.ndarray) -> list:
@@ -126,7 +129,8 @@ class EvaluateResponse(BaseModel):
     zone rows are in the order of ``GET /models/{model_key}/zones``.
     ``ethics`` is ``{case: {group: map}}`` (group as ``"female/total"``, one group per
     ``ethical_axes`` of the schema), or ``null`` when disabled. The fragility-group fields are
-    ``null`` without ``fragility_groups``; ``ethics_areas`` is keyed by statistical-area code.
+    ``null`` when evaluated without ``fragility_groups``; ``ethics_areas`` is keyed by
+    statistical-area code.
     """
 
     series: dict[str, MetricSeriesModel]

@@ -92,6 +92,12 @@ transport KPIs then change; with `enable_ethics` the ethics effects come from wh
 per statistical area of origin, and the dashboard shows the per-area map and a fragility groups
 section. One default evaluation (100 samples) peaks at about 8.5 GB with both on (6 GB without).
 
+In the dashboard and the REST API the flag makes the groups a choice of each evaluation: the
+parameters panel gets a "Fragility groups" switch (on by default), and `POST .../evaluate` accepts
+`fragility_groups: true|false`. To see how the social component changes the transport results,
+save one scenario with the switch on and one with it off, then compare them. The backend builds a
+second model, without the groups, to serve the "off" evaluations.
+
 ## Optional checks
 
 ### Tests

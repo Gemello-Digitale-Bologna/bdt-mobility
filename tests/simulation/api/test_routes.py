@@ -89,7 +89,7 @@ def test_evaluate_bad_overrides_is_422(client, overrides):
 
 
 def test_model_failure_is_500_without_details(client, fake_backend, monkeypatch):
-    def broken(_overrides):
+    def broken(_overrides, **_):
         raise ValueError("internal numerical detail")
 
     monkeypatch.setattr(fake_backend, "evaluate", broken)
@@ -126,6 +126,28 @@ def test_evaluate_with_fragility_groups(monkeypatch):
     values = data["ethics_areas"]["elderly"]["total/total"]["values"]
     assert values == {"11": 0.3, "12": None, "13": 0.1}
     assert data["flagged_areas"] == [13] and data["attributed_share"] == 0.4
+
+
+def test_evaluate_fragility_groups_choice(monkeypatch):
+    from tests.fakes import FakeBackend
+
+    backend = FakeBackend(groups=True)
+    monkeypatch.setattr(registry, "BACKEND_REGISTRY", {"bologna": lambda: backend})
+    registry.reset()
+    with TestClient(create_app()) as c:
+        off = c.post("/models/bologna/evaluate", json={"fragility_groups": False}).json()
+        on = c.post("/models/bologna/evaluate", json={"fragility_groups": True}).json()
+    registry.reset()
+    assert backend.group_calls == [False, True]
+    assert off["group_kpis"] is None and off["ethics_areas"] is None
+    assert set(on["group_kpis"]) == {"group", "case"}
+
+
+def test_evaluate_fragility_groups_not_offered_is_422(client, fake_backend):
+    resp = client.post("/models/bologna/evaluate", json={"fragility_groups": True})
+    assert resp.status_code == 422 and "fragility_groups" in resp.json()["detail"]
+    assert client.post("/models/bologna/evaluate", json={"fragility_groups": False}).status_code == 200
+    assert fake_backend.group_calls == [False]
 
 
 def test_evaluate_without_ethics(monkeypatch):

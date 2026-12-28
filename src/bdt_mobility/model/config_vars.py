@@ -12,7 +12,7 @@ from bdt_mobility.modules.ethics.model.cases import ELDERLY, INCOME, MINORS
 i_p_start_time = Index("start time", (pd.Timestamp("07:30:00") - pd.Timestamp("00:00:00")).total_seconds())
 i_p_end_time = Index("end time", (pd.Timestamp("19:30:00") - pd.Timestamp("00:00:00")).total_seconds())
 i_p_cost = Index(
-    "cost per euro level", 
+    "cost per euro level",
     np.array([5.00 - e * 0.25 for e in range(7)]),
     axes=(ECL_AXIS,)
 )
@@ -141,5 +141,6 @@ config_params = {
     "enable_ethics": False, ## choice: build the ethics module in model/simulation (not extraction)
     ## choice: drivers split into fragility groups, ethics effects from what each group does
     ## (needs ethics extraction steps 02, 03, 04, 06); use values in [True, False]
+    ## in the dashboard and the API: True offers the groups as a switch of each evaluation
     "fragility_groups": False,
 }

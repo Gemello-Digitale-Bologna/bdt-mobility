@@ -43,5 +43,6 @@ class LocalAdapter(MobilityAdapter):
     def areas(self) -> gpd.GeoDataFrame:
         return self._areas
 
-    def run(self, param_overrides: dict[str, Any]) -> MobilityOutput:
-        return self._backend.evaluate(param_overrides)
+    def run(self, param_overrides: dict[str, Any],
+            fragility_groups: bool | None = None) -> MobilityOutput:
+        return self._backend.evaluate(param_overrides, fragility_groups=fragility_groups)

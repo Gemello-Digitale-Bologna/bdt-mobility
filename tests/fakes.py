@@ -10,6 +10,7 @@ from civic_digital_twins.dt_model import Index
 from shapely.geometry import box
 
 from bdt_mobility.model import behavioral_params, policy_params
+from bdt_mobility.simulation.backend.errors import InvalidParameters
 from bdt_mobility.simulation.backend.output import EthicsMap, MetricSeries, MobilityOutput
 from bdt_mobility.simulation.backend.parameters import (
     build_parameter_schema,
@@ -91,7 +92,8 @@ class FakeBackend:
 
     ``evaluate`` validates overrides with the real ``validate_overrides``, and
     scales the modified series by ``exempted vehicles % / default`` so tests can
-    see that overrides reach the backend.
+    see that overrides reach the backend. ``group_calls`` holds the ``fragility_groups``
+    of each call.
     """
 
     def __init__(self, ethics: bool = True, groups: bool = False) -> None:
@@ -99,6 +101,7 @@ class FakeBackend:
         self.ethics_enabled = ethics
         self.groups_enabled = groups
         self.calls: list[dict] = []
+        self.group_calls: list[bool | None] = []
         self._spec_map = {s.name: s for s in build_parameter_schema(self.model, CONFIG)}
 
     def parameter_schema(self, lang="it"):
@@ -131,9 +134,13 @@ class FakeBackend:
             geometry="geometry", crs="EPSG:4326",
         )
 
-    def evaluate(self, param_overrides=None):
+    def evaluate(self, param_overrides=None, *, fragility_groups=None):
         param_overrides = dict(param_overrides or {})
         validate_overrides(param_overrides, self._spec_map)
+        if fragility_groups and not self.groups_enabled:
+            raise InvalidParameters("'fragility_groups' is not enabled for this model")
         self.calls.append(param_overrides)
+        self.group_calls.append(fragility_groups)
+        groups = self.groups_enabled if fragility_groups is None else fragility_groups
         scale = param_overrides.get("exempted vehicles %", 0.15) / 0.15
-        return fake_output(scale, ethics=self.ethics_enabled, groups=self.groups_enabled)
+        return fake_output(scale, ethics=self.ethics_enabled, groups=groups)

@@ -30,6 +30,7 @@ from bdt_mobility.model import (
 )
 from bdt_mobility.model.axis import POPULATION
 from bdt_mobility.modules.ethics.model import CASES
+from bdt_mobility.simulation.backend.errors import InvalidParameters
 from bdt_mobility.simulation.backend.evaluator import MobilityEvaluator
 from bdt_mobility.simulation.backend.output import MobilityOutput
 from bdt_mobility.simulation.backend.parameters import (
@@ -87,7 +88,9 @@ class MobilityBackend:
     ----------
     config_params :
         Model configuration (``decision_strategy``, ``enable_ethics``, ...);
-        defaults to ``bdt_mobility.model.config_params``.
+        defaults to ``bdt_mobility.model.config_params``. With ``fragility_groups`` the
+        groups are a choice of each evaluation (see :meth:`evaluate`): a second model,
+        without them, is built too.
     ensemble_size, seed :
         Size and seed of the evaluation ensemble (an ``EvaluationConfig``) —
         compute-quality settings, owned here rather than by any frontend.
@@ -100,14 +103,23 @@ class MobilityBackend:
         )
         self._eval_config = EvaluationConfig(ensemble_size=ensemble_size, ensemble_seed=seed)
 
-        config = MobilityModel.default_config(config_params=self._config_params)
+        self._model, self._evaluator = self._build(self._config_params)
+        # Same model without the fragility groups; None when they are not enabled.
+        self._plain_evaluator = None
+        if self._evaluator.groups_enabled:
+            _, self._plain_evaluator = self._build(
+                {**self._config_params, "fragility_groups": False}
+            )
+        self._zones = load_zones()
+
+    @staticmethod
+    def _build(config_params: Mapping[str, Any]) -> tuple[MobilityModel, MobilityEvaluator]:
+        config = MobilityModel.default_config(config_params=config_params)
         inputs = MobilityModel.default_inputs(
             config=config, policy_params=policy_params, behavioral_params=behavioral_params
         )
-        self._model = MobilityModel(config=config, inputs=inputs)
-        self._zones = load_zones()
-
-        self._evaluator = MobilityEvaluator(self._model, self._config_params)
+        model = MobilityModel(config=config, inputs=inputs)
+        return model, MobilityEvaluator(model, config_params)
 
     @property
     def model(self) -> MobilityModel:
@@ -160,18 +172,30 @@ class MobilityBackend:
         """Statistical areas (see :func:`load_areas`), read on first use."""
         return self._areas.copy()
 
-    def evaluate(self, param_overrides: Mapping[str, Any] | None = None) -> MobilityOutput:
+    def evaluate(self, param_overrides: Mapping[str, Any] | None = None, *,
+                 fragility_groups: bool | None = None) -> MobilityOutput:
         """Evaluate the model under ``{index name: value}`` overrides.
 
         Absent parameters keep their default. See
         :func:`~bdt_mobility.simulation.backend.parameters.validate_overrides` for
-        the value formats.
+        the value formats. ``fragility_groups`` picks the model with or without the
+        fragility groups (``None``: as configured); ``False`` gives the output of a
+        backend configured without them.
 
         Raises
         ------
         InvalidParameters
-            On unknown parameters or malformed or out-of-range values. Any other
+            On unknown parameters or malformed or out-of-range values, or on
+            ``fragility_groups`` when the configuration does not enable them. Any other
             exception is a failure of the model, not of the input.
         """
-        scenario = self._evaluator.make_scenario(param_overrides)
-        return self._evaluator.evaluate(scenario, self._eval_config).to_output()
+        evaluator = self._evaluator_for(fragility_groups)
+        scenario = evaluator.make_scenario(param_overrides)
+        return evaluator.evaluate(scenario, self._eval_config).to_output()
+
+    def _evaluator_for(self, fragility_groups: bool | None) -> MobilityEvaluator:
+        if fragility_groups is None or fragility_groups == self._evaluator.groups_enabled:
+            return self._evaluator
+        if self._plain_evaluator is None:
+            raise InvalidParameters("'fragility_groups' is not enabled for this model")
+        return self._plain_evaluator

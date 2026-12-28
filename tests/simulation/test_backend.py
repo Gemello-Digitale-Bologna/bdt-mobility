@@ -25,7 +25,7 @@ def backend():
     from bdt_mobility.model import config_params
     from bdt_mobility.simulation.backend import MobilityBackend
 
-    return MobilityBackend({**config_params, "enable_ethics": True},
+    return MobilityBackend({**config_params, "enable_ethics": True, "fragility_groups": False},
                            ensemble_size=_ENSEMBLE_SIZE, seed=_SEED)
 
 
@@ -184,6 +184,33 @@ def test_group_kpis_match_direct_evaluation(groups_backend, groups_output):
     expected = {v: compute_group_kpis(m, direct, by=v) for v in ("group", "case")}
     assert groups_output.group_kpis == expected
     assert groups_output.income_ratio == pytest.approx(0.375)
+
+
+def test_groups_off_matches_a_backend_without_groups(groups_backend, default_output):
+    """``fragility_groups=False`` on a backend with the groups: the model without them."""
+    out = groups_backend.evaluate(fragility_groups=False)
+    assert out.kpis == default_output.kpis
+    assert out.group_kpis is None and out.ethics_areas is None
+    for metric, series in out.series.items():
+        np.testing.assert_array_equal(series.modified_zone,
+                                      default_output.series[metric].modified_zone)
+    for case, maps in default_output.ethics.items():
+        for group, emap in maps.items():
+            np.testing.assert_equal(out.ethics[case][group].values, emap.values)
+
+
+def test_groups_on_is_the_default_of_a_backend_with_groups(groups_backend, groups_output):
+    out = groups_backend.evaluate(fragility_groups=True)
+    assert out.kpis == groups_output.kpis and out.group_kpis == groups_output.group_kpis
+    assert out.kpis != groups_backend.evaluate(fragility_groups=False).kpis
+
+
+def test_groups_rejected_by_a_backend_without_groups(backend, default_output):
+    from bdt_mobility.simulation.backend.errors import InvalidParameters
+
+    with pytest.raises(InvalidParameters, match="fragility_groups"):
+        backend.evaluate(fragility_groups=True)
+    assert backend.evaluate(fragility_groups=False).kpis == default_output.kpis
 
 
 def test_area_maps_per_case_and_group(groups_backend, groups_output):

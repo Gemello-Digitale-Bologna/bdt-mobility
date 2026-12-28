@@ -131,7 +131,7 @@ def test_model_failure_during_session_shows_a_message(backend, monkeypatch):
     at = _app()
     at.run()
 
-    def broken(_overrides):
+    def broken(_overrides, **_):
         raise RuntimeError("model failure")
 
     monkeypatch.setattr(backend, "evaluate", broken)
@@ -178,3 +178,34 @@ def test_no_groups_section_without_fragility_groups(backend):
     at = _app()
     at.run()
     assert not any(s.label == "Vista:" for s in at.selectbox)
+    assert not at.toggle and backend.group_calls == [None]
+
+
+def test_groups_toggle_reevaluates_without_groups(groups_backend):
+    at = _app()
+    at.run()
+    assert at.toggle(key="fragility_groups").value is True
+    assert groups_backend.group_calls == [True]
+    at.toggle(key="fragility_groups").set_value(False).run()
+    assert not at.exception
+    assert groups_backend.group_calls == [True, False]
+    assert groups_backend.calls[1] == groups_backend.calls[0]  # the switch is not a parameter
+    assert not any(s.label == "Vista:" for s in at.selectbox) and _map_view(at) is None
+    assert "modifica" in at.header[0].value
+    at.run()
+    assert len(groups_backend.calls) == 2
+
+
+def test_comparison_says_whether_groups_were_on(groups_backend):
+    at = _app()
+    at.run()
+    at.toggle(key="fragility_groups").set_value(False).run()
+    at.button[2].click().run()  # compare: current scenario (off) against the saved example (on)
+    assert not at.exception
+    at.selectbox[2].set_value("Politica di esempio").run()
+    captions = [c.value for c in at.caption]
+    assert "Valutato senza i gruppi di fragilit\u00e0" in captions
+    assert "Valutato con i gruppi di fragilit\u00e0" in captions
+    at.button[0].click().run()  # back: the switch keeps its value, no new evaluation
+    assert at.toggle(key="fragility_groups").value is False
+    assert len(groups_backend.calls) == 2

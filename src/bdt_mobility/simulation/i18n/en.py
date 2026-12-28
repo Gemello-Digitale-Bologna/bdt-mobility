@@ -38,6 +38,12 @@ params_ticket = "Ticket cost"
 params_behavior = "Behavioral parameters"
 params_tpm = "LPT interventions"
 params_tpm_behavior = "Behavioral parameters on LPT"
+params_fragility_groups = "Fragility groups"
+params_fragility_groups_help = (
+    "On: drivers are split into fragility groups, each with its own behaviour. Off: all "
+    "drivers behave the same. Save one scenario for each and compare them to see the effect "
+    "on transport."
+)
 
 # ===========================================================================
 # Parameter labels
@@ -89,6 +95,8 @@ viz_time = "Time"
 # ===========================================================================
 scenario_a = "Scenario A"
 scenario_b = "Scenario B"
+scenario_groups_on = "Evaluated with the fragility groups"
+scenario_groups_off = "Evaluated without the fragility groups"
 
 # ===========================================================================
 # Download dialog
